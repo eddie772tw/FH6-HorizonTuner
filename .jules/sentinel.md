@@ -116,3 +116,9 @@
 **學習 (Learning):** 自製安全詞法掃描器一旦比真實瀏覽器 CSS Syntax Level 3 詞法狀態機少追蹤任何一種結構（如字串常值、跳脫字元或輸入換行正規化），就會形成解析器差異（Parser Differential），讓瀏覽器正常執行的規則在驗證器眼中被誤判為註解內部或不同詞元。此外，移除註解時若不輸出分隔空白，會意外將相鄰的識別字與函式名稱合併，破壞以單字邊界為基礎的規則防護。
 **預防 (Prevention):** 在 `validateCSS` 中先依 CSS Syntax Level 3 執行換行與 NUL 前置正規化並在剝離註解前先行阻斷 `</style`；於詞法掃描器同步維護字串（`"` / `'`）與反斜線跳脫狀態（含跨行 `\` 續行與未閉合字串拒絕），在結束 `/* ... */` 註解時一律輸出分隔空白 `' '` 防止詞元拼接，並對 `@\s*(?:charset|namespace)\b` 統一允許空白分隔，全面消弭解析器差異。
 **署名:** Sentinel as Antigravity
+
+## 2026-11-29 - Unauthenticated UDP Race & Drag Recorder Sample-Limit Bypass and Unbounded Growth Defense (CWE-400 / CWE-770 / CWE-20)
+**漏洞/脆弱點 (Vulnerability):** 後端 UDP 8000 預設綁定本機與 LAN 介面且無協定層身分認證，區網合法 324-byte 封包會直接驅動 `backend-rust/src/telemetry/race.rs::RaceRecorder` 與 `drag.rs::DragRecorder`。在 `RaceRecorder::record_at` 中，自動錄製開啟後收到 `CurrentRaceTime <= 0.0` 或 `LapNumber < 0` 進入 `if should_skip` 提早返回分支時，直接呼叫 `append()` 而繞過 `max_samples` 停止檢查與 `downsample_interval_ms` 節流，且設定介面允許 `u64::MAX` / 負數 / 非有限浮點；同時 `DragRecorder::record` 未驗證 `TimestampMS`／車速有效性、未檢查時間戳嚴格單調遞增且無硬性樣本數上限，重送或倒退 `TimestampMS` 可將相對時間固定於 `rel <= 0.0` 使超時停止永不觸發，進而造成記憶體與 SQLite 無界成長（DoS）。
+**學習 (Learning):** 遙測狀態機常見的安全盲點在於「非主路徑的提早返回分支」與「依賴時間戳差值的停止條件」：若只在主記錄路徑套用降採樣與上限檢查，略過暫停／過渡分支（如 `should_skip`）或允許重複時間戳凍結 `rel` 計算，未認證封包仍可繞過所有容量防護；此外 `f64 * 1000.0` 可能將有限超大輸入放大成 `Inf`，設定邊界必須於乘算後驗證 `is_finite()`。
+**預防 (Prevention):** 在 `RaceRecorder` 定義 `MAX_SAMPLES`（200,000）並於初始化／`update_settings` 對 `max_samples` 及換算後之 `downsample_interval_ms` 強制鉗制；同步於 `should_skip` 分支與 `append` 入口實施雙重上限及降採樣檢查。於 `DragRecorder` 要求有限非負 `TimestampMS` 與車速、追蹤 `last_timestamp` 阻擋重複／倒退時間戳，並以 `MAX_SAMPLES`（7,200，相當於 30 秒 240 Hz）確保每個錄製回合必定收斂結束。
+**署名:** Sentinel as Antigravity

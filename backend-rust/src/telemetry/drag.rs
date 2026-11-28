@@ -22,6 +22,7 @@ pub struct DragRecorder {
     status: DragRecorderStatus,
     session: Vec<Value>,
     first_timestamp: Option<f64>,
+    last_timestamp: Option<f64>,
     low_throttle: Option<f64>,
     pub low_throttle_duration_limit: f64,
     pub max_recording_time: f64,
@@ -37,6 +38,7 @@ impl Default for DragRecorder {
             status: DragRecorderStatus::Idle,
             session: vec![],
             first_timestamp: None,
+            last_timestamp: None,
             low_throttle: None,
             low_throttle_duration_limit: 0.8,
             max_recording_time: 30.0,
@@ -49,6 +51,8 @@ impl Default for DragRecorder {
     }
 }
 impl DragRecorder {
+    /// Hard sample cap per drag run (30s @ 240Hz) against unauthenticated UDP floods.
+    pub const MAX_SAMPLES: usize = 7_200;
     /// Supply the same in-memory car profile/database used by the Python
     /// endpoint. Context is retained across `prepare` and `clear`.
     pub fn set_context(&mut self, params: &Value, car_database: &Value) {
@@ -65,6 +69,7 @@ impl DragRecorder {
         self.status = status;
         self.session.clear();
         self.first_timestamp = None;
+        self.last_timestamp = None;
         self.low_throttle = None;
         self.result = Value::Object(Map::new());
         self.car_id = 0;
@@ -90,10 +95,20 @@ impl DragRecorder {
             return;
         }
         let Some(d) = data.as_object() else { return };
+        // Reject missing/non-finite/negative timestamps or speed to prevent pinning rel <= 0.
+        let Some(ts) = d
+            .get("TimestampMS")
+            .and_then(Value::as_f64)
+            .filter(|v| v.is_finite() && *v >= 0.0)
+        else {
+            return;
+        };
         let speed = f(d, "SpeedMetersPerSecond", 0.0);
+        if !speed.is_finite() || speed < 0.0 {
+            return;
+        }
         let accel = i(d, "AccelInput", 0);
         let gear = i(d, "Gear", 0);
-        let ts = f(d, "TimestampMS", 0.0);
         if self.status == DragRecorderStatus::Waiting {
             if speed < 0.5 && gear >= 1 && accel >= 220 {
                 self.status = DragRecorderStatus::Recording;
@@ -114,11 +129,18 @@ impl DragRecorder {
         if self.status != DragRecorderStatus::Recording {
             return;
         }
+        // Enforce strictly monotonic timestamps to block duplicate/replayed frame floods.
+        if self.last_timestamp.is_some_and(|last| ts <= last) {
+            return;
+        }
+        self.last_timestamp = Some(ts);
         let rel = (ts - self.first_timestamp.unwrap_or(ts)) / 1000.0;
         let point = point(d, rel, speed, gear, accel);
         self.session.push(point);
         let mut stop = None;
-        if rel > self.max_recording_time {
+        if self.session.len() >= Self::MAX_SAMPLES {
+            stop = Some("Max sample limit reached")
+        } else if rel > self.max_recording_time {
             stop = Some("Max recording time reached")
         } else if accel < 150 {
             if self.low_throttle.is_none() {
