@@ -1,6 +1,8 @@
 export interface CSSValidationResult {
   isValid: boolean;
   error?: string;
+  errorKey?: string;
+  errorParams?: Record<string, string | number>;
   errorLine?: number;
 }
 
@@ -21,7 +23,7 @@ const DANGEROUS_CSS_PATTERNS = [
  */
 export function validateCSS(css: string): CSSValidationResult {
   if (css.length > MAX_CUSTOM_CSS_BYTES || new TextEncoder().encode(css).length > MAX_CUSTOM_CSS_BYTES) {
-    return { isValid: false, error: 'Custom CSS exceeds the 64 KiB size limit' };
+    return { isValid: false, error: 'Custom CSS exceeds the 64 KiB size limit', errorKey: 'Custom CSS exceeds the 64 KiB size limit' };
   }
   if (!css || css.trim() === '') {
     return { isValid: true };
@@ -29,7 +31,7 @@ export function validateCSS(css: string): CSSValidationResult {
 
   const normalized = css.replace(/\r\n?|[\f]/g, '\n').replace(/\0/g, '\ufffd');
   if (/<\/style/i.test(normalized)) {
-    return { isValid: false, error: 'HTML style tag closing sequence </style> is forbidden' };
+    return { isValid: false, error: 'HTML style tag closing sequence </style> is forbidden', errorKey: 'HTML style tag closing sequence </style> is forbidden' };
   }
 
   const lines = normalized.split('\n');
@@ -105,6 +107,8 @@ export function validateCSS(css: string): CSSValidationResult {
           return {
             isValid: false,
             error: `Unexpected closing brace '}' at line ${i + 1}`,
+            errorKey: "Unexpected closing brace '}' at line {line}",
+            errorParams: { line: i + 1 },
             errorLine: i + 1,
           };
         }
@@ -112,7 +116,7 @@ export function validateCSS(css: string): CSSValidationResult {
       j++;
     }
     if (activeQuote !== null && !escapedNewline) {
-      return { isValid: false, error: `Unclosed string literal at line ${i + 1}`, errorLine: i + 1 };
+      return { isValid: false, error: `Unclosed string literal at line ${i + 1}`, errorKey: 'Unclosed string literal at line {line}', errorParams: { line: i + 1 }, errorLine: i + 1 };
     }
     stripped += '\n';
   }
@@ -121,17 +125,20 @@ export function validateCSS(css: string): CSSValidationResult {
     return {
       isValid: false,
       error: 'Unclosed comment /* ... */ at end of CSS',
+      errorKey: 'Unclosed comment /* ... */ at end of CSS',
     };
   }
 
   if (activeQuote !== null) {
-    return { isValid: false, error: 'Unclosed string literal at end of CSS' };
+    return { isValid: false, error: 'Unclosed string literal at end of CSS', errorKey: 'Unclosed string literal at end of CSS' };
   }
 
   if (braceCount > 0) {
     return {
       isValid: false,
       error: `Missing ${braceCount} closing brace '}' at end of CSS`,
+      errorKey: "Missing {count} closing brace '}' at end of CSS",
+      errorParams: { count: braceCount },
     };
   }
 
@@ -146,7 +153,7 @@ export function validateCSS(css: string): CSSValidationResult {
     });
   for (const { pattern, message } of DANGEROUS_CSS_PATTERNS) {
     if (pattern.test(decoded)) {
-      return { isValid: false, error: message };
+      return { isValid: false, error: message, errorKey: message };
     }
   }
 
@@ -156,7 +163,7 @@ export function validateCSS(css: string): CSSValidationResult {
       const sheet = new CSSStyleSheet();
       sheet.replaceSync(css);
     } catch (e: any) {
-      return { isValid: false, error: e.message || 'CSS Syntax Error' };
+      return { isValid: false, error: e.message || 'CSS Syntax Error', errorKey: e.message ? undefined : 'CSS Syntax Error' };
     }
   }
 

@@ -132,3 +132,8 @@
 **學習 (Learning):** 分析視圖自訂路線面板（`AnalysisRouteSection`、`RoamingRoutePanel`、`TimeTrialRoutePanel`、`RouteActionBar`）同時出現三項問題：(1) 儲存驗證呼叫 `check.error || t("Invalid route configuration")` 僅包裝 fallback，導致 `validateRoute()` 回傳的 6 筆原始英文錯誤完全繞過 `t(...)`；(2) 四個元件將 `t` prop 收窄為 `(text: string) => string`，迫使刪除按鈕 `aria-label`、刪除確認提示與閘門座標擷取標籤改採模板拼接（如 `${t("Delete")} ${name}`），在日文造成動賓倒裝錯誤；(3) 三語系字典嚴重不對稱，`ja-jp.json` 遺漏整組 35 筆鍵值，`en-us.json` 與 `zh-tw.json` 亦遺漏 20 筆。
 **行動 (Action):** 凡消費純函式驗證器回傳錯誤訊息的面板，一律改寫為 `t(check.error || "Fallback Key")` 並將所有驗證錯誤字串納入三語系字典；傳遞給子元件的 `t` prop 應保持支援選擇性 `params?: Record<string, string | number>`，以具名參數鍵（`Delete {name}`、`Capture Live - {gate}`、`Are you sure you want to delete route "{name}"?`）取代前後綴拼接。
 **署名:** Narrator as Antigravity
+
+## 2026-11-29 - Pure Validator Structured Error Keys & Theme Drawer Homonym Audit
+**學習 (Learning):** 外觀設定抽屜（`ThemeView.tsx`、`CustomCSSEditorPanel.tsx`）同時存在四項隱蔽 i18n 缺陷：(1) 標頭徽章直接輸出原始枚舉 `themeSettings.mode.toUpperCase()`（`DARK`/`LIGHT`）；(2) 純驗證函式 `cssValidator.ts` 回傳已拼接英文字串導致 UI 層完全繞過 `t(...)`，且額外拼接 `(${t('Line #')}${errorLine})` 造成行號重複與日／中文語序斷裂；(3) 將已翻譯結果直接存入 `fileError` state 會在切換語系後殘留舊語系文字；(4) `lang/ja-jp.json` 除 16 筆外觀面板未譯英文外，還將 `"Clear Current"` 因英文多義詞誤譯為 `"クリア電流"`（電流）。
+**行動 (Action):** 純函式驗證器若需兼顧既有英文 `error` 契約與多語系呈現，應於回傳型別補充可選 `errorKey` 與 `errorParams` 交由 UI 層以 `t(errorKey, errorParams)` 渲染，避免重複拼接行號片段；React 錯誤狀態一律保存原始字典鍵名並於渲染階段呼叫 `t(...)`；審查日文字典時須主動排查英文同形異義詞（如 `Current` 誤作「電流」）造成的嚴重誤譯。
+**署名:** Narrator as Antigravity

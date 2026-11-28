@@ -2277,5 +2277,21 @@
   "The requested tuning step is not available for this setup.": "The requested tuning step is not available for this setup.",
   "Vehicle or setup changed. Review the current inputs and try again.": "Vehicle or setup changed. Review the current inputs and try again.",
   "Vehicle parameters could not be saved. Your edits are retained. Try again.": "Vehicle parameters could not be saved. Your edits are retained. Try again.",
-  "HorizonTuner exports 41 telemetry channels with documented unit mappings.": "HorizonTuner exports 41 telemetry channels with documented unit mappings."
+  "HorizonTuner exports 41 telemetry channels with documented unit mappings.": "HorizonTuner exports 41 telemetry channels with documented unit mappings.",
+  "Dark": "Dark",
+  "Light": "Light",
+  "Export is currently in progress": "Export is currently in progress",
+  "Line {line}": "Line {line}",
+  "Custom CSS exceeds the 64 KiB size limit": "Custom CSS exceeds the 64 KiB size limit",
+  "HTML style tag closing sequence </style> is forbidden": "HTML style tag closing sequence </style> is forbidden",
+  "@import rules are forbidden in custom CSS": "@import rules are forbidden in custom CSS",
+  "@charset and @namespace rules are forbidden": "@charset and @namespace rules are forbidden",
+  "External resource functions are forbidden in custom CSS": "External resource functions are forbidden in custom CSS",
+  "Dynamic expressions and behaviors are forbidden": "Dynamic expressions and behaviors are forbidden",
+  "Unexpected closing brace '}' at line {line}": "Unexpected closing brace '}' at line {line}",
+  "Unclosed string literal at line {line}": "Unclosed string literal at line {line}",
+  "Unclosed comment /* ... */ at end of CSS": "Unclosed comment /* ... */ at end of CSS",
+  "Unclosed string literal at end of CSS": "Unclosed string literal at end of CSS",
+  "Missing {count} closing brace '}' at end of CSS": "Missing {count} closing brace '}' at end of CSS",
+  "CSS Syntax Error": "CSS Syntax Error"
 }
