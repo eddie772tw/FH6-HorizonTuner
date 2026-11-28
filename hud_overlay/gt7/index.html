@@ -52,9 +52,9 @@
         (function () {
             var canvas = document.getElementById('gt7Canvas');
             var ctx = canvas ? canvas.getContext('2d') : null;
-            var images = {};
-            var isReady = false;
-            var sweepPending = false;
+            var LOGICAL_W = 1740, LOGICAL_H = 240, TIRE_POS = [-201, 19, -33, 19, -201, 129, -33, 129], TIRE_K1 = ['temp_fl', 'temp_fr', 'temp_rl', 'temp_rr'], TIRE_K2 = ['tire_temp_front_left', 'tire_temp_front_right', 'tire_temp_rear_left', 'tire_temp_rear_right'];
+            var STANDBY_DATA = { rpm: 1000, maxRpm: 8000, speed_kmh: 0, gear: 11, steer: 0, brake: 0, throttle: 0, boost_psi: 0, temp_fl: 180, temp_fr: 182, temp_rl: 188, temp_rr: 186 };
+            var images = {}, isReady = false, sweepPending = false, hudScale = 1, pixelRatio = 1, lastPixelW = 0, lastPixelH = 0, sweepRafId = null, destroyed = false, liveData = null, lastData = null;
 
             var assetMap = {
                 background: "./assets/img/tach/background.png",
@@ -69,24 +69,6 @@
                 tyre_center: "./assets/img/tyre-center.png",
                 tyre_outline: "./assets/img/tyre-outline.png"
             };
-
-            var keys = Object.keys(assetMap);
-            var loaded = 0;
-            keys.forEach(function (k) {
-                var img = new Image();
-                img.onload = img.onerror = function () {
-                    images[k] = img;
-                    loaded++;
-                    if (loaded >= keys.length) {
-                        isReady = true;
-                        if (sweepPending) {
-                            sweepPending = false;
-                            triggerSweep();
-                        }
-                    }
-                };
-                img.src = assetMap[k];
-            });
 
             function clamp(val, min, max) { return Math.max(min, Math.min(max, val)); }
             function mix(a, b, amt) { return a + (b - a) * clamp(amt, 0, 1); }
@@ -116,97 +98,55 @@
             var isMetricUnit = true;
             var peakPositiveBoost = 0;
             var boostCar = null;
-
+            function finiteOr(v, fb) { var n = (v === null || v === undefined || v === '') ? NaN : Number(v); return Number.isFinite(n) ? n : fb; }
+            function resolveGlowRadius(b) { var g = clamp(finiteOr(window._currentGlowIntensity, 1), 0, 2); return g > 0 ? b * pixelRatio * g : 0; }
+            function normPedal(v) { var n = finiteOr(v, 0); return clamp(n > 1 ? n / 255 : n, 0, 1); }
+            function resolveSteer(d) { return d.steer !== undefined ? clamp(finiteOr(d.steer, 0) / 127, -1, 1) : (d.SteerInput !== undefined ? clamp(finiteOr(d.SteerInput, 0) / 127, -1, 1) : clamp(finiteOr(d.steering, 0), -1, 1)); }
+            function formatGear(g) { if (g === 0 || g === '0' || g === 'R') return 'R'; if (g === 11 || g === '11' || g === 'N') return 'N'; var n = Number(g); return Number.isInteger(n) && n >= 1 && n <= 10 ? String(n) : 'N'; }
+            function syncUnit(d, p) { if (d && d.displayUnits && d.displayUnits.speed) isMetricUnit = d.displayUnits.speed !== 'mph'; else if (p && typeof p.isMetric === 'boolean') isMetricUnit = p.isMetric; else if (p && p.unit) isMetricUnit = p.unit !== 'mph'; }
+            function resolveSpeed(d) {
+                var sk = finiteOr(d.speed_kmh, NaN), sp = finiteOr(d.speed, NaN), sm = finiteOr(d.speed_mph, NaN), mps = finiteOr(d.SpeedMetersPerSecond, 0);
+                return Math.max(0, isMetricUnit ? (Number.isFinite(sk) ? sk : (Number.isFinite(sp) ? sp : mps * 3.6)) : (Number.isFinite(sm) ? sm : (Number.isFinite(sk) ? sk * 0.621371 : (d.SpeedMetersPerSecond !== undefined ? mps * 2.23694 : finiteOr(sp, 0)))));
+            }
+            function syncBackingStore() {
+                if (!canvas) return;
+                var d = finiteOr(window.devicePixelRatio, 1), s = finiteOr(hudScale, 1), r = clamp((d > 0 ? d : 1) * (s > 1 ? s : 1), 1, 3), nw = Math.max(1, Math.round(LOGICAL_W * r)), nh = Math.max(1, Math.round(LOGICAL_H * r));
+                if (canvas.width !== nw || canvas.height !== nh) { canvas.width = nw; canvas.height = nh; }
+                lastPixelW = nw; lastPixelH = nh; pixelRatio = lastPixelW / LOGICAL_W;
+            }
+            function redrawLatest() { if (!destroyed && isReady && !sweepActive) renderGT7(lastData || liveData || STANDBY_DATA); }
+            var onResize = function () { syncBackingStore(); redrawLatest(); }, onMsg = function (e) { if (e && e.data && e.data.type === 'hud:destroy') destroy(); }, onPageHide = function (e) { if (!e || !e.persisted) destroy(); };
+            function destroy() {
+                if (destroyed) return; destroyed = true; sweepActive = false; if (sweepRafId !== null) { cancelAnimationFrame(sweepRafId); sweepRafId = null; }
+                window.removeEventListener('resize', onResize); window.removeEventListener('pagehide', onPageHide); window.removeEventListener('message', onMsg);
+            }
+            window.addEventListener('resize', onResize); window.addEventListener('pagehide', onPageHide); window.addEventListener('message', onMsg);
+            if (document.fonts && typeof document.fonts.load === 'function') Promise.all([document.fonts.load('bold 68px GT7Digits'), document.fonts.load('bold 27px GT7Text')]).then(redrawLatest, function () {});
+            function resolveTireTemp(tm, i) { return finiteOr(tm[TIRE_K1[i]] ?? tm[TIRE_K2[i]] ?? (tm.tire_temp_f || tm.TireTemp)?.[i], 0); }
             function drawTires(tm) {
-                var x = -205, y = 12;
-                var temps = [
-                    tm.temp_fl || tm.tire_temp_front_left || 178,
-                    tm.temp_fr || tm.tire_temp_front_right || 184,
-                    tm.temp_rl || tm.tire_temp_rear_left || 194,
-                    tm.temp_rr || tm.tire_temp_rear_right || 188
-                ];
-
-                if (images.tyre_center) {
-                    ctx.save();
-                    ctx.globalAlpha = 0.75;
-                    ctx.drawImage(images.tyre_center, x + 10.5, y, 201, 217);
-                    ctx.restore();
-                }
-
-                var positions = [
-                    { x: x + 4, y: y + 7 },
-                    { x: x + 172, y: y + 7 },
-                    { x: x + 4, y: y + 117 },
-                    { x: x + 172, y: y + 117 }
-                ];
-
-                for (var i = 0; i < 4; i++) {
-                    if (images.tyre_outline) {
-                        ctx.save();
-                        // 修正：依照溫度資料填入對應的輪胎顏色
-                        ctx.fillStyle = getTempColor(temps[i]);
-                        // 在外框內部填上顏色色塊
-                        ctx.fillRect(positions[i].x + 4, positions[i].y + 4, 38, 86);
-                        
-                        ctx.globalAlpha = 0.92;
-                        ctx.drawImage(images.tyre_outline, positions[i].x, positions[i].y, 46, 94);
-                        ctx.restore();
-                    }
-                }
+                if (images.tyre_center) { ctx.globalAlpha = 0.75; ctx.drawImage(images.tyre_center, -194.5, 12, 201, 217); ctx.globalAlpha = 1; }
+                if (!images.tyre_outline) return;
+                for (var i = 0; i < 4; i++) { var px = TIRE_POS[i * 2], py = TIRE_POS[i * 2 + 1]; ctx.globalAlpha = 1; ctx.fillStyle = getTempColor(resolveTireTemp(tm, i)); ctx.fillRect(px + 4, py + 4, 38, 86); ctx.globalAlpha = 0.92; ctx.drawImage(images.tyre_outline, px, py, 46, 94); }
+                ctx.globalAlpha = 1;
             }
-
             function drawBoost(tm) {
-                var scale = 1.25;
-                var w = 171 * scale, h = 186 * scale;
-                var x = 1295.5 - w * 0.5, y = 99 - h * 0.5;
-                var boostPsi = tm.boost_psi ?? (tm.boost !== undefined ? tm.boost : 14.5);
-                
-                // 修正：動態更新峰值增壓，確保進度條能正確抓取極值
-                if (boostPsi > peakPositiveBoost) { peakPositiveBoost = boostPsi; }
-                
-                var boostBar = boostPsi * 0.0689476;
-                var maxBar = Math.max(2, Math.ceil(Math.max(boostBar, peakPositiveBoost * 0.0689476)));
-
-                if (images.turbo_background) {
-                    ctx.drawImage(images.turbo_background, x, y, w, h);
-                }
-
-                var cx = x + w * 0.5, cy = y + h * 0.5;
-                var radius = w * 75.75 / 228;
-
-                ctx.save();
-                ctx.beginPath();
-                var startA = Math.PI, endA = Math.PI;
-                if (boostBar >= 0) {
-                    endA = Math.PI + Math.PI * clamp(boostBar / maxBar, 0, 1);
-                } else {
-                    startA = Math.PI - Math.PI * 0.5 * clamp(-boostBar, 0, 1);
-                }
-                ctx.arc(cx, cy, radius, startA, endA);
-                ctx.lineWidth = 6.75 * scale;
-                ctx.strokeStyle = '#ffffff';
-                ctx.stroke();
-                ctx.restore();
+                var scale = 1.25, w = 171 * scale, h = 186 * scale, x = 1295.5 - w * 0.5, y = 99 - h * 0.5, carId = tm.carOrdinal ?? tm.car_ordinal;
+                if (carId !== undefined && carId !== boostCar) { boostCar = carId; peakPositiveBoost = 0; }
+                var rawBoost = finiteOr(tm.Boost, NaN), boostPsi = tm.boost_psi !== undefined ? finiteOr(tm.boost_psi, 0) : (Number.isFinite(rawBoost) ? rawBoost : finiteOr(tm.boost, 0));
+                if (boostPsi === 0 && Number.isFinite(rawBoost) && rawBoost < 0) boostPsi = rawBoost;
+                if (boostPsi > peakPositiveBoost) peakPositiveBoost = boostPsi;
+                var boostBar = boostPsi * 0.0689476, maxBar = Math.max(2, Math.ceil(Math.max(boostBar, peakPositiveBoost * 0.0689476)));
+                if (images.turbo_background) ctx.drawImage(images.turbo_background, x, y, w, h);
+                var cx = x + w * 113.5 / 228, cy = y + h * 123.5 / 248, radius = w * 79 / 228, startA = boostBar < 0 ? Math.PI - Math.PI * 0.5 * clamp(-boostBar, 0, 1) : Math.PI, endA = boostBar >= 0 ? Math.PI + Math.PI * clamp(boostBar / maxBar, 0, 1) : Math.PI;
+                if (Math.abs(endA - startA) <= 0.001) return;
+                ctx.beginPath(); ctx.arc(cx, cy, radius, startA, endA); ctx.lineWidth = w * 8.5 / 228; ctx.lineCap = 'butt';
+                ctx.strokeStyle = boostBar >= 0 ? '#ffffff' : 'rgba(180, 220, 255, 0.92)'; ctx.shadowColor = boostBar >= 0 ? 'rgba(255, 255, 255, 0.85)' : 'rgba(56, 189, 248, 0.7)'; ctx.shadowBlur = resolveGlowRadius(6); ctx.stroke(); ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
             }
-
             function renderGT7(data, time) {
-                if (!ctx || !isReady) return;
-                
-                // 修正：清除畫布區域擴大至 1740
-                ctx.clearRect(0, 0, 1740, 240);
-
-                ctx.save();
-                // 修正：將所有元素向右平移 240px，讓負數座標 (-205) 與溢出座標能進入可視範圍內
-                ctx.translate(240, 0);
-
-                var maxRpm = data.maxRpm || data.max_rpm || 8000;
-                var rpm = data.rpm || 0;
-                var mps = data.SpeedMetersPerSecond || 0;
-                var speed = isMetricUnit ? (data.speed_kmh || data.speed || mps * 3.6) : (data.speed_mph || mps * 2.23694);
-
-                var gearVal = data.gear;
-                var gearLabel = gearVal === 0 ? 'R' : (gearVal === 11 ? 'N' : (gearVal !== undefined ? String(gearVal) : '1'));
-                var steer = data.steer || data.steering || 0;
+                if (!ctx || !isReady || destroyed) return; syncBackingStore(); data = data || {}; lastData = data; ctx.save();
+                try {
+                ctx.setTransform(pixelRatio, 0, 0, lastPixelH / LOGICAL_H, 0, 0); ctx.shadowBlur = 0; ctx.shadowColor = 'transparent'; ctx.globalAlpha = 1; ctx.clearRect(0, 0, LOGICAL_W, LOGICAL_H); ctx.translate(240, 0);
+                var rawMax = finiteOr(data.maxRpm ?? data.max_rpm, 0), maxRpm = rawMax > 0 ? rawMax : 8000, rpm = Math.max(0, finiteOr(data.rpm, 0)), speed = resolveSpeed(data), gearLabel = formatGear(data.gear), steer = resolveSteer(data);
 
                 var rpmRatio = clamp((Math.max(0, rpm + 1000)) * 1.05 / Math.max(1, maxRpm), 0, 1);
                 var cx = 630;
@@ -216,12 +156,7 @@
 
                 // Background
                 if (images.background) ctx.drawImage(images.background, 230, 20, 800, 196);
-                if (images.line) {
-                    ctx.save();
-                    ctx.globalAlpha = 0.15;
-                    ctx.drawImage(images.line, 230, 20, 800, 61);
-                    ctx.restore();
-                }
+                if (images.line) { ctx.globalAlpha = 0.15; ctx.drawImage(images.line, 230, 20, 800, 62); ctx.globalAlpha = 1; }
 
                 // Rev Frame
                 var progress = clamp((rpmRatio - 0.8) / 0.2, 0, 1);
@@ -229,17 +164,12 @@
 
                 if (!blink && images.line) {
                     var drawWidth = 800 * progress;
-                    if (drawWidth > 0) {
-                        ctx.drawImage(images.line, 0, 0, drawWidth, 62, 230, 20, drawWidth, 60);
+                    if (drawWidth > 0.5) {
+                        ctx.drawImage(images.line, 0, 0, drawWidth, 62, 230, 20, drawWidth, 62);
                     }
                 }
 
-                if (images.dashes) {
-                    ctx.save();
-                    ctx.globalAlpha = 0.35;
-                    ctx.drawImage(images.dashes, 230, 20, 800, 62);
-                    ctx.restore();
-                }
+                if (images.dashes) { ctx.globalAlpha = 0.35; ctx.drawImage(images.dashes, 230, 20, 800, 62); ctx.globalAlpha = 1; }
 
                 // Center Divider Line
                 ctx.save();
@@ -257,7 +187,7 @@
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
                 ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
-                ctx.shadowBlur = 4;
+                ctx.shadowBlur = 4 * pixelRatio;
                 ctx.fillText(Math.round(speed).toString(), 480, 128);
 
                 ctx.font = 'bold 27px GT7Text, Arial, sans-serif';
@@ -267,7 +197,7 @@
 
                 ctx.font = 'bold 116px GT7Digits, Arial, sans-serif';
                 ctx.fillStyle = '#ffffff';
-                ctx.shadowBlur = 4;
+                ctx.shadowBlur = 4 * pixelRatio;
                 ctx.fillText(gearLabel, 714, 131);
                 ctx.restore();
 
@@ -275,13 +205,14 @@
                 ctx.save();
                 ctx.beginPath(); ctx.arc(cx, 11, 3, 0, Math.PI * 2);
                 ctx.fillStyle = 'rgba(255, 255, 255, 0.3)'; ctx.fill();
-                ctx.beginPath(); ctx.arc(cx + 390 * steer, 11 + 25 * Math.pow(Math.abs(steer), 2), 4, 0, Math.PI * 2);
+                ctx.shadowColor = 'rgba(255, 26, 26, 0.85)'; ctx.shadowBlur = resolveGlowRadius(6);
+                ctx.beginPath(); ctx.arc(cx + 390 * steer, 11 + 25 * steer * steer, 4, 0, Math.PI * 2);
                 ctx.fillStyle = 'rgba(255, 26, 26, 0.8)'; ctx.fill();
                 ctx.restore();
 
                 // Brake & Throttle Gauges
-                var brake = clamp(data.brake || 0, 0, 1);
-                var throttle = clamp(data.throttle || 0, 0, 1);
+                var brake = normPedal(data.brake !== undefined ? data.brake : data.BrakeInput);
+                var throttle = normPedal(data.throttle !== undefined ? data.throttle : data.AccelInput);
 
                 if (images.brake_gauge) ctx.drawImage(images.brake_gauge, 102, 37, 62, 190);
                 ctx.fillStyle = '#ffffff';
@@ -296,72 +227,41 @@
                     if (images.handbrake) ctx.drawImage(images.handbrake, 1165, 145, 40, 40);
                 }
                 
-                // 恢復畫布平移前的狀態
-                ctx.restore();
+                } finally { ctx.restore(); }
             }
 
             var sweepActive = false;
             function triggerSweep() {
-                if (sweepActive) return;
-                sweepActive = true;
-                var startTime = performance.now();
-                var duration = 1200;
-                var maxRpm = 8000;
-
+                if (destroyed) return; if (sweepRafId !== null) cancelAnimationFrame(sweepRafId);
+                sweepActive = true; var startTime = performance.now(), duration = 1200, maxRpm = 8000;
                 function animate(now) {
-                    var elapsed = now - startTime;
-                    var progress = Math.min(1.0, elapsed / duration);
-                    var mockRpm = 0;
-                    if (progress < 0.5) {
-                        var p = progress / 0.5;
-                        mockRpm = maxRpm * Math.sin(p * Math.PI / 2);
-                    } else {
-                        var p = (progress - 0.5) / 0.5;
-                        mockRpm = maxRpm * (1 - Math.sin(p * Math.PI / 2)) + 1000 * Math.sin(p * Math.PI / 2);
-                    }
-
-                    renderGT7({
-                        rpm: mockRpm,
-                        maxRpm: maxRpm,
-                        speed: (mockRpm / maxRpm) * 220,
-                        gear: 4,
-                        throttle: progress < 0.5 ? progress * 2 : 0,
-                        brake: progress >= 0.5 ? (progress - 0.5) * 2 : 0,
-                        steer: 0.2 * Math.sin(progress * Math.PI * 4)
-                    }, elapsed / 1000);
-
-                    if (progress < 1.0) {
-                        requestAnimationFrame(animate);
-                    } else {
-                        sweepActive = false;
-                    }
+                    if (destroyed || !sweepActive) { sweepActive = false; sweepRafId = null; return; }
+                    var elapsed = now - startTime, progress = Math.min(1.0, elapsed / duration), p = progress < 0.5 ? progress / 0.5 : (progress - 0.5) / 0.5;
+                    var mockRpm = progress < 0.5 ? maxRpm * Math.sin(p * Math.PI / 2) : maxRpm * (1 - Math.sin(p * Math.PI / 2)) + 1000 * Math.sin(p * Math.PI / 2);
+                    renderGT7({ rpm: mockRpm, maxRpm: maxRpm, speed_kmh: (mockRpm / maxRpm) * 220, gear: 4, throttle: progress < 0.5 ? progress * 2 : 0, brake: progress >= 0.5 ? (progress - 0.5) * 2 : 0, steering: 0.2 * Math.sin(progress * Math.PI * 4), boost_psi: -10 + (mockRpm / maxRpm) * 28, temp_fl: 185, temp_fr: 188, temp_rl: 194, temp_rr: 192 }, elapsed / 1000);
+                    if (progress < 1.0) sweepRafId = requestAnimationFrame(animate); else { sweepActive = false; sweepRafId = null; renderGT7(liveData || STANDBY_DATA); }
                 }
-                requestAnimationFrame(animate);
+                sweepRafId = requestAnimationFrame(animate);
             }
 
             HUDCore.registerStyle('gt7', {
                 containerId: 'gt7Container',
                 scaleMultiplier: 1.0,
-                onInit: function (payload) {
-                    if (payload && payload.isMetric !== undefined) isMetricUnit = payload.isMetric !== false;
-                },
+                onScale: function (s) { var n = finiteOr(s, 1); hudScale = n > 0 ? n : 1; syncBackingStore(); redrawLatest(); },
+                onInit: function (payload) { if (destroyed) return; syncUnit(null, payload); syncBackingStore(); redrawLatest(); },
                 onElementsChange: function (elements) {
                     var c = document.getElementById('gt7Container');
                     if (c) c.style.display = elements.showGauge === false ? 'none' : 'block';
                 },
-                onFrame: function (data, payload) {
-                    if (payload && payload.isMetric !== undefined) isMetricUnit = payload.isMetric !== false;
-                    if (!sweepActive) renderGT7(data);
-                },
-                onAnimate: function () {
-                    if (isReady) {
-                        triggerSweep();
-                    } else {
-                        sweepPending = true;
-                    }
-                }
+                onFrame: function (data, payload) { if (destroyed) return; liveData = data || {}; syncUnit(liveData, payload); if (!sweepActive) renderGT7(liveData); },
+                onAnimate: function () { if (!destroyed) { if (isReady) triggerSweep(); else sweepPending = true; } }
             });
 
+            var keys = Object.keys(assetMap), loaded = 0;
+            keys.forEach(function (k) {
+                var img = new Image(), done = false, settle = function (ok) { if (done) return; done = true; if (ok && img.naturalWidth > 0) images[k] = img; if (++loaded >= keys.length && !destroyed) { isReady = true; if (sweepPending) { sweepPending = false; triggerSweep(); } else renderGT7(liveData || STANDBY_DATA); } };
+                img.onload = function () { settle(true); }; img.onerror = function () { settle(false); }; img.src = assetMap[k];
+            });
             HUDCore.init('gt7');
 
         })();
