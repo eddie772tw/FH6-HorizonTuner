@@ -453,3 +453,60 @@ fn quantize_preserves_bounds_under_precision_overshoot_and_partial_overflow() {
         }
     }
 }
+
+#[test]
+fn chassis_load_enforces_scale_invariant_damping_subnormal_and_overflow_closure() {
+    let mut p = params(profile_value());
+    p.aero_downforce_front = Some(1e-200);
+    p.aero_balance = Some(1e-310);
+    let derived = resolve_aero(&p);
+    assert_eq!(derived.source, "derived-rear");
+    assert!(derived
+        .rear
+        .is_some_and(|r| r.is_finite() && (r / 1e110 - 1.0).abs() < 1e-12));
+    p.aero_downforce_front = Some(100.0);
+    assert_eq!(resolve_aero(&p).reason, Some("aero-overflow"));
+
+    let mut sub_wd = params(profile_value());
+    sub_wd.weight_distribution = Some(f64::from_bits(1));
+    assert_eq!(
+        calculate(RaceGoal::Road, &sub_wd).diagnostics["reasons"],
+        json!(["missing-distribution"])
+    );
+
+    let mut sub_mass = params(
+        json!({"weight": f64::from_bits(1), "weight_distribution": 50.0, "spring_front_min": 1.0, "spring_front_max": 10.0, "spring_rear_min": 1.0, "spring_rear_max": 25.0}),
+    );
+    assert!(calculate(RaceGoal::Road, &sub_mass).available);
+    sub_mass.aero_downforce_front = Some(f64::from_bits(1));
+    sub_mass.aero_downforce_rear = Some(f64::from_bits(3));
+    let sub_gain = calculate(RaceGoal::Road, &sub_mass);
+    assert!(sub_gain.available);
+    assert_eq!(sub_gain.diagnostics["axles"][0]["target"], json!(16.5));
+
+    let micro = params(
+        json!({"weight": 1400.0, "weight_distribution": 50.0, "drivetrain": "RWD", "spring_front_min": 1e-8, "spring_front_max": 1e-7, "spring_rear_min": 1e-8, "spring_rear_max": 1e-7}),
+    );
+    let micro_road = calculate(RaceGoal::Road, &micro);
+    assert_eq!(micro_road.values.damping.rebound_f, 10.5);
+    assert!(calculate(RaceGoal::Rally, &micro).available);
+
+    for lo in [10.0, 1e308] {
+        let big = params(
+            json!({"weight": 1400.0, "weight_distribution": 50.0, "drivetrain": "AWD", "spring_front_min": lo, "spring_front_max": 1e308, "spring_rear_min": lo, "spring_rear_max": 1e308}),
+        );
+        let res = calculate(RaceGoal::Rally, &big);
+        assert!(res.available && res.values.springs.front.is_finite());
+    }
+
+    let rear_ovf = params(
+        json!({"weight": 10.0, "weight_distribution": 50.0, "aeroInputVersion": "optional/v1", "aero_downforce_front": 100.0, "aero_downforce_rear": 1e308, "spring_front_min": 10.0, "spring_front_max": 100.0, "spring_rear_min": 10.0, "spring_rear_max": 100.0}),
+    );
+    let ovf_res = calculate(RaceGoal::Road, &rear_ovf);
+    assert!(!ovf_res.available);
+    assert_eq!(
+        ovf_res.diagnostics["reasons"],
+        json!(["chassis-calculation-overflow"])
+    );
+    assert!(ovf_res.diagnostics["axles"].as_array().unwrap().is_empty());
+}

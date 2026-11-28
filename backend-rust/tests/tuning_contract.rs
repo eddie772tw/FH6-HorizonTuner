@@ -742,3 +742,45 @@ fn chassis_clamp_round_preserves_sub_tenth_and_large_finite_bounds() {
         }
     }
 }
+
+#[test]
+fn legacy_aero_and_fwd_damping_preserve_finiteness_under_large_inputs() {
+    for (w, wd, f, r) in [
+        (1e308, 50.0, None, None),
+        (1400.0, 50.0, Some(f64::MAX), Some(f64::MAX)),
+        (1400.0, 1.0, Some(1e307), None),
+        (1400.0, 99.0, None, Some(1e307)),
+    ] {
+        let p = TuningCarParams {
+            weight: Some(w),
+            weight_distribution: Some(wd),
+            aero_downforce_front: f,
+            aero_downforce_rear: r,
+            ..Default::default()
+        };
+        let aero = resolve_aero_downforce(&p);
+        assert!(aero.front.is_finite() && aero.front > 0.0);
+        assert!(aero.rear.is_finite() && aero.rear > 0.0);
+    }
+
+    let fwd_max_aero = TuningCarParams {
+        weight: Some(1400.0),
+        weight_distribution: Some(60.0),
+        drivetrain: Some("FWD".into()),
+        aero_downforce_front: Some(f64::MAX),
+        aero_downforce_rear: Some(f64::MAX),
+        ..Default::default()
+    };
+    let res_sym = calculate_chassis_tuning(RaceGoal::Road, &fwd_max_aero);
+    assert_eq!(res_sym.damping.rebound_f, 12.4);
+    assert_eq!(res_sym.damping.rebound_r, 8.6);
+
+    let fwd_asym = TuningCarParams {
+        weight_distribution: Some(99.0),
+        spring_front_max: Some(f64::MAX),
+        aero_downforce_rear: Some(100.0),
+        ..fwd_max_aero
+    };
+    let res_asym = calculate_chassis_tuning(RaceGoal::Road, &fwd_asym);
+    assert!(res_asym.damping.rebound_f > 15.0 && res_asym.damping.rebound_f.is_finite());
+}
