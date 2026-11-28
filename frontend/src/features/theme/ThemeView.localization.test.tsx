@@ -239,7 +239,9 @@ describe('ThemeView localization & CSS validation i18n', () => {
       expect(text).toContain(expected.targetSelectors);
 
       const primaryPicker = document.getElementById('color-primary-picker') as HTMLInputElement;
-      expect(primaryPicker.getAttribute('aria-label')).toMatch(new RegExp(`^${expected.primaryColor.replace(/[()]/g, '\\$&')} \\(#`));
+      const pickerLabel = primaryPicker.getAttribute('aria-label') ?? '';
+      expect(pickerLabel.startsWith(`${expected.primaryColor} (#`)).toBe(true);
+      expect(pickerLabel).toMatch(/ \(#[0-9A-F]{6}\)$/);
 
       const exportButton = Array.from(dialog.querySelectorAll('button')).find((b) =>
         b.textContent?.includes(expected.exportJson)

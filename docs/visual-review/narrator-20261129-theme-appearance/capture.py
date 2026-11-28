@@ -6,6 +6,7 @@ import time
 import urllib.request
 from pathlib import Path
 from urllib.parse import urlparse
+
 from playwright.sync_api import sync_playwright
 
 REPO = Path(__file__).resolve().parents[3]
@@ -16,10 +17,20 @@ PORT = 4189
 BASE_URL = f"http://127.0.0.1:{PORT}/"
 
 CHROMIUM_CANDIDATES = [
-    Path(os.environ.get("LOCALAPPDATA", "")) / "ms-playwright" / "chromium-1234" / "chrome-win64" / "chrome.exe",
-    Path(os.environ.get("LOCALAPPDATA", "")) / "ms-playwright" / "chromium-1223" / "chrome-win64" / "chrome.exe",
+    Path(os.environ.get("LOCALAPPDATA", ""))
+    / "ms-playwright"
+    / "chromium-1234"
+    / "chrome-win64"
+    / "chrome.exe",
+    Path(os.environ.get("LOCALAPPDATA", ""))
+    / "ms-playwright"
+    / "chromium-1223"
+    / "chrome-win64"
+    / "chrome.exe",
 ]
-EXECUTABLE = os.environ.get("FH6_CHROMIUM") or next((str(p) for p in CHROMIUM_CANDIDATES if p.exists()), None)
+EXECUTABLE = os.environ.get("FH6_CHROMIUM") or next(
+    (str(p) for p in CHROMIUM_CANDIDATES if p.exists()), None
+)
 
 DICTS = {
     lang: json.loads((REPO / "lang" / f"{lang}.json").read_text(encoding="utf-8"))
@@ -126,11 +137,23 @@ def wait_for_server(url: str, timeout: float = 20.0) -> None:
 
 def make_theme(core: str, mode: str) -> dict:
     if core == "rhine-lab":
-        pal = {"primaryColor": "#c5a16b", "secondaryColor": "#538a7c", "accentColor": "#8c6d46"}
+        pal = {
+            "primaryColor": "#c5a16b",
+            "secondaryColor": "#538a7c",
+            "accentColor": "#8c6d46",
+        }
     elif core.startswith("swiss"):
-        pal = {"primaryColor": "#e30613", "secondaryColor": "#f59e0b", "accentColor": "#2563eb"}
+        pal = {
+            "primaryColor": "#e30613",
+            "secondaryColor": "#f59e0b",
+            "accentColor": "#2563eb",
+        }
     else:
-        pal = {"primaryColor": "#00f0ff", "secondaryColor": "#ff003c", "accentColor": "#7000ff"}
+        pal = {
+            "primaryColor": "#00f0ff",
+            "secondaryColor": "#ff003c",
+            "accentColor": "#7000ff",
+        }
     return {
         "schemaVersion": 2,
         "mode": mode,
@@ -143,7 +166,16 @@ def make_theme(core: str, mode: str) -> dict:
 def main() -> int:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     server = subprocess.Popen(
-        ["node", str(VITE_BIN), "preview", "--host", "127.0.0.1", "--port", str(PORT), "--strictPort"],
+        [
+            "node",
+            str(VITE_BIN),
+            "preview",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(PORT),
+            "--strictPort",
+        ],
         cwd=str(FRONTEND_DIR),
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -152,7 +184,10 @@ def main() -> int:
     try:
         wait_for_server(BASE_URL)
         with sync_playwright() as p:
-            launch_kwargs = {"headless": True, "args": ["--no-sandbox", "--disable-dev-shm-usage"]}
+            launch_kwargs = {
+                "headless": True,
+                "args": ["--no-sandbox", "--disable-dev-shm-usage"],
+            }
             if EXECUTABLE:
                 launch_kwargs["executable_path"] = EXECUTABLE
             browser = p.chromium.launch(**launch_kwargs)
@@ -186,7 +221,11 @@ def main() -> int:
                                         "localMotecLaunch": False,
                                         "companion": False,
                                     },
-                                    "telemetry": {"port": 8000, "listenAddresses": ["127.0.0.1"], "error": None},
+                                    "telemetry": {
+                                        "port": 8000,
+                                        "listenAddresses": ["127.0.0.1"],
+                                        "error": None,
+                                    },
                                 }
                             elif path == "/api/languages":
                                 data = LANGUAGES_PAYLOAD
@@ -194,9 +233,16 @@ def main() -> int:
                                 code = path.rsplit("/", 1)[-1]
                                 data = DICTS.get(code, {})
                             elif path == "/api/settings":
-                                data = {"language": language, "theme": theme, "auto_check_updates": False}
+                                data = {
+                                    "language": language,
+                                    "theme": theme,
+                                    "auto_check_updates": False,
+                                }
                             elif path == "/api/overlay/config":
-                                data = {"enabled": False, "pauseTelemetryViewWhenActive": False}
+                                data = {
+                                    "enabled": False,
+                                    "pauseTelemetryViewWhenActive": False,
+                                }
                             elif path == "/api/cars/database":
                                 data = {}
                             elif path in (
@@ -213,7 +259,12 @@ def main() -> int:
                                 data = {"version": "1.8.6", "variant": "full"}
                             else:
                                 data = {}
-                            route.fulfill(status=200, content_type="application/json", body=json.dumps(data))
+                            route.fulfill(
+                                status=200,
+                                content_type="application/json",
+                                body=json.dumps(data),
+                            )
+
                         return handle_api
 
                     context.route("**/api/**", make_api_handler(lang, theme_cfg))
@@ -223,20 +274,26 @@ def main() -> int:
                     page.on("pageerror", lambda err: errors.append(f"pageerror: {err}"))
                     page.on(
                         "console",
-                        lambda msg: errors.append(f"console.{msg.type}: {msg.text}")
-                        if msg.type == "error" and "WebSocket" not in msg.text
-                        else None,
+                        lambda msg: (
+                            errors.append(f"console.{msg.type}: {msg.text}")
+                            if msg.type == "error" and "WebSocket" not in msg.text
+                            else None
+                        ),
                     )
 
                     page.goto(BASE_URL)
-                    page.wait_for_selector('button[aria-haspopup="menu"]', timeout=12000)
+                    page.wait_for_selector(
+                        'button[aria-haspopup="menu"]', timeout=12000
+                    )
                     page.wait_for_timeout(250)
 
                     # Open App Menu and click Appearance (2nd item)
                     page.click('button[aria-haspopup="menu"]')
-                    page.wait_for_selector('#app-menu-items [role="menuitem"]', timeout=5000)
+                    page.wait_for_selector(
+                        '#app-menu-items [role="menuitem"]', timeout=5000
+                    )
                     page.locator('#app-menu-items [role="menuitem"]').nth(1).click()
-                    page.wait_for_selector('.theme-sidebar.show', timeout=5000)
+                    page.wait_for_selector(".theme-sidebar.show", timeout=5000)
                     page.wait_for_timeout(200)
 
                     if "css" in case:
@@ -303,7 +360,9 @@ def main() -> int:
         "mockedBackend": True,
         "cases": manifest_cases,
     }
-    (OUT_DIR / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (OUT_DIR / "manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
     print(json.dumps(manifest, ensure_ascii=False, indent=2))
     return 0
 
