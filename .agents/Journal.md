@@ -1561,3 +1561,9 @@
 - Step 1 的目標與季節輸入綁定選車 generation。切車時直接讀取該設定檔的目標，避免延後執行的初始化覆寫使用者剛選的值。後續步驟共用車輛快照保存與 Rust readiness，唯讀中性基準使用同一份 Rust 結果。
 - Companion 的 USB 反向轉發指向獨立的 loopback listener。停用時中斷其 WebSocket，桌面／HUD 遙測保有自己的生命週期。LAN 配對憑證保留，待用 QR 與指令清除。雙通道測試涵蓋關閉 USB 之後桌面仍回應。
 - 採用 `halfmoon-design-system`、`modular-refactoring`、`pr-author-maintainer`。視覺與實機驗收邊界見 [開發人員選項視覺審查](../docs/visual-review/developer-options/README.md)。
+
+## 2026-11-29 / 引擎搜尋提早結束與商店繁簡 OCR（Codex as Codex）
+
+- 使用者回報已找到節氣門仍遍歷，引擎返回後因heading=`升级商店`遭「尚未返回升級商店」拒絕。通用路徑原本只記錄NA候選，必須掃完整個分類才回傳；快速路徑亦會多移動至底部核對模板。
+- 統一引擎正向證據判斷：當前分類是引擎，且同時讀到節氣門與自然進氣說明，即可立即回傳NA；沒有說明則繼續找增壓器，同一分類的增壓名稱優先。商店OCR僅統一已知繁簡字形，不用描述文字替代頁面標題，不對數值或任意近似字模糊比對。
+- 採用`pr-author-maintainer`。新增17個回歸案例涵蓋使用者回報文字、兩種遍歷路徑立即結束、缺少NA證據繼續找雙渦輪、兩種機械增壓與錯頁拒絕。九個auto_tune測試模組89 passed、3 skipped、54 subtests passed，含既有原生OCR／跨車固定原圖；3個舊DB5原圖案例缺目錄略過。Ruff及diff檢查通過。本機MCP端點未連上，沒有宣稱本次已在當前車輛實跑或已更新執行檔。

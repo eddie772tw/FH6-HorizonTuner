@@ -7,7 +7,7 @@ from pathlib import Path
 from .car_card import canonical_stats, read_card_stats
 from .shop import (
     compound,
-    forced_induction,
+    engine_induction,
     known_engine_layout,
     read_part,
     read_tire_size,
@@ -269,41 +269,30 @@ def _engine(d):
     layout = json.loads(
         Path(__file__).with_name("engine_tiles.json").read_text(encoding="utf-8")
     )
-    if shop_labels(first)["heading"] != "引擎":
-        raise ValueError("無法確認引擎升級分類")
+    kind = engine_induction(shop_labels(first))
+    if kind:
+        return kind
     if known_engine_layout(first, layout["first"]):
         _keys(d, "RIGHT")
         throttle = shop_labels(_frame(d, "throttle"))
-        _keys(d, "DOWN", "DOWN", "DOWN")
-        last = _frame(d, "engine-bottom")
-        if (
-            known_engine_layout(last, layout["last"])
-            and "節氣門" in throttle["item"]
-            and "自然進氣" in throttle["description"]
-        ):
-            return "NA"
+        kind = engine_induction(throttle)
+        if kind:
+            return kind
         # Return to a known category start if at a different engine layout.
         _keys(d, "ESC", "ENTER")
-    observed_na = False
     for _ in range(3):
         seen = set()
         for _ in range(10):
             data = shop_labels(_frame(d, "engine-category"))
             label = data["item"]
-            if data["heading"] != "引擎" or not label:
-                raise ValueError(f"引擎分類無法辨識 {data}")
+            kind = engine_induction(data)
+            if kind:
+                return kind
             if label in seen:
                 break
             seen.add(label)
-            kind = forced_induction(label)
-            if kind:
-                return kind
-            if "節氣門" in label and "自然進氣" in data["description"]:
-                observed_na = True
             _keys(d, "DOWN")
         _keys(d, "RIGHT")
-    if observed_na:
-        return "NA"
     raise ValueError("引擎升級未找到可確認的渦輪、機械增壓或自然進氣特徵")
 
 

@@ -5,10 +5,18 @@ import re
 from .vision import DESCRIPTION, LABEL, Raster, compact, ocr_regions, selected_tile
 
 
+def _shop_text(text):
+    # PP-OCR may emit simplified glyphs even on the Traditional Chinese UI.
+    # Normalize only known shop/engine glyph variants, not digits or fuzzy words.
+    return compact(text).translate(
+        str.maketrans("级节气门进单双涡轮压机离积统", "級節氣門進單雙渦輪壓機離積統")
+    )
+
+
 def menu_title(text):
     # The left edge of the HUD sometimes produces punctuation on a bright backdrop.
     # Internal letters, digits and directional words remain exact.
-    return re.sub(r"^[\W_]+|[\W_]+$", "", compact(text))
+    return re.sub(r"^[\W_]+|[\W_]+$", "", _shop_text(text))
 
 
 def shop_labels(path):
@@ -19,7 +27,7 @@ def shop_labels(path):
         "description": (DESCRIPTION, "zh-Hant-TW", ""),
     }
     text = ocr_regions(path, regions, single_line=("heading", "item", "item_alt"))
-    data = {key: compact(value) for key, value in text.items()}
+    data = {key: _shop_text(value) for key, value in text.items()}
     data["heading"] = menu_title(data["heading"])
     data["item"] = menu_title(data["item"]) or menu_title(data["item_alt"])
     return data
@@ -99,10 +107,22 @@ def compound(data):
 
 
 def forced_induction(label):
+    label = _shop_text(label)
     if re.fullmatch(r"(?:單|雙)?渦輪(?:增壓(?:器|系統)?)?", label):
         return "TwinTurbo" if "雙" in label else "Turbo"
     if "機械增壓" in label or "離心式增壓" in label or "容積式增壓" in label:
         return "Supercharger"
+    return None
+
+
+def engine_induction(data):
+    if data["heading"] != "引擎" or not data["item"]:
+        raise ValueError(f"引擎分類無法辨識 {data}")
+    kind = forced_induction(data["item"])
+    if kind:
+        return kind
+    if "節氣門" in data["item"] and "自然進氣" in data["description"]:
+        return "NA"
     return None
 
 
