@@ -14,6 +14,22 @@ from scripts.auto_tune.vision import ocr
 
 
 @pytest.mark.skipif(
+    not os.environ.get("FH6_R8_ZOOM_CAPTURE_DIR"),
+    reason="Set FH6_R8_ZOOM_CAPTURE_DIR for real maximum-zoom map replay",
+)
+def test_maximum_zoom_starting_tree_remains_unique_and_bounds_road():
+    root = Path(os.environ["FH6_R8_ZOOM_CAPTURE_DIR"])
+    path = root / "0067-______.png"
+    fixture = Path(__file__).with_name("fixtures") / "auto_tune_r8_zoom.json"
+    case = json.loads(fixture.read_text(encoding="utf-8"))
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == case["sha256"]
+    points = route._near_lights(path, case["expected"], radius=100)
+    assert len(points) == 1
+    px, py = points[0]
+    assert route._road_scale_valid(path, (px - 1, py + 96))
+
+
+@pytest.mark.skipif(
     not (
         os.environ.get("FH6_R8_MAP_CAPTURE_DIR") and os.environ.get("FH6_OCR_RUNTIME")
     ),

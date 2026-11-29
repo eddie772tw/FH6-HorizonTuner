@@ -115,6 +115,39 @@ def _starting_lights(frame, expected):
             if score >= 12:
                 point = (x, y + 4)
                 hits.append((score, math.dist(point, expected), point))
+        # At maximum map zoom the same tree grows to roughly 28 x 31 px.
+        # Match its top bar, six white lamps and central stem separately; the
+        # small template can otherwise mistake a nearby championship emblem.
+        start = 20
+        while (x := rows[y].find(b"\x01" * 23, start, 935)) >= 0:
+            start = x + 1
+            x += 13
+            red_large = (
+                (-12, 0),
+                (12, 0),
+                (-8, 5),
+                (8, 5),
+                (-10, 12),
+                (10, 12),
+                (0, 29),
+            )
+            white_large = (
+                (-10, 3),
+                (10, 3),
+                (0, 3),
+                (-7, 9),
+                (7, 9),
+                (-7, 16),
+                (7, 16),
+                (-7, 23),
+                (7, 23),
+                (0, 20),
+            )
+            score = sum(rows[y + dy][x + dx] == 1 for dx, dy in red_large)
+            score += sum(rows[y + dy][x + dx] == 2 for dx, dy in white_large)
+            if score >= 16:
+                point = (x, y + 14)
+                hits.append((score, math.dist(point, expected), point))
     candidates = []
     for _, _, point in sorted(hits, key=lambda item: (-item[0], item[1])):
         if all(math.dist(point, other) > 12 for other in candidates):
