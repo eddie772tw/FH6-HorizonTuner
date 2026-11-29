@@ -21,7 +21,9 @@ def menu_title(text):
 
 def shop_labels(path):
     regions = {
-        "heading": ((43, 55, 208, 92), "zh-Hant-TW", "light"),
+        # Keep the original antialiasing inside the black heading strip.
+        # Thresholding erased 擎 on the Mustang's exhaust-category screenshot.
+        "heading": ((48, 57, 277, 82), "zh-Hant-TW", ""),
         "item": ((49, 326, 260, 353), "zh-Hant-TW", ""),
         "item_alt": ((47, 320, 279, 355), "zh-Hant-TW", ""),
         "description": (DESCRIPTION, "zh-Hant-TW", ""),

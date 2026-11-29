@@ -1583,3 +1583,11 @@
 - 使用者更換至2003 Honda S2000（427、B600、RWD）後，首趟83.512秒在Step2彈簧回讀因`2003HondaS2000`停止，尚未保存該次底盤變更；以遊戲「不套用」放棄後重跑。OCR有時合併年份與品牌空白，原年份解析強制空白造成拒絕。
 - 年份後允許省略空白，但品牌必須以字母開始；保留全部年份與名稱字元，後續既有去空白精確比較仍拒絕不同年份／車型。新增年份缺漏／數字串負例與固定hash實際彈簧截圖回放。94 passed、3 skipped、61 subtests passed；Ruff通過。採用既有computer-use、portable-release-validation與pr-author-maintainer流程，完整實機結果另記。
 - 新版Full EXE `64605909…`、控制器6df7eb03，MCP完整S2000 Road／Winter驗收191.672秒，26項保存後回讀，無人工介入；三檔有效14.769秒、16個RPM區間一次通過。初始胎壓31／31、防傾桿39.3／31.1、彈簧677.7／750.5均有實際改值；終傳5.70。失敗原圖隔離EXE回放2/2、worker1.053秒，所有控制器bytes一致。詳細數值與證據見docs/guides/auto-tune-s2000-acceptance.json。
+
+## 2026-11-30 / Mustang 發射控制與換檔過渡（Codex as Codex）
+
+- Mustang（1654、A700、RWD）原本二檔靜止立即全油門偏航。依遊戲發射控制說明與網路示範，先確認手剎車，再全油門等待穩定轉速平台，釋放後才起步。實測會自動回一檔且手剎車拉起期間鎖檔；釋放瞬間升檔亦可能被忽略。改以遙測確認至少 3 m/s 再升檔，逐檔確認，最多重送一次；短暫 Gear=11 是空檔，只等待、不重送。指定二／三檔確認後才開始採樣。
+- 保留靜止、車輛身分、遙測時間前進、跑道與踏板守衛。平台確認、入檔與失敗均有界；釋放輸入並煞停後保存完整起步與行駛原始封包及錯誤。未改 Rust 調校公式或資格，也未放寬偏航界線。輪胎仍可能滑移，不把沒有偏航中止等同完全消除打滑。
+- 同次全流程首段另遇引擎標題二值化只剩「引」；黑色標題列內原圖裁切可正確保留「擎」。固定 hash Mustang 真實原圖通過，沒有增加錯字模糊匹配。
+- 採用 computer-use、portable-release-validation、pr-author-maintainer。54 項起步／量測測試通過；十個工具模組 100 passed、13 skipped、34 subtests passed，外部 corpus 未設定的選用回放略過，Mustang 原生原圖另通過。Ruff、diff、Tauri Full 與隔離 OCR smoke 通過。
+- Full EXE `94e367fe…`，MCP `run-1795972245365658-58496-0` 完整 Road／Spring 驗收 **242.630 秒**，無人工介入，26 項保存後回讀。三檔高轉覆蓋不足，自動改二檔取得有效 10.343 秒、16 個 RPM 區間；終傳 3.55，一至六檔 2.34／1.71／1.30／1.03／0.85／0.72。底盤開始時已含前幾次建議；所有 16 個展開 Python 檔與來源一致，前端／Rust 建置仍為 48a0a4b1。完整數值、負例及限制見 docs/guides/auto-tune-mustang-launch-acceptance.json 與 auto-tune-launch-control.md。

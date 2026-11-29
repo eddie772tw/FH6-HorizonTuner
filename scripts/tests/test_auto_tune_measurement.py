@@ -277,7 +277,13 @@ def test_world_exit_or_lost_telemetry_releases_throttle():
         "TimestampMS": 1,
     }
     held = set()
-    device = SimpleNamespace(guard=lambda: None, hold=held.add, release=held.discard)
+    device = SimpleNamespace(
+        guard=lambda: None,
+        hold=held.add,
+        release=held.discard,
+        log=lambda _: None,
+        state=SimpleNamespace(artifact=lambda *_: None),
+    )
     frames = iter(
         [{**snapshot, "TimestampMS": i} for i in (1, 2, 3)]
         + [
