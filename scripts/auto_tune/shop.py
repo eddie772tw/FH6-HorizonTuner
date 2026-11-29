@@ -51,7 +51,9 @@ def read_part(path):
         raise ValueError("未能確認已選取的改裝零件")
     x, y = tile
     boxes = {
-        "page": ((43, 55, 208, 90), "zh-Hant-TW", "light"),
+        # Keep the crop inside the black title strip. Including the bright
+        # showroom below it made R8's 寬 read as 寛/克 at 1920x1080.
+        "page": ((48, 57, 277, 82), "zh-Hant-TW", ""),
         "badge": ((x + 2, y + 3, x + 80, y + 26), "zh-Hant-TW", ""),
         "label": (LABEL, "zh-Hant-TW", ""),
         "size": ((x + 2, y + 44, x + 81, y + 79), "en-US", ""),

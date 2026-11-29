@@ -1,0 +1,37 @@
+{
+  "cases": [
+    {
+      "kind": "tire",
+      "sha256": "48523d4e18b3a5036c8e64980b9bd21f3e26481451b4e04ee75890c96ad60b37",
+      "axle": "front",
+      "file": "0017-installed-front.png",
+      "expected": [
+        285,
+        25,
+        20.0
+      ]
+    },
+    {
+      "kind": "tire",
+      "sha256": "973321e93307cc341c7dd468777a999d041df206082a7bdbe3947d800d4c9d4f",
+      "axle": "rear",
+      "file": "0021-installed-rear.png",
+      "expected": [
+        345,
+        25,
+        20.0
+      ]
+    },
+    {
+      "kind": "tire",
+      "sha256": "e2354ddafda3ba88f4b86326f46fcdf932ee06bf3225d2033042a6393812c086",
+      "axle": "rear",
+      "file": "0027-installed-rear.png",
+      "expected": [
+        345,
+        25,
+        20.0
+      ]
+    }
+  ]
+}

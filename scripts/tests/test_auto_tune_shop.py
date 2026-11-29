@@ -1,5 +1,9 @@
 """Engine discovery stops on positive evidence; shop OCR tolerates glyph variants."""
 
+import hashlib
+import json
+import os
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -9,6 +13,22 @@ from scripts.auto_tune import collect, shop
 
 def label(item, description="", heading="引擎"):
     return dict(heading=heading, item=item, item_alt=item, description=description)
+
+
+@pytest.mark.skipif(
+    not (os.environ.get("FH6_R8_CAPTURE_DIR") and os.environ.get("FH6_OCR_RUNTIME")),
+    reason="Set FH6_R8_CAPTURE_DIR and FH6_OCR_RUNTIME for real-frame replay",
+)
+def test_r8_installed_tires_from_title_strip():
+    root = Path(os.environ["FH6_R8_CAPTURE_DIR"])
+    manifest = Path(__file__).with_name("fixtures") / "auto_tune_r8_shop.json"
+    for case in json.loads(manifest.read_text(encoding="utf-8"))["cases"]:
+        path = root / case["file"]
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == case["sha256"]
+        assert list(shop.read_tire_size(path, case["axle"])) == case["expected"]
+        other = "rear" if case["axle"] == "front" else "front"
+        with pytest.raises(ValueError, match="輪胎頁面不符"):
+            shop.read_tire_size(path, other)
 
 
 @pytest.mark.parametrize("known_layout", [False, True])
