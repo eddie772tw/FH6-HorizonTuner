@@ -1582,3 +1582,4 @@
 
 - 使用者更換至2003 Honda S2000（427、B600、RWD）後，首趟83.512秒在Step2彈簧回讀因`2003HondaS2000`停止，尚未保存該次底盤變更；以遊戲「不套用」放棄後重跑。OCR有時合併年份與品牌空白，原年份解析強制空白造成拒絕。
 - 年份後允許省略空白，但品牌必須以字母開始；保留全部年份與名稱字元，後續既有去空白精確比較仍拒絕不同年份／車型。新增年份缺漏／數字串負例與固定hash實際彈簧截圖回放。94 passed、3 skipped、61 subtests passed；Ruff通過。採用既有computer-use、portable-release-validation與pr-author-maintainer流程，完整實機結果另記。
+- 新版Full EXE `64605909…`、控制器6df7eb03，MCP完整S2000 Road／Winter驗收191.672秒，26項保存後回讀，無人工介入；三檔有效14.769秒、16個RPM區間一次通過。初始胎壓31／31、防傾桿39.3／31.1、彈簧677.7／750.5均有實際改值；終傳5.70。失敗原圖隔離EXE回放2/2、worker1.053秒，所有控制器bytes一致。詳細數值與證據見docs/guides/auto-tune-s2000-acceptance.json。
