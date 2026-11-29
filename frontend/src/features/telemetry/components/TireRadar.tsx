@@ -1,4 +1,5 @@
 import { setTelemetryText } from '../../../utils/telemetryDisplay';
+import { tireRadarRadius } from '../../../utils/tireRadarScale';
 import React, { useEffect, useRef } from 'react';
 import { telemetryEmitter } from '../../../hooks/useTelemetry';
 import { readCanvasTheme, observeCanvasTheme, type CanvasTheme } from '../../../utils/canvasTheme';
@@ -32,26 +33,28 @@ const TireRadar: React.FC<TireRadarProps> = React.memo(({ title, isLeft, tireIdx
   const containerRef = useRef<HTMLDivElement>(null);
   const radarCanvasRef = useRef<HTMLCanvasElement>(null);
   const tempCanvasRef = useRef<HTMLCanvasElement>(null);
-  const hist = useRef<{ temp: number, ratio: number, angle: number, time: number }[]>([]);
+  const hist = useRef<{ temp: number, x: number, y: number, time: number }[]>([]);
   const histogramRef = useRef<TireTemperatureHistogram | null>(null);
   if (histogramRef.current === null) {
     histogramRef.current = createTireTemperatureHistogram(tireTemperatureBinCount(90));
   }
   const histogram = histogramRef.current;
-  const latestSample = useRef({ temp: 0, ratio: 0, angle: 0, time: 0 });
+  const latestSample = useRef({ temp: 0, ratio: 0, angle: 0, x: NaN, y: NaN, magnitude: NaN, estimated: false, time: 0 });
   const offsetRef = useRef(0);
   const tempLabelRef = useRef<HTMLSpanElement>(null);
 
+  const combinedRef = useRef<HTMLSpanElement>(null);
   const angRef = useRef<HTMLSpanElement>(null);
   const ratioRef = useRef<HTMLSpanElement>(null);
   const prevCar = useRef<number | null>(null);
   const prevRace = useRef<number | null>(null);
   const redrawRef = useRef(() => {});
-  const bgCacheRef = useRef<{ canvas: OffscreenCanvas | null; isLosingGrip: boolean }>({ canvas: null, isLosingGrip: false });
+  const bgCacheRef = useRef<{ canvas: OffscreenCanvas | null }>({ canvas: null });
   
   // 保存 DOM 的實體邏輯尺寸 (CSS 像素)
   const tempSizeRef = useRef({ w: 90, h: 28 });
-  const { convertTemp } = useSettings();
+  const { convertTemp, t } = useSettings();
+  const radarLabel = t('Combined slip. Dashed ring 1.0, outer ring 2.0+. Approximate values are marked ≈.');
 
   useEffect(() => {
     if (!renderCharts) {
@@ -122,8 +125,6 @@ const TireRadar: React.FC<TireRadarProps> = React.memo(({ title, isLeft, tireIdx
   }, [histogram, paint]);
 
   useEffect(() => {
-    const displayLimit = 1.5;
-
     let theme = readCanvasTheme();
     bgCacheRef.current.canvas = null;
     const stopThemeObserver = observeCanvasTheme(() => {
@@ -132,11 +133,11 @@ const TireRadar: React.FC<TireRadarProps> = React.memo(({ title, isLeft, tireIdx
       draw();
     });
 
-    const getOrCreateBgCache = (scaledRadius: number, isLosingGrip: boolean): OffscreenCanvas | null => {
+    const getOrCreateBgCache = (scaledRadius: number, plotRadius: number): OffscreenCanvas | null => {
       const dpr = window.devicePixelRatio || 1;
       const cache = bgCacheRef.current;
       const targetSize = Math.floor(scaledRadius * 2);
-      if (cache.canvas && cache.canvas.width === targetSize && cache.isLosingGrip === isLosingGrip) {
+      if (cache.canvas && cache.canvas.width === targetSize) {
         return cache.canvas;
       }
       try {
@@ -146,27 +147,37 @@ const TireRadar: React.FC<TireRadarProps> = React.memo(({ title, isLeft, tireIdx
 
         ctx.clearRect(0, 0, offscreen.width, offscreen.height);
         ctx.beginPath();
-        ctx.arc(scaledRadius, scaledRadius, Math.max(1, scaledRadius - 1 * dpr), 0, Math.PI * 2);
-        ctx.strokeStyle = isLosingGrip ? theme.danger : theme.radarGrid;
+        ctx.arc(scaledRadius, scaledRadius, plotRadius, 0, Math.PI * 2);
+        ctx.strokeStyle = theme.muted;
+        ctx.globalAlpha = 0.55;
         ctx.lineWidth = 2 * dpr;
         ctx.stroke();
 
         ctx.beginPath();
-        ctx.strokeStyle = theme.radarGrid;
+        ctx.globalAlpha = 0.35;
         ctx.lineWidth = 1 * dpr;
-        ctx.moveTo(0, scaledRadius); ctx.lineTo(targetSize, scaledRadius);
-        ctx.moveTo(scaledRadius, 0); ctx.lineTo(scaledRadius, targetSize);
+        ctx.moveTo(scaledRadius - plotRadius, scaledRadius); ctx.lineTo(scaledRadius + plotRadius, scaledRadius);
+        ctx.moveTo(scaledRadius, scaledRadius - plotRadius); ctx.lineTo(scaledRadius, scaledRadius + plotRadius);
         ctx.stroke();
 
         ctx.beginPath();
+        ctx.arc(scaledRadius, scaledRadius, plotRadius * tireRadarRadius(0.5), 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.globalAlpha = 1;
         ctx.setLineDash([3 * dpr, 3 * dpr]);
-        ctx.arc(scaledRadius, scaledRadius, scaledRadius / displayLimit, 0, Math.PI * 2);
-        ctx.strokeStyle = theme.warningLine;
+        ctx.arc(scaledRadius, scaledRadius, plotRadius * tireRadarRadius(1), 0, Math.PI * 2);
+        ctx.strokeStyle = theme.muted;
         ctx.stroke();
         ctx.setLineDash([]);
+        if (plotRadius >= 30 * dpr) {
+          ctx.font = `${9 * dpr}px ${theme.font}`;
+          ctx.fillStyle = theme.muted;
+          ctx.fillText('1.0', scaledRadius + 2 * dpr, scaledRadius - plotRadius * tireRadarRadius(1) + 9 * dpr);
+        }
 
         cache.canvas = offscreen;
-        cache.isLosingGrip = isLosingGrip;
         return offscreen;
       } catch {
         return null;
@@ -191,24 +202,29 @@ const TireRadar: React.FC<TireRadarProps> = React.memo(({ title, isLeft, tireIdx
       const now = performance.now();
       const sample = latestSample.current;
       sample.time = now;
-      sample.temp = 0; sample.ratio = 0; sample.angle = 0;
-      if (liveData.TireTemp && liveData.TireSlipRatio && liveData.TireSlipAngle) {
-        sample.temp = liveData.TireTemp[tireIdx];
-        sample.ratio = liveData.TireSlipRatio[tireIdx];
-        sample.angle = liveData.TireSlipAngle[tireIdx];
-      }
-      const { temp: cTemp, ratio: cRatio, angle: cAngle } = sample;
+      sample.temp = liveData.TireTemp?.[tireIdx] ?? 0;
+      sample.ratio = liveData.TireSlipRatio?.[tireIdx] ?? NaN;
+      sample.angle = liveData.TireSlipAngle?.[tireIdx] ?? NaN;
+      const directionLength = Math.hypot(sample.angle, sample.ratio);
+      const combined = liveData.TireCombinedSlip?.[tireIdx];
+      sample.estimated = !Number.isFinite(combined);
+      sample.magnitude = sample.estimated ? directionLength : Math.abs(combined);
+      // A nonzero combined reading alone gives no bearing. Keep its readout and break the trail.
+      const scale = directionLength > 0 ? tireRadarRadius(sample.magnitude) / directionLength : NaN;
+      sample.x = sample.magnitude === 0 ? 0 : sample.angle * scale;
+      sample.y = sample.magnitude === 0 ? 0 : sample.ratio * scale;
+      const { temp: cTemp, x, y } = sample;
 
       if (renderCharts) {
         // [PERF] Use O(1) circular buffer instead of O(N) Array.shift() in the render loop.
         if (hist.current.length < 900) {
-          hist.current.push({ temp: cTemp, ratio: cRatio, angle: cAngle, time: now });
+          hist.current.push({ temp: cTemp, x, y, time: now });
         } else {
           const idx = offsetRef.current;
           const old = hist.current[idx];
           if (old) {
             removeTireTemperature(histogram, old.temp);
-            old.temp = cTemp; old.ratio = cRatio; old.angle = cAngle; old.time = now;
+            old.temp = cTemp; old.x = x; old.y = y; old.time = now;
           }
           offsetRef.current = (idx + 1) % 900;
         }
@@ -223,12 +239,14 @@ const TireRadar: React.FC<TireRadarProps> = React.memo(({ title, isLeft, tireIdx
       if (!paint.canPaint()) return;
       syncBuffersRef.current();
       const { temp: cTemp, ratio: cRatio, angle: cAngle, time: now } = latestSample.current;
+      const { magnitude, estimated, x, y } = latestSample.current;
+      setTelemetryText(combinedRef.current, Number.isFinite(magnitude) ? (estimated ? '≈' : '') + magnitude.toFixed(2) : '—');
       if (angRef.current) {
-        setTelemetryText(angRef.current, cAngle.toFixed(2));
+        setTelemetryText(angRef.current, Number.isFinite(cAngle) ? cAngle.toFixed(2) : '—');
         angRef.current.style.color = Math.abs(cAngle) > 1.0 ? 'var(--instrument-danger, var(--bs-danger))' : 'var(--text-secondary)';
       }
       if (ratioRef.current) {
-        setTelemetryText(ratioRef.current, cRatio.toFixed(2));
+        setTelemetryText(ratioRef.current, Number.isFinite(cRatio) ? cRatio.toFixed(2) : '—');
         ratioRef.current.style.color = Math.abs(cRatio) > 1.0 ? 'var(--instrument-danger, var(--bs-danger))' : 'var(--text-secondary)';
       }
 
@@ -242,11 +260,12 @@ const TireRadar: React.FC<TireRadarProps> = React.memo(({ title, isLeft, tireIdx
           try {
           ctx.clearRect(0, 0, rCanvas.width, rCanvas.height);
           const dpr = window.devicePixelRatio || 1;
-          const radius = (rCanvas.width / dpr) / 2;
-          const isLosingGrip = Math.abs(cRatio) > 1.0 || Math.abs(cAngle) > 1.0;
+          const center = rCanvas.width / 2;
+          const plotRadius = Math.max(0, center - 6.6 * dpr);
+          const isLosingGrip = magnitude > 1;
 
           // 保留靜態抓地力雷達圖背景
-          const bg = getOrCreateBgCache(radius * dpr, isLosingGrip);
+          const bg = getOrCreateBgCache(center, plotRadius);
           if (bg) {
             ctx.drawImage(bg, 0, 0);
           }
@@ -261,69 +280,59 @@ const TireRadar: React.FC<TireRadarProps> = React.memo(({ title, isLeft, tireIdx
             }
             const firstValidIdx = startIdx + 1;
 
-            // [PERF] Hoist invariant radar geometry factors outside the loop and avoid Math.sqrt() in normal bounds.
-            const center = radius * dpr;
-            const scaleFactor = center / displayLimit;
-            const maxScaledR = center;
-            const maxScaledRSq = maxScaledR * maxScaledR;
-
             if (firstValidIdx < histLen) {
               ctx.beginPath();
               ctx.strokeStyle = theme.historyLine;
               ctx.lineWidth = 2 * dpr;
               ctx.lineCap = 'round';
               ctx.lineJoin = 'round';
+              let startSegment = true;
               for (let i = firstValidIdx; i < histLen; i++) {
                 const idx = histLen < 900 ? i : (offsetRef.current + i) % histLen;
                 const p = hist.current[idx];
-                let dx = p.angle * scaleFactor;
-                let dy = p.ratio * scaleFactor;
-                const distSq = dx * dx + dy * dy;
-                if (distSq > maxScaledRSq && distSq > 0) {
-                  const clampFactor = maxScaledR / Math.sqrt(distSq);
-                  dx *= clampFactor;
-                  dy *= clampFactor;
-                }
-                const cx = center + dx;
-                const cy = center + dy;
-                if (i === firstValidIdx) ctx.moveTo(cx, cy);
+                if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) { startSegment = true; continue; }
+                const cx = center + p.x * plotRadius;
+                const cy = center + p.y * plotRadius;
+                if (startSegment) ctx.moveTo(cx, cy);
                 else ctx.lineTo(cx, cy);
+                startSegment = false;
               }
               ctx.stroke();
             }
 
-            let dx = cAngle * scaleFactor;
-            let dy = cRatio * scaleFactor;
-            const tDistSq = dx * dx + dy * dy;
-            const maxTR = Math.max(0, (radius - 6.6) * dpr);
-            const maxTRSq = maxTR * maxTR;
-            if (tDistSq > maxTRSq && tDistSq > 0) {
-              const clampFactor = maxTR / Math.sqrt(tDistSq);
-              dx *= clampFactor;
-              dy *= clampFactor;
-            }
-            const dotColor = isLosingGrip ? theme.danger : theme.primary;
-            const dotCenterX = center + dx;
-            const dotCenterY = center + dy;
-            const hasGlow = !theme.flat && theme.glowStrength > 0;
-            const glowRadius = hasGlow ? theme.glowStrength * 6 * dpr : 0;
-
-            ctx.strokeStyle = dotColor;
-            ctx.fillStyle = dotColor;
-            ctx.lineWidth = 1.6 * dpr;
-            ctx.shadowColor = hasGlow ? dotColor : 'transparent';
-            ctx.shadowBlur = glowRadius;
-
-            if (theme.linear) {
-              ctx.strokeRect(dotCenterX - 5 * dpr, dotCenterY - 5 * dpr, 10 * dpr, 10 * dpr);
-              ctx.fillRect(dotCenterX - 2.5 * dpr, dotCenterY - 2.5 * dpr, 5 * dpr, 5 * dpr);
-            } else {
-              ctx.beginPath();
-              ctx.arc(dotCenterX, dotCenterY, 5.8 * dpr, 0, Math.PI * 2);
-              ctx.stroke();
-              ctx.beginPath();
-              ctx.arc(dotCenterX, dotCenterY, 3.2 * dpr, 0, Math.PI * 2);
-              ctx.fill();
+            if (Number.isFinite(x) && Number.isFinite(y)) {
+              const dotColor = isLosingGrip ? theme.danger : theme.primary;
+              const dotCenterX = center + x * plotRadius;
+              const dotCenterY = center + y * plotRadius;
+              const hasGlow = !theme.flat && theme.glowStrength > 0;
+              ctx.strokeStyle = dotColor;
+              ctx.fillStyle = dotColor;
+              ctx.shadowColor = hasGlow ? dotColor : 'transparent';
+              ctx.shadowBlur = hasGlow ? theme.glowStrength * 6 * dpr : 0;
+              ctx.lineWidth = 1.6 * dpr;
+              if (isLosingGrip) {
+                const size = 4.5 * dpr;
+                ctx.beginPath();
+                ctx.moveTo(dotCenterX, dotCenterY - size);
+                ctx.lineTo(dotCenterX + size, dotCenterY);
+                ctx.lineTo(dotCenterX, dotCenterY + size);
+                ctx.lineTo(dotCenterX - size, dotCenterY);
+                ctx.closePath();
+                ctx.fill();
+                ctx.strokeStyle = theme.text;
+                ctx.lineWidth = dpr;
+                ctx.stroke();
+              } else if (theme.linear) {
+                ctx.strokeRect(dotCenterX - 5 * dpr, dotCenterY - 5 * dpr, 10 * dpr, 10 * dpr);
+                ctx.fillRect(dotCenterX - 2.5 * dpr, dotCenterY - 2.5 * dpr, 5 * dpr, 5 * dpr);
+              } else {
+                ctx.beginPath();
+                ctx.arc(dotCenterX, dotCenterY, 5.8 * dpr, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(dotCenterX, dotCenterY, 3.2 * dpr, 0, Math.PI * 2);
+                ctx.fill();
+              }
             }
           }
           } finally {
@@ -437,23 +446,27 @@ const TireRadar: React.FC<TireRadarProps> = React.memo(({ title, isLeft, tireIdx
       <div className="d-flex flex-column align-items-center justify-content-center h-100 overflow-hidden" style={{ flex: '0 0 38%', maxWidth: '42%', minWidth: '40px' }}>
         <div className="instrument-readout-label fw-bold text-body mb-1 fs-8 flex-shrink-0 text-truncate">{title}</div>
         <div className="w-100 flex-grow-1 position-relative d-flex align-items-center justify-content-center overflow-hidden" style={{ minHeight: 0 }}>
-          <canvas ref={radarCanvasRef} className="position-absolute" />
+          <canvas ref={radarCanvasRef} className="position-absolute" role="img" aria-label={`${title} — ${radarLabel}`} title={radarLabel} />
         </div>
       </div>
 
       {/* 右側資訊與胎溫分佈區 (占據剩餘 ~62% 寬度, 垂直自適應充滿 100% 高度) */}
-      <div className="d-flex flex-column h-100 overflow-hidden" style={{ flex: '1 1 0%', minWidth: 0, gap: '4px' }}>
+      <div className="d-flex flex-column h-100 overflow-hidden" style={{ flex: '1 1 0%', minWidth: 0, gap: '2px', containerType: 'inline-size' }}>
         {/* ANG & RAT 數據大字體標頭 */}
-        <div className="d-flex flex-row align-items-center gap-3 flex-shrink-0 pt-1">
+        <div className="d-grid align-items-center flex-shrink-0" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '4px' }}>
           <div className="d-flex flex-column align-items-start">
             <span style={{ fontSize: '0.6rem', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--bs-secondary-color, rgba(108,117,125,0.85))', fontWeight: 600 }}>ANG</span>
-            <span className="fw-bold font-monospace" ref={angRef} style={{ color: 'var(--text-primary)', fontSize: '1.45rem', lineHeight: 1.0 }}>0.00</span>
+            <span className="fw-bold font-monospace" ref={angRef} style={{ color: 'var(--text-primary)', fontSize: 'clamp(0.65rem, 14cqi, 1.45rem)', lineHeight: 1.0 }}>0.00</span>
           </div>
-          <div style={{ width: '1px', height: '26px', background: 'var(--divider)', flexShrink: 0 }} />
           <div className="d-flex flex-column align-items-start">
             <span style={{ fontSize: '0.6rem', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--bs-secondary-color, rgba(108,117,125,0.85))', fontWeight: 600 }}>RAT</span>
-            <span className="fw-bold font-monospace" ref={ratioRef} style={{ color: 'var(--text-primary)', fontSize: '1.45rem', lineHeight: 1.0 }}>0.00</span>
+            <span className="fw-bold font-monospace" ref={ratioRef} style={{ color: 'var(--text-primary)', fontSize: 'clamp(0.65rem, 14cqi, 1.45rem)', lineHeight: 1.0 }}>0.00</span>
           </div>
+        </div>
+
+        <div className="d-flex align-items-baseline gap-1 fs-8 lh-1 text-body-secondary" title={radarLabel}>
+          <span>{t('Combined Slip')}</span>
+          <span ref={combinedRef} className="fw-bold font-monospace text-body">—</span>
         </div>
 
         {/* 胎溫分佈直方圖區 (垂直高度自適應充滿剩餘空間，消除中央空白) */}
