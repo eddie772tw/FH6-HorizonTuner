@@ -63,7 +63,7 @@
                 speed: 0,
                 rpm: 0,
                 maxRpm: 8000,
-                gear: 'N',
+                gear: '—',
                 fuelRatio: 0.75,
                 tempC: null,
                 boostPsi: null,
@@ -104,14 +104,6 @@
                 ctx.fillText(value === null ? '—' : value.toFixed(decimals), 546, y);
                 ctx.font = '10px "Consolas", monospace';
                 ctx.fillText(unit, 580, y);
-            }
-
-            function formatGear(g) {
-                if (g === 0 || g === 'R') return 'R';
-                if (g === 11 || g === 'N') return 'N';
-                var n = Number(g);
-                if (Number.isInteger(n) && n >= 1 && n <= 10) return String(n);
-                return 'N';
             }
 
             function render() {
@@ -241,7 +233,7 @@
                     if (data.speed !== undefined) liveTelemetry.speed = Math.abs(Number(data.speed)) || 0;
                     if (data.rpm !== undefined) liveTelemetry.rpm = Math.max(0, Number(data.rpm) || 0);
                     if (data.maxRpm !== undefined && data.maxRpm > 0) liveTelemetry.maxRpm = Number(data.maxRpm);
-                    if (data.gear !== undefined) liveTelemetry.gear = formatGear(data.gear);
+                    liveTelemetry.gear = HUDCore.gearLabel(data, liveTelemetry.gear);
 
                     liveTelemetry.tempC = HUDCore.getAverageTireTemperatureC(data);
                     liveTelemetry.boostPsi = finiteReading(data.boost_psi ?? data.Boost);

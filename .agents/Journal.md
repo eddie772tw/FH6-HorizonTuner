@@ -1,5 +1,10 @@
 # Agent 開發經驗日誌 (Journal) - FH6-HorizonTuner
 
+## 2026-11-29 / 內建 HUD 共通行為（Aster as Codex）
+
+- 採用 `halfmoon-design-system`、`telemetry-udp-protocol` 與 `pr-author-maintainer`。在同一個啟動器停用插值後送入 100、200、150 三個來源時間戳，可分辨 AP1 與 R34 對舊封包的處理。重複繪製同一筆來源時，訊號逾時仍須從最後一次來源時間戳推進起算。
+- 停送後關動效，應在設定事件返回時檢查 iframe 的 filter、transform 和外層彈簧位移。測銷毀時保留原文件，再送一次動畫或遙測訊息。直接移除 iframe 會連帶終止排程，遮蔽清理缺漏。
+
 ## 2026-11-24 / 原生 ONNX OCR 接入與實圖比較（Codex）
 
 - 後續發行／準確度研究採用 portable-release-validation。固定54個答案的開發集，排除驅動／鎖頭圖示，已知單行用rec但badge保留det，7輪由51/54、1510ms改善為53/54、1221ms。這組改了2個ROI，非同ROI只換模型的比較，仍需獨立驗證集。原始ROI隔離DLL測試：bicubic改bilinear＋PixelOffsetModeHalf為52/54（2輪）；不可宣稱等價OpenCV。stats錯讀4.001時confidence仍約.988，不能以高分取代單位／欄位證據。未修改正式OCR預設或發布資產。

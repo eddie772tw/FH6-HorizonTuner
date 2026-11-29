@@ -122,6 +122,7 @@
     <!-- Include Shared Modules -->
     <script src="../shared/hud-core.js"></script>
 
+    <script src="../shared/artwork-effects.js"></script>
     <script>
         var canvas = document.getElementById('simpleCanvas');
         var ctx = canvas ? canvas.getContext('2d') : null;
@@ -195,16 +196,7 @@
             }
         }
 
-        var motionState = {
-            currentOffsetX: 0,
-            currentOffsetY: 0,
-            currentBlurPx: 0,
-            lastAppliedOffsetX: 0,
-            lastAppliedOffsetY: 0,
-            lastAppliedBlurPx: 0
-        };
-
-        function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+        var motion = HUDArtworkEffects.create(domCache.simpleContainer, { travel: 12, maxBlur: 3.5 });
 
         var _simpleLastSpeedValue = null;
 
@@ -242,53 +234,7 @@
             if (!ctx) return;
             updateDynamicColors();
 
-            var currentElements = (window._currentHudElements || (window._currentFullConfig && window._currentFullConfig.elements)) || {};
-            var showMotion = currentElements.showMotionEffect !== false;
-            var simpleContainer = domCache.simpleContainer;
-            if (simpleContainer) {
-                if (showMotion && data) {
-                    var rawAccX = data.accel_x !== undefined ? data.accel_x : (data.AccelerationX || 0);
-                    var rawAccY = data.accel_y !== undefined ? data.accel_y : (data.AccelerationY || 0);
-                    var gX = clamp(-rawAccX / 9.81, -2.5, 2.5);
-                    var gY = clamp(rawAccY / 9.81, -2.5, 2.5);
-
-                    if (Math.abs(gX) < 0.1) gX = 0;
-                    if (Math.abs(gY) < 0.1) gY = 0;
-
-                    var targetOffsetX = gX * 12;
-                    var targetOffsetY = gY * 12;
-                    var gMag = Math.sqrt(gX * gX + gY * gY);
-                    var targetBlurPx = gMag > 0.8 ? Math.min(3.5, (gMag - 0.8) * 2.0) : 0;
-
-                    motionState.currentOffsetX += (targetOffsetX - motionState.currentOffsetX) * 0.2;
-                    motionState.currentOffsetY += (targetOffsetY - motionState.currentOffsetY) * 0.2;
-                    motionState.currentBlurPx += (targetBlurPx - motionState.currentBlurPx) * 0.2;
-
-                    var isTransformChanged = Math.abs(motionState.currentOffsetX - motionState.lastAppliedOffsetX) > 0.05 ||
-                                             Math.abs(motionState.currentOffsetY - motionState.lastAppliedOffsetY) > 0.05;
-                    var isFilterChanged = Math.abs(motionState.currentBlurPx - motionState.lastAppliedBlurPx) > 0.05;
-
-                    if (isTransformChanged) {
-                        simpleContainer.style.transform = 'translate3d(' + motionState.currentOffsetX.toFixed(2) + 'px, ' + motionState.currentOffsetY.toFixed(2) + 'px, 0px)';
-                        motionState.lastAppliedOffsetX = motionState.currentOffsetX;
-                        motionState.lastAppliedOffsetY = motionState.currentOffsetY;
-                    }
-
-                    if (isFilterChanged) {
-                        simpleContainer.style.filter = motionState.currentBlurPx > 0.1 ? 'blur(' + motionState.currentBlurPx.toFixed(2) + 'px)' : 'none';
-                        motionState.lastAppliedBlurPx = motionState.currentBlurPx;
-                    }
-                } else {
-                    simpleContainer.style.transform = 'none';
-                    simpleContainer.style.filter = 'none';
-                    motionState.currentOffsetX = 0;
-                    motionState.currentOffsetY = 0;
-                    motionState.lastAppliedOffsetX = 0;
-                    motionState.lastAppliedOffsetY = 0;
-                    motionState.currentBlurPx = 0;
-                    motionState.lastAppliedBlurPx = 0;
-                }
-            }
+            motion.update(data);
 
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -436,6 +382,7 @@
             scaleMultiplier: 0.50,
 
             onInit: function (payload) {
+                motion.sync();
                 if (payload && payload.isMetric !== undefined) {
                     var el = domCache.speedUnit;
                     if (el) el.textContent = payload.isMetric !== false ? 'KM/H' : 'MPH';
@@ -443,6 +390,7 @@
             },
 
             onElementsChange: function (elements) {
+                motion.sync(elements);
                 var simpleCanvas = domCache.simpleCanvas;
                 var bgImg = domCache.tachBgImg;
                 var speedGroup = domCache.speedText;

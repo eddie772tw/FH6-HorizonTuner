@@ -283,7 +283,7 @@
                 requestAnimationFrame(animate);
             }
 
-            HUDCore.registerStyle('fm4_re', {
+            var fm4Style = {
                 containerId: 'fm4_reContainer',
                 scaleMultiplier: 1.4,
                 onInit: function(payload) {
@@ -302,9 +302,11 @@
                 onAnimate: function() {
                     triggerSweep();
                 }
-            });
+            };
 
-            HUDCore.init('fm4_re');
+            HUDCore.registerStyle('fm4ui', fm4Style);
+            HUDCore.registerStyle('fm4_re', fm4Style);
+            HUDCore.init('fm4ui');
             setTimeout(triggerSweep, 100);
         })();
     </script>

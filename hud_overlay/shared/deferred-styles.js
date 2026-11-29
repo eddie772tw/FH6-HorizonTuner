@@ -5,6 +5,7 @@ export const DEFERRED_HUD_STYLES = new Set([
 ]);
 
 export function normalizeSubsystemStyle(style) {
+    if (style === 'fm4_re') return 'fm4ui';
     return DEFERRED_HUD_STYLES.has(style) || style === 'gamepad_overlay' ? 'vfd' : style;
 }
 

@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest';
 // Run the checked-in renderer with a controlled clock. Assertions concern the
 // displayed readings; no Canvas coordinates or drawing-call counts are contracts.
 function renderer() {
-  let hooks: any;
   let now = 0;
   let nextId = 0;
   let displayed: string[] = [];
@@ -26,10 +25,8 @@ function renderer() {
   const canvas = { getContext: () => context };
   const container = { style: {}, classList: { add: (name: string) => classes.add(name), remove: (name: string) => classes.delete(name) } };
   const scope: any = {
-    document: { getElementById: (id: string) => id.endsWith('Canvas') ? canvas : container,
+    document: { body: { innerHTML: '' }, getElementById: (id: string) => id.endsWith('Canvas') ? canvas : container,
       createElement: () => canvas },
-    HUDCore: { registerStyle: (_id: string, value: any) => { hooks = value; }, init() {},
-      getAverageTireTemperatureC: () => 80 },
     HUDArtwork: { loadImage: () => {
       const image = { complete: true, naturalWidth: 800, naturalHeight: 300 };
       images.push(image); return image;
@@ -44,6 +41,7 @@ function renderer() {
     cancelAnimationFrame: (id: number) => rafs.delete(id),
   };
   scope.window = scope;
+  runInNewContext(readFileSync(resolve(import.meta.dirname, '../../../shared/hud-core.js'), 'utf8'), scope);
   // This file has a single checked-in inline script after its shared script tags.
   const html = readFileSync(resolve(import.meta.dirname, '../../index.html'), 'utf8');
   const start = html.indexOf('<script>') + '<script>'.length;
@@ -52,7 +50,7 @@ function renderer() {
   const source = html.slice(start, end).replace(/\}\)\(\);\s*$/, 'window.__reading = () => ({ ...telemetry }); })();');
   runInNewContext(readFileSync(resolve(import.meta.dirname, '../../../shared/artwork-effects.js'), 'utf8'), scope);
   runInNewContext(source, scope);
-  return { hooks, display: () => [...displayed], state: () => scope.__reading(),
+  return { hooks: scope.HUDCore.getActiveStyle(), display: () => [...displayed], state: () => scope.__reading(),
     pendingAnimations: () => rafs.size, classes,
     disposeCanvas: () => { canvasDisposed = true; },
     loadImages: () => { for (const image of images) image.onload?.(); },
@@ -104,7 +102,7 @@ describe('ford_gt display-check lifecycle', () => {
   it.each(['pagehide', 'hud:destroy'])('cancels the sweep on %s and cannot restart after disposal', (event) => {
     const h = renderer();
     h.hooks.onAnimate(); h.advance(300);
-    if (event === 'pagehide') h.emit(event);
+    if (event === 'pagehide') h.emit(event, { persisted: false });
     else h.emit('message', { data: { type: event } });
     expect(h.pendingAnimations()).toBe(0);
     const stopped = h.display();

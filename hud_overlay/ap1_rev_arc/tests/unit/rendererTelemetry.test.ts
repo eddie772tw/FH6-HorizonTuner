@@ -120,6 +120,21 @@ describe('AP1 native renderer telemetry and lifecycle', () => {
     expect(h.state().live).toBe(true);
     expect(h.state().speed).toBeCloseTo(100);
   });
+  it('cannot extend freshness with reordered packets, and confirms a restarted source clock', () => {
+    const h = renderer('ap1_rev_arc');
+    const send = (stamp: number, speed: number) => h.hooks.onFrame(coordinatorFrame('kmh', {
+      TimestampMS: stamp, SpeedMetersPerSecond: speed / 3.6,
+    }), {});
+    send(200, 72);
+    h.advance(1400);
+    send(150, 54);
+    h.advance(1500);
+    expect(h.state().status).toBe('SIGNAL LOST');
+    send(1, 10);
+    expect(h.state().live).toBe(false);
+    send(2, 20);
+    expect(h.state().speed).toBeCloseTo(20);
+  });
   it('clears values when transport stops without receiving another frame', () => {
     const h = renderer('ap1_rev_arc');
     h.hooks.onFrame(coordinatorFrame('kmh'), {});
@@ -155,8 +170,10 @@ describe('AP1 native renderer telemetry and lifecycle', () => {
     expect(h.attributes['aria-label']).toContain('WAITING FOR DATA');
     h.hooks.onFrame(coordinatorFrame('kmh', { TimestampMS: 4294967295 }), {});
     h.advance(1000);
-    h.hooks.onFrame(coordinatorFrame('kmh', { TimestampMS: 0 }), {});
+    h.hooks.onFrame(coordinatorFrame('kmh', { TimestampMS: 0, SpeedMetersPerSecond: 50 }), {});
+    h.advance(1800);
     expect(h.state().live).toBe(true);
+    expect(h.state().speed).toBe(180);
   });
   it('keeps the display check through live frames but cancels it for invalid telemetry', () => {
     const h = renderer('ap1_rev_arc');
