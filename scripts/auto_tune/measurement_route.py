@@ -93,7 +93,10 @@ def _starting_lights(frame, expected):
             row = bytearray(960)
             for x in range(960):
                 r, g, b = im.pixel(x, y)
-                if r > 180 and r - g > 85 and r - b > 60:
+                # Completed/selected activities can use a dark burgundy tree.
+                # Keep red hue separation; the white-light template, exact
+                # activity name and road geometry remain independent guards.
+                if r > 80 and r - g > 65 and r - b > 35:
                     row[x] = 1
                 elif min(r, g, b) > 203 and max(r, g, b) - min(r, g, b) < 65:
                     row[x] = 2
