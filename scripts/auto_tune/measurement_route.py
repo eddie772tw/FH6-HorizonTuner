@@ -146,7 +146,10 @@ def _starting_lights(frame, expected):
             score = sum(rows[y + dy][x + dx] == 1 for dx, dy in red_large)
             score += sum(rows[y + dy][x + dx] == 2 for dx, dy in white_large)
             if score >= 16:
-                point = (x, y + 14)
+                # Preserve the route anchor at the upper lamps, not the glyph
+                # center. A center anchor landed 20 m beyond the calibrated
+                # start in live telemetry (Z=-372.83 instead of -352.76).
+                point = (x, y + 7)
                 hits.append((score, math.dist(point, expected), point))
     candidates = []
     for _, _, point in sorted(hits, key=lambda item: (-item[0], item[1])):
