@@ -18,6 +18,23 @@ MANIFEST = Path(__file__).with_name("fixtures") / "auto_tune_cross_car.json"
 )
 class CrossCarReplay(unittest.TestCase):
     @unittest.skipUnless(
+        os.environ.get("FH6_S2000_CAPTURE_DIR"),
+        "Set FH6_S2000_CAPTURE_DIR to the merged-header failed run",
+    )
+    def test_s2000_merged_header_preserves_spring_readings(self):
+        from scripts.auto_tune.sliders import verify_car
+
+        manifest = MANIFEST.with_name("auto_tune_s2000.json")
+        root = Path(os.environ["FH6_S2000_CAPTURE_DIR"])
+        session = NativeOcrSession()
+        self.addCleanup(session.close)
+        with patch("scripts.auto_tune.vision.read_ocr", session.read):
+            for case in json.loads(manifest.read_text(encoding="utf-8"))["cases"]:
+                actual = replay(case, root)
+                self.assertEqual(actual, case["expected"])
+                verify_car(actual, {"carName": "2003 Honda S2000"})
+
+    @unittest.skipUnless(
         os.environ.get("FH6_CADILLAC_CAPTURE_DIR"),
         "Set FH6_CADILLAC_CAPTURE_DIR to the reported XTS failed run",
     )
