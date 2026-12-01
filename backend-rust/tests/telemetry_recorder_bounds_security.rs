@@ -58,3 +58,27 @@ fn drag_recorder_rejects_bad_timestamps_and_caps_samples() {
     assert_eq!(r.point_count(), DragRecorder::MAX_SAMPLES);
     assert!(r.analysis().get("error").is_none());
 }
+
+#[test]
+fn drag_recorder_keeps_elapsed_time_across_rollover_and_resets_when_rearmed() {
+    let mut recorder = DragRecorder::default();
+    recorder.max_recording_time = 0.5;
+    recorder.prepare();
+
+    let start = f64::from(u32::MAX - 499);
+    recorder.record(&df(start, 0.0));
+    recorder.record(&df(start - 1.0, 5.0));
+    recorder.record(&df(0.0, 12.0));
+    assert_eq!(recorder.point_count(), 2);
+    assert_eq!(recorder.status(), "recording");
+    recorder.record(&df(100.0, 18.0));
+    assert_eq!(recorder.point_count(), 3);
+    assert_eq!(recorder.status(), "finished");
+
+    recorder.prepare();
+    recorder.record(&json!({"TimestampMS": 5, "Gear": 1, "AccelInput": 255}));
+    assert_eq!(recorder.status(), "waiting");
+    recorder.record(&df(5.0, 0.0));
+    assert_eq!(recorder.point_count(), 1);
+    assert_eq!(recorder.status(), "recording");
+}

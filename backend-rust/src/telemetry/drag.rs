@@ -21,9 +21,9 @@ impl DragRecorderStatus {
 pub struct DragRecorder {
     status: DragRecorderStatus,
     session: Vec<Value>,
-    first_timestamp: Option<f64>,
-    last_timestamp: Option<f64>,
-    low_throttle: Option<f64>,
+    first_timestamp: Option<u32>,
+    last_timestamp: Option<u32>,
+    low_throttle: Option<u32>,
     pub low_throttle_duration_limit: f64,
     pub max_recording_time: f64,
     result: Value,
@@ -95,18 +95,22 @@ impl DragRecorder {
             return;
         }
         let Some(d) = data.as_object() else { return };
-        // Reject missing/non-finite/negative timestamps or speed to prevent pinning rel <= 0.
+        // Data Out supplies a wrapping 32-bit millisecond counter.
         let Some(ts) = d
             .get("TimestampMS")
+            .and_then(Value::as_f64)
+            .filter(|v| (0.0..=f64::from(u32::MAX)).contains(v) && v.fract() == 0.0)
+            .map(|v| v as u32)
+        else {
+            return;
+        };
+        let Some(speed) = d
+            .get("SpeedMetersPerSecond")
             .and_then(Value::as_f64)
             .filter(|v| v.is_finite() && *v >= 0.0)
         else {
             return;
         };
-        let speed = f(d, "SpeedMetersPerSecond", 0.0);
-        if !speed.is_finite() || speed < 0.0 {
-            return;
-        }
         let accel = i(d, "AccelInput", 0);
         let gear = i(d, "Gear", 0);
         if self.status == DragRecorderStatus::Waiting {
@@ -129,12 +133,15 @@ impl DragRecorder {
         if self.status != DragRecorderStatus::Recording {
             return;
         }
-        // Enforce strictly monotonic timestamps to block duplicate/replayed frame floods.
-        if self.last_timestamp.is_some_and(|last| ts <= last) {
+        // Reject duplicates and out-of-order frames while accepting genuine counter rollover.
+        if self.last_timestamp.is_some_and(|last| {
+            let step = ts.wrapping_sub(last);
+            step == 0 || step >= 1 << 31
+        }) {
             return;
         }
         self.last_timestamp = Some(ts);
-        let rel = (ts - self.first_timestamp.unwrap_or(ts)) / 1000.0;
+        let rel = f64::from(ts.wrapping_sub(self.first_timestamp.unwrap_or(ts))) / 1000.0;
         let point = point(d, rel, speed, gear, accel);
         self.session.push(point);
         let mut stop = None;
@@ -143,10 +150,12 @@ impl DragRecorder {
         } else if rel > self.max_recording_time {
             stop = Some("Max recording time reached")
         } else if accel < 150 {
-            if self.low_throttle.is_none() {
-                self.low_throttle = Some(ts)
-            } else if ts - self.low_throttle.unwrap() > self.low_throttle_duration_limit * 1000.0 {
-                stop = Some("Throttle released")
+            if let Some(since) = self.low_throttle {
+                if f64::from(ts.wrapping_sub(since)) > self.low_throttle_duration_limit * 1000.0 {
+                    stop = Some("Throttle released")
+                }
+            } else {
+                self.low_throttle = Some(ts);
             }
         } else {
             self.low_throttle = None
