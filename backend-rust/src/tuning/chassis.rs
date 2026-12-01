@@ -10,6 +10,28 @@ fn r1(n: f64) -> f64 {
     (n * 10.0).round() / 10.0
 }
 
+#[inline]
+fn r1_finite(n: f64) -> f64 {
+    let rounded = r1(n);
+    if rounded.is_finite() {
+        rounded
+    } else if n.is_finite() {
+        n
+    } else {
+        f64::MAX
+    }
+}
+
+#[inline]
+fn fwd_spring_ratio(fwd_base: f64, ref_base: f64, delta_k: f64) -> f64 {
+    let (num, den) = (fwd_base + delta_k, (ref_base + delta_k).max(1.0));
+    if num.is_finite() && den.is_finite() {
+        (num / den).max(0.0)
+    } else {
+        ((fwd_base * 0.5 + delta_k * 0.5) / (ref_base * 0.5 + delta_k * 0.5).max(0.5)).max(0.0)
+    }
+}
+
 /// Clamps a value to `[min, max]` and rounds to 1 decimal place when a 0.1-grid
 /// point exists inside `[min, max]`, strictly guaranteeing `min <= result <= max`.
 #[inline]
@@ -66,6 +88,7 @@ mod clamp_round_tests {
 
 /// Resolves aerodynamic downforce for front and rear axles (in kgf).
 pub fn resolve_aero_downforce(params: &TuningCarParams) -> AeroDownforceResult {
+    let r1 = r1_finite;
     let weight_kg = positive(params.weight, 1400.0);
     let wf = params
         .weight_distribution
@@ -116,8 +139,11 @@ pub fn resolve_aero_downforce(params: &TuningCarParams) -> AeroDownforceResult {
 
     // Both <= 0 -> Derive from 20% of vehicle weight in lbs (converted to kgf)
     let weight_lbs = weight_kg * 2.20462;
-    let total_target_lbs = weight_lbs * 0.20;
-    let total_target_kgf = total_target_lbs / 2.20462;
+    let total_target_kgf = if weight_lbs.is_finite() {
+        (weight_lbs * 0.20) / 2.20462
+    } else {
+        weight_kg * 0.20
+    };
 
     let derived_rear = total_target_kgf / (1.0 + ratio);
     let derived_front = total_target_kgf - derived_rear;
@@ -299,18 +325,7 @@ pub fn calculate_chassis_tuning(
 
     let aero = resolve_aero_downforce(&p);
 
-    let (
-        arb_f,
-        arb_r,
-        spring_f,
-        spring_r,
-        height_f,
-        height_r,
-        mut reb_f,
-        mut reb_r,
-        bump_f,
-        bump_r,
-    );
+    let (arb_f, arb_r, spring_f, spring_r, height_f, height_r, reb_f, reb_r, bump_f, bump_r);
     let mut accel_f = 0.0;
     let mut decel_f = 0.0;
     let mut accel_r = 0.0;
@@ -499,25 +514,24 @@ pub fn calculate_chassis_tuning(
             let delta_kr = (aero.rear / 25.0) * 0.5;
 
             if dt == Drivetrain::FWD {
-                spring_f = k_min_f + (k_max_f - k_min_f) * (road_front - 0.10).max(0.10) + delta_kf;
-                spring_r = k_min_r + (k_max_r - k_min_r) * (road_rear + 0.10).min(0.90) + delta_kr;
+                let fwd_base_f = k_min_f + (k_max_f - k_min_f) * (road_front - 0.10).max(0.10);
+                let fwd_base_r = k_min_r + (k_max_r - k_min_r) * (road_rear + 0.10).min(0.90);
+                spring_f = fwd_base_f + delta_kf;
+                spring_r = fwd_base_r + delta_kr;
+                reb_f = (19.0 * road_front + 1.0)
+                    * fwd_spring_ratio(fwd_base_f, base_spring_f, delta_kf).sqrt();
+                reb_r = (19.0 * road_rear + 1.0)
+                    * fwd_spring_ratio(fwd_base_r, base_spring_r, delta_kr).sqrt();
             } else {
                 spring_f = base_spring_f + delta_kf;
                 spring_r = base_spring_r + delta_kr;
+                reb_f = 19.0 * road_front + 1.0;
+                reb_r = 19.0 * road_rear + 1.0;
             }
 
             height_f = h_min_f + 3.0 * click;
             height_r = h_min_r + 3.0 * click;
 
-            reb_f = 19.0 * road_front + 1.0;
-            reb_r = 19.0 * road_rear + 1.0;
-
-            if dt == Drivetrain::FWD {
-                reb_f = (19.0 * road_front + 1.0)
-                    * (spring_f / (base_spring_f + delta_kf).max(1.0)).sqrt();
-                reb_r = (19.0 * road_rear + 1.0)
-                    * (spring_r / (base_spring_r + delta_kr).max(1.0)).sqrt();
-            }
             bump_f = reb_f * 0.60;
             bump_r = reb_r * 0.60;
 
