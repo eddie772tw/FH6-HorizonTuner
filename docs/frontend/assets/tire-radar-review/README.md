@@ -19,3 +19,9 @@
 | 其他核心 | Modern、Elegant、Swiss Editorial、Swiss Contrast 也載入相同遙測並檢查數值；Modern 另以 1600 × 720 檢查。各組頁面皆無 JavaScript 例外或文件橫向溢出。 |
 
 整頁圖保留正式導覽與面板。瀏覽器模擬驗收涵蓋渲染與讀值，實際遊戲駕駛判讀及原生視窗疊加仍待實機確認。
+
+## 與遙測本地化整合後的複驗
+
+2026-12-01 以 Windows Chromium 擷取，來源為合併 #748 後的 `7ac46698`。建置時該整合尚在暫存區，因此畫面頁首顯示整合前的 HEAD。透過 #748 的遙測頁擷取入口，將 WebSocket 輸入換成上方的四輪滑移數值，並捲到合成滑移讀值。使用實際 production frontend、三份語系字典、模擬 API 與封包。
+
+[八組畫面與檢查清單](localized-integration/manifest.json)涵蓋 Halfmoon、Swiss、Rhine 的日夜模式、繁中／英／日及 320px 窄幅。每組都核對合成滑移 1.08、本地化的滑移角與滑移率提示，未出現水平溢位與頁面錯誤。遊戲駕駛與原生視窗疊加仍待驗證。
