@@ -128,3 +128,9 @@
 **學習 (Learning):** 即使端點僅回傳相對路徑、SHA-256 雜湊與檔案大小而不直接回傳檔案內容，未受控的目錄遍歷與回退邏輯仍會將主機檔案系統結構、絕對路徑及大型/無窮資源耗盡暴露給呼叫端；此外，僅依賴 `Path::is_dir()` 會透明跟隨符號連結與 NTFS Junction 跳脫預期的資產沙盒根目錄，與 `storage::safe_path` 及 `mcp::service::walk_json` 的防禦標準產生落差。
 **預防 (Prevention):** 嚴格將 `generate_hud_manifest` 限定於已 `canonicalize()` 的 `<root>/hud_overlay` 沙盒內，徹底移除上層目錄與工作目錄回退；透過共用 `safe_hud_path` 在每一步遞迴前以 `fs::symlink_metadata` 拒絕所有符號連結／NTFS Junction 並以 `canonicalize().starts_with(base)` 鎖定包含邊界；強制設定最大遞迴深度（16）、最大檔案數（2048）與單檔 32 MiB 上限，搭配 8 KiB 堆疊緩衝區串流雜湊（`file.take(max_bytes + 1)`），且僅在 `strip_prefix` 成功時輸出相對路徑，落實縱深防禦（Defense in Depth）。
 **署名:** Sentinel as Antigravity
+
+## 2026-11-29 - Unauthenticated UDP Race & Drag Recorder Sample-Limit Bypass and Unbounded Growth Defense (CWE-400 / CWE-770 / CWE-20)
+**漏洞/脆弱點 (Vulnerability):** 後端 UDP 8000 預設綁定本機與 LAN 介面且無協定層身分認證，區網合法 324-byte 封包會直接驅動 `backend-rust/src/telemetry/race.rs::RaceRecorder` 與 `drag.rs::DragRecorder`。在 `RaceRecorder::record_at` 中，自動錄製開啟後收到 `CurrentRaceTime <= 0.0` 或 `LapNumber < 0` 進入 `if should_skip` 提早返回分支時，直接呼叫 `append()` 而繞過 `max_samples` 停止檢查與 `downsample_interval_ms` 節流，且設定介面允許 `u64::MAX` / 負數 / 非有限浮點；同時 `DragRecorder::record` 未驗證 `TimestampMS`／車速有效性、未檢查時間戳嚴格單調遞增且無硬性樣本數上限，重送或倒退 `TimestampMS` 可將相對時間固定於 `rel <= 0.0` 使超時停止永不觸發，進而造成記憶體與 SQLite 無界成長（DoS）。
+**學習 (Learning):** 遙測狀態機常見的安全盲點在於「非主路徑的提早返回分支」與「依賴時間戳差值的停止條件」：若只在主記錄路徑套用降採樣與上限檢查，略過暫停／過渡分支（如 `should_skip`）或允許重複時間戳凍結 `rel` 計算，未認證封包仍可繞過所有容量防護；此外 `f64 * 1000.0` 可能將有限超大輸入放大成 `Inf`，設定邊界必須於乘算後驗證 `is_finite()`。
+**預防 (Prevention):** 在 `RaceRecorder` 定義 `MAX_SAMPLES`（200,000）並於初始化／`update_settings` 對 `max_samples` 及換算後之 `downsample_interval_ms` 強制鉗制；同步於 `should_skip` 分支與 `append` 入口實施雙重上限及降採樣檢查。於 `DragRecorder` 要求有限非負 `TimestampMS` 與車速、追蹤 `last_timestamp` 阻擋重複／倒退時間戳，並以 `MAX_SAMPLES`（7,200，相當於 30 秒 240 Hz）確保每個錄製回合必定收斂結束。
+**署名:** Sentinel as Antigravity
