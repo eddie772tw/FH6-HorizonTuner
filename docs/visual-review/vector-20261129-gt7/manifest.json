@@ -1,0 +1,97 @@
+{
+  "target": "hud_overlay/gt7/index.html",
+  "renderer": "hud_overlay/gt7/index.html -> HUDCore.handleMessage",
+  "capturedAt": "2026-11-28T21:16:04+00:00",
+  "baseCommit": "9df8018f",
+  "browser": "148.0.7778.96",
+  "platform": "win32",
+  "background": "#0b111b (neutral dark composite backdrop for transparent HUD canvas)",
+  "telemetrySource": "Synthetic canonical frames dispatched via HUDCore.handleMessage",
+  "scopeNote": "Element clip of #gt7Canvas with 20px margin in fixture viewport; live game & native Windows overlay not tested here.",
+  "captures": [
+    {
+      "file": "gt7-dpr1-highspeed.png",
+      "description": "DPR 1 · 1740×240 基準解析度（7650 RPM 高轉橫條、246 km/h、Gear 5、右轉 +50%、正壓 19.5 PSI 與前白後紅胎溫）",
+      "viewport": "1920x720",
+      "dpr": 1,
+      "scaleSetting": 1.0,
+      "glowIntensity": 1.0,
+      "hudScale": 0.75,
+      "canvas": {
+        "width": 1740,
+        "height": 240,
+        "hudScale": 0.75,
+        "cssRect": {
+          "x": 307.5,
+          "y": 510,
+          "width": 1305,
+          "height": 180
+        }
+      },
+      "clipPaddingPx": 20
+    },
+    {
+      "file": "gt7-dpr2-redline-steer.png",
+      "description": "DPR 2 · 3480×480 HiDPI 滿舵重煞與真空負壓（7850 RPM 紅線前、132 km/h、Gear 3、左滿舵 -100%、負壓 -11.5 PSI 與手煞車）",
+      "viewport": "1920x720",
+      "dpr": 2,
+      "scaleSetting": 1.0,
+      "glowIntensity": 1.0,
+      "hudScale": 0.75,
+      "canvas": {
+        "width": 3480,
+        "height": 480,
+        "hudScale": 0.75,
+        "cssRect": {
+          "x": 307.5,
+          "y": 510,
+          "width": 1305,
+          "height": 180
+        }
+      },
+      "clipPaddingPx": 20
+    },
+    {
+      "file": "gt7-dpr2-mph-neutral.png",
+      "description": "DPR 2 · 3480×480 HiDPI MPH 零速與空檔（0 mph、Gear N、1050 RPM 怠速與缺值胎溫灰色顯示）",
+      "viewport": "1920x720",
+      "dpr": 2,
+      "scaleSetting": 1.0,
+      "glowIntensity": 1.0,
+      "hudScale": 0.75,
+      "canvas": {
+        "width": 3480,
+        "height": 480,
+        "hudScale": 0.75,
+        "cssRect": {
+          "x": 307.5,
+          "y": 510,
+          "width": 1305,
+          "height": 180
+        }
+      },
+      "clipPaddingPx": 20
+    },
+    {
+      "file": "gt7-dpr2-scale15-noglow.png",
+      "description": "DPR 2 · scale=1.5 聯合縮放 2.25×（3915×540）+ glowIntensity=0 無發光對照（48 km/h、Gear R、右轉與 14.0 PSI 增壓）",
+      "viewport": "2100x720",
+      "dpr": 2,
+      "scaleSetting": 1.5,
+      "glowIntensity": 0.0,
+      "hudScale": 1.125,
+      "canvas": {
+        "width": 3915,
+        "height": 540,
+        "hudScale": 1.125,
+        "cssRect": {
+          "x": 71.25,
+          "y": 420,
+          "width": 1957.5,
+          "height": 270
+        }
+      },
+      "clipPaddingPx": 20
+    }
+  ]
+}
