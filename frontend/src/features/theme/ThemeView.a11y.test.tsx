@@ -7,7 +7,12 @@ import { defaultThemeSettings } from '../../context/themeSettings';
 import ThemeView from './ThemeView';
 let mockSaving = false;
 vi.mock('../../services/backend', () => ({ backendFetch: vi.fn(async () => ({ json: async () => ({}) })) }));
-vi.mock('../../context/SettingsContext', () => ({ useSettings: () => ({ t: (v: string) => v }) }));
+vi.mock('../../context/SettingsContext', () => ({
+  useSettings: () => ({
+    t: (v: string, params?: Record<string, string | number>) =>
+      params ? Object.entries(params).reduce((acc, [k, val]) => acc.replace(`{${k}}`, String(val)), v) : v,
+  }),
+}));
 vi.mock('../../hooks/useFileSave', () => ({ useFileSave: () => ({ save: vi.fn(), isSaving: mockSaving }) }));
 let host: HTMLDivElement, root: Root;
 const setInput = (el: HTMLInputElement | HTMLTextAreaElement, value: string) => {

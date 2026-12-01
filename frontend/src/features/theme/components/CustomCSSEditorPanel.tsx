@@ -126,7 +126,7 @@ const CustomCSSEditorPanel: React.FC = () => {
     reader.onload = (loadEvent) => {
       const content = loadEvent.target?.result;
       if (typeof content !== 'string' || !importThemeJSON(content)) {
-        setFileError(t('Invalid Theme JSON file format.'));
+        setFileError('Invalid Theme JSON file format.');
         return;
       }
       setFileError(null);
@@ -135,11 +135,17 @@ const CustomCSSEditorPanel: React.FC = () => {
     event.target.value = '';
   };
 
+  const validationError = cssValidation.isValid
+    ? null
+    : cssValidation.errorKey
+      ? t(cssValidation.errorKey, cssValidation.errorParams)
+      : (cssValidation.error || t('Invalid CSS Syntax'));
+
   const statusLabel = !isDirty
     ? t('Changes saved')
     : cssValidation.isValid
       ? t('Unsaved changes')
-      : (cssValidation.error || t('Invalid CSS Syntax'));
+      : (validationError || t('Invalid CSS Syntax'));
 
   return (
     <div>
@@ -185,13 +191,15 @@ const CustomCSSEditorPanel: React.FC = () => {
       />
 
       <div id="custom-css-help" className="text-body-secondary fs-8 mt-2">
-        {cssValidation.error && (
+        {validationError && (
           <span className="fw-semibold" style={{ color: 'var(--bs-danger-text-emphasis)' }}>
-            {cssValidation.error}
-            {cssValidation.errorLine ? ` (${t('Line #')}${cssValidation.errorLine})` : ''}
+            {validationError}
+            {cssValidation.errorLine && !cssValidation.errorKey?.includes('{line}')
+              ? ` (${t('Line {line}', { line: cssValidation.errorLine })})`
+              : ''}
           </span>
         )}
-        {!cssValidation.error && t('The last applied CSS remains active until you apply valid CSS.')}
+        {!validationError && t('The last applied CSS remains active until you apply valid CSS.')}
       </div>
 
       <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3">
@@ -281,7 +289,7 @@ const CustomCSSEditorPanel: React.FC = () => {
         </div>
       </div>
 
-      {fileError && <div className="alert alert-danger mt-3 mb-0 py-2 fs-8" role="alert">{fileError}</div>}
+      {fileError && <div className="alert alert-danger mt-3 mb-0 py-2 fs-8" role="alert">{t(fileError)}</div>}
 
       <div className="glass-panel p-3 mt-4">
         <h4 className="text-primary fs-7 fw-bold mb-3">
