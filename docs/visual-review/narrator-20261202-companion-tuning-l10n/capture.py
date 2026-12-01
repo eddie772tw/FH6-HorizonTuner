@@ -197,9 +197,25 @@ def make_companion_state(scenario: str, visual_theme: dict) -> dict:
             "results": {
                 "chassis": {
                     "arb": {"front": 24.5, "rear": 29.0},
-                    "springs": {"front": 124.6, "rear": 152.2, "heightF": 11.4, "heightR": 12.1},
-                    "damping": {"reboundF": 10.4, "reboundR": 12.6, "bumpF": 6.2, "bumpR": 7.5},
-                    "diff": {"accelF": 0, "decelF": 0, "accelR": 48, "decelR": 18, "centerRear": 100},
+                    "springs": {
+                        "front": 124.6,
+                        "rear": 152.2,
+                        "heightF": 11.4,
+                        "heightR": 12.1,
+                    },
+                    "damping": {
+                        "reboundF": 10.4,
+                        "reboundR": 12.6,
+                        "bumpF": 6.2,
+                        "bumpR": 7.5,
+                    },
+                    "diff": {
+                        "accelF": 0,
+                        "decelF": 0,
+                        "accelR": 48,
+                        "decelR": 18,
+                        "centerRear": 100,
+                    },
                 },
                 "alignment": {
                     "pcF": 29.5,
