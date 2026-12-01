@@ -18,3 +18,9 @@ HUD 使用各款原生儀表外觀，viewport 為 1280 × 720，DPR 與啟動器
 - 檔位圖由上至下為 BMW、Ford GT、McLaren。左欄為 255，右欄為 11。[檔位畫面](gears.webp)
 - 啟動器圖由上至下依序為 AP1／R34、停流關閉動效後的 Simple／Advanced、Drift／VFD、FM4／Stack ST8100。[各款啟動器畫面](launcher.webp)
 - 桌面設定頁採英文 Halfmoon 深色樣式，裁切同一個樣式選擇欄。上圖為 1280 × 720 的正常掃描，下圖為 320 × 720 的靜態備援。[兩種選單畫面](menu.png)
+
+## 整合版 Stack 選單複驗
+
+2026-12-01 以 Windows Chromium 擷取，來源為合併 #750 後的 `17bce006`。建置時該整合尚在暫存區，因此頁首顯示整合前的 HEAD。使用實際 production frontend 與三份語系字典，模擬 HUD manifest 有回傳原始樣式 ID，及清單為空而走靜態備援兩種情境。
+
+依 [Stack 設定頁擷取入口](../palette-20261127-stack-st8100-a11y/capture.mjs) 開啟 HUD 主儀表分頁，從 Simple 選取 Stack ST8100 Inspired，確認設定面板出現。兩種清單來源分別在 Halfmoon、Swiss、Rhine 日夜模式執行，涵蓋三語與 320px 窄幅。12 組皆通過選取、設定面板、頁面錯誤與水平溢位檢查。[檢查清單與圖片索引](stack-select-integration/manifest.json)
