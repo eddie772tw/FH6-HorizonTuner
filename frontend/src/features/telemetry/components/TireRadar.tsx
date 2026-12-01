@@ -455,11 +455,11 @@ const TireRadar: React.FC<TireRadarProps> = React.memo(({ title, isLeft, tireIdx
         {/* ANG & RAT 數據大字體標頭 */}
         <div className="d-grid align-items-center flex-shrink-0" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '4px' }}>
           <div className="d-flex flex-column align-items-start">
-            <span style={{ fontSize: '0.6rem', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--bs-secondary-color, rgba(108,117,125,0.85))', fontWeight: 600 }}>ANG</span>
+            <span title={t("Slip Angle")} style={{ fontSize: '0.6rem', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--bs-secondary-color, rgba(108,117,125,0.85))', fontWeight: 600 }}>{t("ANG")}</span>
             <span className="fw-bold font-monospace" ref={angRef} style={{ color: 'var(--text-primary)', fontSize: 'clamp(0.65rem, 14cqi, 1.45rem)', lineHeight: 1.0 }}>0.00</span>
           </div>
           <div className="d-flex flex-column align-items-start">
-            <span style={{ fontSize: '0.6rem', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--bs-secondary-color, rgba(108,117,125,0.85))', fontWeight: 600 }}>RAT</span>
+            <span title={t("Slip Ratio")} style={{ fontSize: '0.6rem', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--bs-secondary-color, rgba(108,117,125,0.85))', fontWeight: 600 }}>{t("RAT")}</span>
             <span className="fw-bold font-monospace" ref={ratioRef} style={{ color: 'var(--text-primary)', fontSize: 'clamp(0.65rem, 14cqi, 1.45rem)', lineHeight: 1.0 }}>0.00</span>
           </div>
         </div>
