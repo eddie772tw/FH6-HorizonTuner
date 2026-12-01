@@ -27,7 +27,6 @@ function inlineScriptSource(html: string) {
 // Expose display state and the computed RPM ratio for semantic assertions only;
 // no Canvas call-count or pixel-coordinate contracts are asserted here.
 function renderer(style: string) {
-  let hooks: any;
   let now = 0;
   let nextId = 0;
   const timers = new Map<number, () => void>();
@@ -46,7 +45,6 @@ function renderer(style: string) {
   const scope: any = {
     console, Uint8ClampedArray,
     document: { getElementById: (name: string) => name.endsWith('Canvas') ? canvas : container, createElement: () => canvas },
-    HUDCore: { registerStyle: (_name: string, value: any) => { hooks = value; }, init: () => {}, getAverageTireTemperatureC: () => 100 },
     HUDArtwork: { loadImage: () => ({ complete: true, naturalWidth: 800, naturalHeight: 300 }), watchCanvas: () => () => {} },
     Image: class { complete = false; naturalWidth = 0; naturalHeight = 0; },
     Path2D: class { arc() {} closePath() {} },
@@ -63,6 +61,7 @@ function renderer(style: string) {
     removeEventListener: (type: string, callback: Function) => listeners.get(type)?.delete(callback),
   };
   scope.window = scope;
+  runInNewContext(readFileSync(resolve(import.meta.dirname, '../../../shared/hud-core.js'), 'utf8'), scope);
   if (style === 'ap1_rev_arc') runInNewContext(readFileSync(resolve(hud, style, 'ap1-model.js'), 'utf8'), scope);
   const html = readFileSync(resolve(hud, style, 'index.html'), 'utf8');
   const source = inlineScriptSource(html)
@@ -70,7 +69,7 @@ function renderer(style: string) {
     .replace(/\}\)\(\);\s*$/, 'window.__telemetry = telemetry; })();');
   runInNewContext(readFileSync(resolve(hud, 'shared/artwork-effects.js'), 'utf8'), scope);
   runInNewContext(source, scope);
-  return { hooks, attributes, classes, timers, rafs, state: () => scope.__telemetry,
+  return { hooks: scope.HUDCore.getActiveStyle(), attributes, classes, timers, rafs, state: () => scope.__telemetry,
     ratio: () => scope.__rpmRatio,
     advance: (elapsed: number) => { now = elapsed; for (const callback of timers.values()) callback(); },
     emit: (type: string, event?: any) => { for (const callback of listeners.get(type) || []) callback(event); },

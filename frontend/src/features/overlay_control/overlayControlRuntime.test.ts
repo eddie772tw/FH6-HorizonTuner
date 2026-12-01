@@ -11,6 +11,10 @@ function response(data: unknown, ok = true, status = 200): ResponseLike {
   return { ok, status, json: async () => data };
 }
 
+it.each(['fm4ui', 'fm4_re'])('opens an FM4 config saved with %s under its canonical directory ID', hudStyle => {
+  expect(normalizeHudRuntimeConfig({ hudStyle, scale: 1.2 })).toMatchObject({ hudStyle: 'fm4ui', scale: 1.2 });
+});
+
 describe('native HUD session reconciliation', () => {
   it('clears a saved open flag after application restart, but preserves a visible window on page reload', async () => {
     let disk: Record<string, unknown> = { enabled: true, hudStyle: 'vfd', scale: 1.4, audioHeadScale: 0.8,

@@ -465,7 +465,15 @@
                 );
             }
 
+            var frameId = null;
+            var startupTimer = null;
             window.addEventListener('resize', resizeDriftCanvas);
+
+            function destroy() {
+                cancelAnimationFrame(frameId);
+                clearTimeout(startupTimer);
+                window.removeEventListener('resize', resizeDriftCanvas);
+            }
 
             function triggerDriftStyleSpecial(id, now, cooldownMs) {
                 if (driftSweepActive || !driftStyleEngine) return false;
@@ -1575,7 +1583,7 @@
                 } catch (e) {
                     console.error('[Drift HUD] Render loop exception:', e);
                 } finally {
-                    requestAnimationFrame(renderLoop);
+                    frameId = requestAnimationFrame(renderLoop);
                 }
             }
 
@@ -1744,6 +1752,7 @@
             // ── HUDCore Registration ─────────────────────────────────────────
             HUDCore.registerStyle('drift', {
                 containerId: 'driftContainer',
+                onDestroy: destroy,
                 scaleMultiplier: 1.0,
                 globalScaleFactor: 1.0,
                 onInit: function (payload) {
@@ -1768,8 +1777,8 @@
             // Start HUD Engine
             resizeDriftCanvas();
             HUDCore.init('drift');
-            requestAnimationFrame(renderLoop);
-            setTimeout(triggerDriftSweepAnimation, 80);
+            frameId = requestAnimationFrame(renderLoop);
+            startupTimer = setTimeout(triggerDriftSweepAnimation, 80);
         })();
     </script>
 </body>

@@ -149,15 +149,17 @@
             function destroy() { if (destroyed) return; destroyed = true; stopSweep(); window.removeEventListener('resize', onResize); window.removeEventListener('pagehide', onPageHide); window.removeEventListener('message', onMsg); }
             window.addEventListener('resize', onResize); window.addEventListener('pagehide', onPageHide); window.addEventListener('message', onMsg);
             if (document.fonts && typeof document.fonts.load === 'function') Promise.all([document.fonts.load('bold 42px ForzaFont'), document.fonts.load('bold 50px ForzaGear')]).then(function() { fontsReady = true; if (!destroyed) renderFM4RE(lastDisplayData); }).catch(function() {});
-            HUDCore.registerStyle('fm4_re', {
+            var fm4Style = {
                 containerId: 'fm4_reContainer', scaleMultiplier: 1.4,
                 onScale: function(scale) { if (!destroyed) { hudScale = scale; renderFM4RE(lastDisplayData); } },
                 onInit: function(payload) { if (!destroyed) syncUnit(null, payload); },
                 onElementsChange: function(elements) { var c = !destroyed && document.getElementById('fm4_reContainer'); if (c) c.style.display = elements && elements.showGauge === false ? 'none' : 'block'; },
                 onFrame: function(data, payload) { if (destroyed) return; if (sweepTimerId !== null) { clearTimeout(sweepTimerId); sweepTimerId = null; } syncUnit(data, payload); liveData = data || {}; if (!sweepActive) renderFM4RE(liveData); },
                 onAnimate: function() { triggerSweep(); }
-            });
-            HUDCore.init('fm4_re'); renderFM4RE(lastDisplayData); sweepTimerId = setTimeout(function() { sweepTimerId = null; triggerSweep(); }, 100);
+            };
+            HUDCore.registerStyle('fm4ui', fm4Style);
+            HUDCore.registerStyle('fm4_re', fm4Style);
+            HUDCore.init('fm4ui'); renderFM4RE(lastDisplayData); sweepTimerId = setTimeout(function() { sweepTimerId = null; triggerSweep(); }, 100);
         })();
     </script>
 </body>

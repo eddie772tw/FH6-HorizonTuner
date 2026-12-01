@@ -72,35 +72,52 @@
   // Source timestamp progression, not repeated Coordinator RAF frames, proves freshness.
   var STALE_AFTER_MS = 1500;
   function createSignalState() {
-    var timestamp = null;
     var lastTimestamp = null;
+    var restartCandidate = null;
     var lastProgressAt = -Infinity;
-    var error = false;
-    var paused = false;
+    var status = 'WAITING FOR DATA';
     var destroyed = false;
     return {
       receive: function(data, payload, now) {
-        if (destroyed) return;
+        if (destroyed) return false;
         data = data || {};
         payload = payload || {};
-        var supplied = data.timestamp_ms ?? data.TimestampMS;
-        timestamp = typeof supplied === 'number' && Number.isFinite(supplied) && supplied >= 0 ? supplied : null;
-        error = data.success === false || payload.success === false || Boolean(data.error);
+        var supplied = data.sourceTelemetry ? data.sourceTelemetry.TimestampMS : data.timestamp_ms ?? data.TimestampMS;
+        var next = Number.isInteger(supplied) && supplied >= 0 && supplied <= 0xffffffff ? supplied : null;
+        var error = data.success === false || payload.success === false || Boolean(data.error || payload.error);
         var raceOn = data.isRaceOn ?? data.is_race_on ?? data.IsRaceOn;
-        paused = raceOn === 0 || raceOn === false;
-        if (timestamp !== null && timestamp !== lastTimestamp) {
-          lastTimestamp = timestamp;
-          lastProgressAt = now;
+        var paused = raceOn === 0 || raceOn === false;
+        if (error || paused || next === null) {
+          status = error ? 'DATA ERROR' : paused ? 'SESSION PAUSED' : 'WAITING FOR DATA';
+          restartCandidate = null;
+          return true;
         }
+        if (lastTimestamp !== null) {
+          var delta = (next - lastTimestamp) >>> 0;
+          // The Coordinator can interpolate display frames for the same source sample.
+          // They may repaint, but only a new source timestamp refreshes the watchdog.
+          if (delta === 0) return status === '';
+          if (delta >= 0x80000000) {
+            // After silence or a session interruption, confirm the new epoch with two advancing samples.
+            if (!status && now - lastProgressAt < STALE_AFTER_MS) return false;
+            var step = restartCandidate ? (next - restartCandidate.timestamp) >>> 0 : 0;
+            if (!step || step >= 0x80000000 || now - restartCandidate.at >= STALE_AFTER_MS) {
+              if (!restartCandidate || restartCandidate.timestamp !== next) restartCandidate = { timestamp: next, at: now };
+              return false;
+            }
+          }
+        }
+        restartCandidate = null;
+        lastTimestamp = next;
+        status = '';
+        lastProgressAt = now;
+        return true;
       },
       snapshot: function(now) {
-        var status = destroyed ? 'OFFLINE'
-          : error ? 'DATA ERROR'
-          : paused ? 'SESSION PAUSED'
-          : timestamp === null ? 'WAITING FOR DATA'
-          : now - lastProgressAt >= STALE_AFTER_MS ? 'SIGNAL LOST'
-          : '';
-        return { live: status === '', status: status };
+        var label = status;
+        if (destroyed) label = 'OFFLINE';
+        else if (!label && now - lastProgressAt >= STALE_AFTER_MS) label = 'SIGNAL LOST';
+        return { live: label === '', status: label };
       },
       destroy: function() { destroyed = true; }
     };

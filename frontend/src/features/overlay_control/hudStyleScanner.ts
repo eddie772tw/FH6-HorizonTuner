@@ -28,6 +28,7 @@ export interface HudStyleFetchOptions {
 
 export const HUD_DISPLAY_NAMES: Record<string, string> = {
   ...mainInstruments,
+  stack_st8100: 'Stack ST8100 Inspired',
   minimap_overlay: 'GPS Minimap Radar',
   touge_pacenotes: 'Touge Pacenotes & Prompts',
   telemetry_cards: 'Telemetry Data Cards',

@@ -65,7 +65,7 @@ describe('Advanced HUD contract', () => {
     expect(frameStart).toBeGreaterThanOrEqual(0);
     expect(animateStart).toBeGreaterThan(frameStart);
     expect(frameBody).not.toContain('document.getElementById');
-    expect(drawBody).toContain('var advContainer = domCache.advContainer;');
+    expect(html).toContain('HUDArtworkEffects.create(domCache.advContainer');
     expect(drawBody).not.toContain('document.getElementById');
 
     for (const [key, id] of [

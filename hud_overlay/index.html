@@ -59,7 +59,7 @@
         import { initCoordinator, setFrameSmoothing }                                          from './shared/coordinator.js';
         import { initWebSocket }                                                                from './shared/ws.js';
         import { createOverlayEventForwarder }                                                  from './shared/overlay-forwarding.js';
-        import { initPhysics }                                                                  from './shared/physics.js';
+        import { initPhysics, setPhysicsEnabled }                                               from './shared/physics.js';
         import { initUtils, isMetric, setSpeedUnit }                                            from './shared/utils.js';
         import { normalizeAudioHeadConfig, normalizeAuxiliaryConfig }                           from './shared/overlay-config.js';
         import { createGaugeValueReader, normalizeGaugeValueSources }                          from './shared/gauge-sources.js';
@@ -102,12 +102,12 @@
             return normalized;
         }
 
-        function applyHudUnit(config) {
+        function applyHostConfig(config) {
             const unit = config?.effectiveUnit || config?.unit || 'kmh';
             setSpeedUnit(unit !== 'mph');
-        }
-
-        function applyHudSmoothing(config) {
+            if (typeof config?.elements?.showMotionEffect === 'boolean') {
+                setPhysicsEnabled(config.elements.showMotionEffect);
+            }
             if (config && typeof config.enableSmoothing === 'boolean') {
                 setFrameSmoothing(config.enableSmoothing);
             }
@@ -258,8 +258,7 @@
         try {
             const res = await fetch(`http://${host}/api/overlay/config`);
             const config = normalizeHudConfig(await res.json());
-            applyHudUnit(config);
-            applyHudSmoothing(config);
+            applyHostConfig(config);
             window._currentHudConfig = config;
             if (config.elements) window._currentHudElements = config.elements;
             if (config.hudStyle) activeHud = normalizeHudStyle(config.hudStyle);
@@ -320,8 +319,7 @@
 
         window.addEventListener('hud:config', (e) => {
             const config = normalizeHudConfig(e.detail || {});
-            applyHudUnit(config);
-            applyHudSmoothing(config);
+            applyHostConfig(config);
             window._currentHudConfig = config;
             syncIndependentElements(config);
             if (window.TelemetryCardsManager) {
@@ -355,8 +353,7 @@
                 syncIndependentElements(window._currentHudConfig, true);
             } else if (ev.data && ev.data.type === 'config') {
                 const config = normalizeHudConfig(ev.data.data || {});
-                applyHudUnit(config);
-                applyHudSmoothing(config);
+                applyHostConfig(config);
                 window._currentHudConfig = config;
                 if (config.elements) window._currentHudElements = config.elements;
                 syncIndependentElements(config);

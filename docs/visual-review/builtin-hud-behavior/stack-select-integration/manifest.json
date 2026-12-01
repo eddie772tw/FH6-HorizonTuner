@@ -1,0 +1,140 @@
+{
+  "sourceCommit": "17bce006c9c438187d8b4b3ba49bb3dc79ca6414",
+  "captureDate": "2026-12-01",
+  "platform": "Windows Chromium",
+  "input": "Production frontend, mocked HUD manifest/API and empty-manifest fallback",
+  "cases": [
+    {
+      "core": "default",
+      "mode": "light",
+      "language": "en-us",
+      "width": 1280,
+      "source": "manifest",
+      "label": "Stack ST8100 Inspired",
+      "overflow": false,
+      "errors": [],
+      "fileName": "default-light-en-us-1280-manifest.png"
+    },
+    {
+      "core": "default",
+      "mode": "light",
+      "language": "en-us",
+      "width": 1280,
+      "source": "fallback",
+      "label": "Stack ST8100 Inspired",
+      "overflow": false,
+      "errors": [],
+      "fileName": "default-light-en-us-1280-fallback.png"
+    },
+    {
+      "core": "default",
+      "mode": "dark",
+      "language": "zh-tw",
+      "width": 320,
+      "source": "manifest",
+      "label": "Stack ST8100 Inspired",
+      "overflow": false,
+      "errors": [],
+      "fileName": "default-dark-zh-tw-320-manifest.png"
+    },
+    {
+      "core": "default",
+      "mode": "dark",
+      "language": "zh-tw",
+      "width": 320,
+      "source": "fallback",
+      "label": "Stack ST8100 Inspired",
+      "overflow": false,
+      "errors": [],
+      "fileName": "default-dark-zh-tw-320-fallback.png"
+    },
+    {
+      "core": "swiss",
+      "mode": "light",
+      "language": "zh-tw",
+      "width": 1280,
+      "source": "manifest",
+      "label": "Stack ST8100 Inspired",
+      "overflow": false,
+      "errors": [],
+      "fileName": "swiss-light-zh-tw-1280-manifest.png"
+    },
+    {
+      "core": "swiss",
+      "mode": "light",
+      "language": "zh-tw",
+      "width": 1280,
+      "source": "fallback",
+      "label": "Stack ST8100 Inspired",
+      "overflow": false,
+      "errors": [],
+      "fileName": "swiss-light-zh-tw-1280-fallback.png"
+    },
+    {
+      "core": "swiss",
+      "mode": "dark",
+      "language": "ja-jp",
+      "width": 1280,
+      "source": "manifest",
+      "label": "Stack ST8100 Inspired",
+      "overflow": false,
+      "errors": [],
+      "fileName": "swiss-dark-ja-jp-1280-manifest.png"
+    },
+    {
+      "core": "swiss",
+      "mode": "dark",
+      "language": "ja-jp",
+      "width": 1280,
+      "source": "fallback",
+      "label": "Stack ST8100 Inspired",
+      "overflow": false,
+      "errors": [],
+      "fileName": "swiss-dark-ja-jp-1280-fallback.png"
+    },
+    {
+      "core": "rhine-lab",
+      "mode": "light",
+      "language": "ja-jp",
+      "width": 1280,
+      "source": "manifest",
+      "label": "Stack ST8100 Inspired",
+      "overflow": false,
+      "errors": [],
+      "fileName": "rhine-lab-light-ja-jp-1280-manifest.png"
+    },
+    {
+      "core": "rhine-lab",
+      "mode": "light",
+      "language": "ja-jp",
+      "width": 1280,
+      "source": "fallback",
+      "label": "Stack ST8100 Inspired",
+      "overflow": false,
+      "errors": [],
+      "fileName": "rhine-lab-light-ja-jp-1280-fallback.png"
+    },
+    {
+      "core": "rhine-lab",
+      "mode": "dark",
+      "language": "en-us",
+      "width": 1280,
+      "source": "manifest",
+      "label": "Stack ST8100 Inspired",
+      "overflow": false,
+      "errors": [],
+      "fileName": "rhine-lab-dark-en-us-1280-manifest.png"
+    },
+    {
+      "core": "rhine-lab",
+      "mode": "dark",
+      "language": "en-us",
+      "width": 1280,
+      "source": "fallback",
+      "label": "Stack ST8100 Inspired",
+      "overflow": false,
+      "errors": [],
+      "fileName": "rhine-lab-dark-en-us-1280-fallback.png"
+    }
+  ]
+}

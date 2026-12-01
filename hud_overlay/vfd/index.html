@@ -41,6 +41,7 @@
 
     <script type="module" src="../shared/telemetry-cards.js"></script>
     <script src="../shared/hud-core.js"></script>
+    <script src="../shared/artwork-effects.js"></script>
     <script>
         (function () {
             var canvas = document.getElementById('vfdCanvas');
@@ -53,7 +54,9 @@
             var staticLayerDirty = true;
             var optimizedGaugeDirty = true;
             var optimizedRadioDirty = true;
-            var optimizedRenderPending = false;
+            var optimizedFrame = null;
+            var legacyFrame = null;
+            var sweepFrame = null;
             var optimizedAnimationTimer = null;
 
             // ── VFD Phosphor Palette & Constant Glow ────────────────────────────────
@@ -78,6 +81,16 @@
                 var nextMode = configuredMode === 'optimized' ? 'optimized' : 'legacy';
                 if (nextMode !== vfdRenderMode) {
                     vfdRenderMode = nextMode;
+                    if (nextMode === 'legacy') {
+                        clearTimeout(optimizedAnimationTimer);
+                        optimizedAnimationTimer = null;
+                        cancelAnimationFrame(optimizedFrame);
+                        optimizedFrame = null;
+                        legacyFrame = requestAnimationFrame(renderLegacy);
+                    } else {
+                        cancelAnimationFrame(legacyFrame);
+                        legacyFrame = null;
+                    }
                     staticLayerDirty = true;
                     optimizedGaugeDirty = true;
                     optimizedRadioDirty = true;
@@ -85,14 +98,7 @@
             }
 
             // ── Motion Effect Smooth Lerp State ─────────────────────────────────────
-            var motionState = {
-                currentOffsetX: 0,
-                currentOffsetY: 0,
-                currentBlurPx: 0,
-                lastAppliedOffsetX: 0,
-                lastAppliedOffsetY: 0,
-                lastAppliedBlurPx: 0
-            };
+            var motion = HUDArtworkEffects.create(document.getElementById('vfdContainer'), { travel: 12, maxBlur: 3.5 });
 
             // ── Audio System & Media State ──────────────────────────────────────────
             var spectrumBands = new Array(32).fill(0);
@@ -748,10 +754,9 @@
             }
 
             function requestOptimizedRender() {
-                if (vfdRenderMode !== 'optimized' || optimizedRenderPending || sweepActive) return;
-                optimizedRenderPending = true;
-                requestAnimationFrame(function () {
-                    optimizedRenderPending = false;
+                if (vfdRenderMode !== 'optimized' || optimizedFrame !== null || sweepActive) return;
+                optimizedFrame = requestAnimationFrame(function () {
+                    optimizedFrame = null;
                     if (optimizedGaugeDirty || optimizedRadioDirty || staticLayerDirty) {
                         renderVFDSuite(latestTelemetryData, latestTelemetryPayload);
                     }
@@ -761,7 +766,6 @@
             function renderVFDSuite(data, payload) {
                 if (!ctx) return;
 
-                syncVFDRenderMode();
                 if (updateDynamicColors()) staticLayerDirty = true;
 
                 // ── Glow Intensity & Dynamic Waveform Modulated Radius ─────────────────────
@@ -776,56 +780,7 @@
                 VFD_GLOW_RADIUS = Math.round(9 * baseGlowFactor * (1.0 + dynamicWaveBoost));
 
                 // ── Motion Effect (G-Force Acceleration Shake & Motion Blur) ───────────────
-                var currentElements = (window._currentHudElements || (window._currentFullConfig && window._currentFullConfig.elements)) || {};
-                var showMotion = currentElements.showMotionEffect !== false;
-                var vfdContainer = document.getElementById('vfdContainer');
-                if (vfdContainer) {
-                    if (showMotion && data) {
-                        var rawAccX = data.accel_x !== undefined ? data.accel_x : (data.AccelerationX || 0);
-                        var rawAccY = data.accel_y !== undefined ? data.accel_y : (data.AccelerationY || 0);
-                        var gX = clamp(-rawAccX / 9.81, -2.5, 2.5);
-                        var gY = clamp(rawAccY / 9.81, -2.5, 2.5);
-
-                        // Deadzone filtering: lower than 0.1G produces 0 shift
-                        if (Math.abs(gX) < 0.1) gX = 0;
-                        if (Math.abs(gY) < 0.1) gY = 0;
-
-                        var targetOffsetX = gX * 12; // 12px shift per G
-                        var targetOffsetY = gY * 12;
-                        var gMag = Math.sqrt(gX * gX + gY * gY);
-                        var targetBlurPx = gMag > 0.8 ? Math.min(3.5, (gMag - 0.8) * 2.0) : 0;
-
-                        // Lerp smooth calculation
-                        motionState.currentOffsetX += (targetOffsetX - motionState.currentOffsetX) * 0.2;
-                        motionState.currentOffsetY += (targetOffsetY - motionState.currentOffsetY) * 0.2;
-                        motionState.currentBlurPx += (targetBlurPx - motionState.currentBlurPx) * 0.2;
-
-                        // Threshold check to avoid ineffective DOM updates
-                        var isTransformChanged = Math.abs(motionState.currentOffsetX - motionState.lastAppliedOffsetX) > 0.05 ||
-                            Math.abs(motionState.currentOffsetY - motionState.lastAppliedOffsetY) > 0.05;
-                        var isFilterChanged = Math.abs(motionState.currentBlurPx - motionState.lastAppliedBlurPx) > 0.05;
-
-                        if (isTransformChanged) {
-                            vfdContainer.style.transform = 'translate3d(' + motionState.currentOffsetX.toFixed(2) + 'px, ' + motionState.currentOffsetY.toFixed(2) + 'px, 0px)';
-                            motionState.lastAppliedOffsetX = motionState.currentOffsetX;
-                            motionState.lastAppliedOffsetY = motionState.currentOffsetY;
-                        }
-
-                        if (isFilterChanged) {
-                            vfdContainer.style.filter = motionState.currentBlurPx > 0.1 ? 'blur(' + motionState.currentBlurPx.toFixed(2) + 'px)' : 'none';
-                            motionState.lastAppliedBlurPx = motionState.currentBlurPx;
-                        }
-                    } else {
-                        vfdContainer.style.transform = 'none';
-                        vfdContainer.style.filter = 'none';
-                        motionState.currentOffsetX = 0;
-                        motionState.currentOffsetY = 0;
-                        motionState.lastAppliedOffsetX = 0;
-                        motionState.lastAppliedOffsetY = 0;
-                        motionState.currentBlurPx = 0;
-                        motionState.lastAppliedBlurPx = 0;
-                    }
-                }
+                motion.update(data);
 
                 if (vfdRenderMode === 'optimized' && staticLayerDirty) {
                     rebuildStaticLayer();
@@ -877,39 +832,41 @@
                     }, { redlineRpm: 7200 });
 
                     if (progress < 1.0) {
-                        requestAnimationFrame(animate);
+                        sweepFrame = requestAnimationFrame(animate);
                     } else {
+                        sweepFrame = null;
                         sweepActive = false;
                     }
                 }
-                requestAnimationFrame(animate);
+                sweepFrame = requestAnimationFrame(animate);
             }
 
             // ── Continuous 60FPS UI Render Loop & HUDCore Registration ─────────────
-            function startContinuousRenderLoop() {
-                function renderLoop() {
-                    try {
-                        if (!sweepActive && vfdRenderMode === 'legacy') {
-                            renderVFDSuite(latestTelemetryData, latestTelemetryPayload);
-                        }
-                    } catch (err) {
-                        console.error("VFD Render loop notice:", err);
-                    } finally {
-                        if (vfdRenderMode === 'legacy') {
-                            requestAnimationFrame(renderLoop);
-                        } else {
-                            setTimeout(renderLoop, 250);
-                        }
-                    }
+            function renderLegacy() {
+                try {
+                    if (!sweepActive) renderVFDSuite(latestTelemetryData, latestTelemetryPayload);
+                } catch (err) {
+                    console.error("VFD Render loop notice:", err);
+                } finally {
+                    legacyFrame = requestAnimationFrame(renderLegacy);
                 }
-                requestAnimationFrame(renderLoop);
+            }
+
+            function destroy() {
+                cancelAnimationFrame(legacyFrame);
+                cancelAnimationFrame(sweepFrame);
+                cancelAnimationFrame(optimizedFrame);
+                clearTimeout(optimizedAnimationTimer);
+                motion.destroy();
             }
 
 
             HUDCore.registerStyle('vfd', {
                 containerId: 'vfdContainer',
+                onDestroy: destroy,
                 scaleMultiplier: 0.75,
                 onInit: function (payload) {
+                    motion.sync();
                     if (payload && payload.isMetric !== undefined) isMetricUnit = payload.isMetric !== false;
                     if (payload) latestTelemetryPayload = payload;
                     syncVFDRenderMode();
@@ -918,6 +875,7 @@
                     requestOptimizedRender();
                 },
                 onElementsChange: function (elements) {
+                    motion.sync(elements);
                     var c = document.getElementById('vfdContainer');
                     if (c) c.style.display = elements.showGauge === false ? 'none' : 'block';
                 },
@@ -1006,7 +964,7 @@
             });
 
             HUDCore.init('vfd');
-            startContinuousRenderLoop();
+            legacyFrame = requestAnimationFrame(renderLegacy);
 
         })();
     </script>

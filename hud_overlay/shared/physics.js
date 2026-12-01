@@ -110,18 +110,6 @@ function _stepSpring(spring, target, dt) {
 }
 
 const _springKeys = Object.keys(_springs);
-const ZERO_TARGETS = { x: 0, yBias: 0, yWiggle: 0, z: 0, roll: 0 };
-
-function _atRest() {
-    for (var i = 0; i < _springKeys.length; i++) {
-        var s = _springs[_springKeys[i]];
-        if (Math.abs(s.pos) >= 0.01 || Math.abs(s.vel) >= 0.01) {
-            return false;
-        }
-    }
-    return true;
-}
-
 let _hudContainer = null;
 let _lastPhysicsTime = null;
 
@@ -147,25 +135,17 @@ function _applyTransform() {
 function _physicsLoop(timestamp) {
     requestAnimationFrame(_physicsLoop);
 
-    // When disabled, let all springs decay naturally to zero
-    const targets = _physicsEnabled
-        ? physicsTargets
-        : ZERO_TARGETS;
+    if (!_physicsEnabled) return;
 
     const dt = Math.min((timestamp - (_lastPhysicsTime ?? timestamp)) / 1000, 0.05);
     _lastPhysicsTime = timestamp;
 
     for (var i = 0; i < _springKeys.length; i++) {
         var key = _springKeys[i];
-        _stepSpring(_springs[key], targets[key], dt);
+        _stepSpring(_springs[key], physicsTargets[key], dt);
     }
 
-    if (!_physicsEnabled && _atRest()) {
-        if (_hudContainer) _hudContainer.style.transform = '';
-        _lastPhysicsTime = null;
-    } else {
-        _applyTransform();
-    }
+    _applyTransform();
 }
 
 // ── Init — call once after .hud-container is in the DOM ──────────────────────
@@ -203,7 +183,13 @@ export function setPhysicsEnabled(enabled) {
     _physicsEnabled = newState;
     localStorage.setItem('forza_hud_physics_enabled', _physicsEnabled);
 
-    Object.keys(physicsTargets).forEach(k => physicsTargets[k] = 0);
+    for (const key of _springKeys) {
+        physicsTargets[key] = 0;
+        _springs[key].pos = 0;
+        _springs[key].vel = 0;
+    }
+    _lastPhysicsTime = null;
+    if (_hudContainer) _hudContainer.style.transform = '';
 
     _syncUI();
 }

@@ -341,6 +341,7 @@
 
 
     <!-- ========== DRAWING CONSTANTS ========== -->
+    <script src="../shared/artwork-effects.js"></script>
     <script>
         // var advCanvas = document.getElementById('advCanvas');
         // var ctx       = advCanvas.getContext('2d');
@@ -623,14 +624,7 @@
         }
 
         // ── Motion Effect Smooth Lerp State ─────────────────────────────────────
-        var motionState = {
-            currentOffsetX: 0,
-            currentOffsetY: 0,
-            currentBlurPx: 0,
-            lastAppliedOffsetX: 0,
-            lastAppliedOffsetY: 0,
-            lastAppliedBlurPx: 0
-        };
+        var motion = HUDArtworkEffects.create(domCache.advContainer, { travel: 18, maxBlur: 3.5 });
 
         // ── Animation state ──────────────────────────────────────────────────────────
         window.advSweepActive = false;
@@ -761,8 +755,6 @@
             ctxS.restore();
         }
 
-        function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
-
         function drawAdvancedHUD(data, redlineRpm, maxima = {
             maxBoost: 5, maxVacuum: 2,
             maxHP: 10, minHP: 5,
@@ -775,53 +767,7 @@
             updateDynamicColors();
 
             // ── Motion Effect (G-Force Acceleration Shake & Motion Blur) ───────────────
-            var currentElements = (window._currentHudElements || (window._currentFullConfig && window._currentFullConfig.elements)) || {};
-            var showMotion = currentElements.showMotionEffect !== false;
-            var advContainer = domCache.advContainer;
-            if (advContainer) {
-                if (showMotion && data) {
-                    var rawAccX = data.accel_x !== undefined ? data.accel_x : (data.AccelerationX || 0);
-                    var rawAccY = data.accel_y !== undefined ? data.accel_y : (data.AccelerationY || 0);
-                    var gX = clamp(-rawAccX / 9.81, -2.5, 2.5);
-                    var gY = clamp(rawAccY / 9.81, -2.5, 2.5);
-
-                    if (Math.abs(gX) < 0.1) gX = 0;
-                    if (Math.abs(gY) < 0.1) gY = 0;
-
-                    var targetOffsetX = gX * 18;
-                    var targetOffsetY = gY * 18;
-                    var gMag = Math.sqrt(gX * gX + gY * gY);
-                    var targetBlurPx = gMag > 0.8 ? Math.min(3.5, (gMag - 0.8) * 2.0) : 0;
-
-                    motionState.currentOffsetX += (targetOffsetX - motionState.currentOffsetX) * 0.2;
-                    motionState.currentOffsetY += (targetOffsetY - motionState.currentOffsetY) * 0.2;
-                    motionState.currentBlurPx += (targetBlurPx - motionState.currentBlurPx) * 0.2;
-
-                    var isTransformChanged = Math.abs(motionState.currentOffsetX - motionState.lastAppliedOffsetX) > 0.05 ||
-                                             Math.abs(motionState.currentOffsetY - motionState.lastAppliedOffsetY) > 0.05;
-                    var isFilterChanged = Math.abs(motionState.currentBlurPx - motionState.lastAppliedBlurPx) > 0.05;
-
-                    if (isTransformChanged) {
-                        advContainer.style.transform = 'translate3d(' + motionState.currentOffsetX.toFixed(2) + 'px, ' + motionState.currentOffsetY.toFixed(2) + 'px, 0px)';
-                        motionState.lastAppliedOffsetX = motionState.currentOffsetX;
-                        motionState.lastAppliedOffsetY = motionState.currentOffsetY;
-                    }
-
-                    if (isFilterChanged) {
-                        advContainer.style.filter = motionState.currentBlurPx > 0.1 ? 'blur(' + motionState.currentBlurPx.toFixed(2) + 'px)' : 'none';
-                        motionState.lastAppliedBlurPx = motionState.currentBlurPx;
-                    }
-                } else {
-                    advContainer.style.transform = 'none';
-                    advContainer.style.filter = 'none';
-                    motionState.currentOffsetX = 0;
-                    motionState.currentOffsetY = 0;
-                    motionState.lastAppliedOffsetX = 0;
-                    motionState.lastAppliedOffsetY = 0;
-                    motionState.currentBlurPx = 0;
-                    motionState.lastAppliedBlurPx = 0;
-                }
-            }
+            motion.update(data);
 
             // ── Session learning + dirty flag ────────────────────────────────────────
             var segments = Math.ceil(data.maxRpm / 1000) || 8;
@@ -1084,11 +1030,13 @@
             scaleMultiplier: 0.5,
 
             onInit: function (payload) {
+                motion.sync();
                 var _advUnitEl = domCache.advSpeedUnit;
                 if (_advUnitEl) _advUnitEl.textContent = (payload && payload.isMetric !== false) ? 'KM/H' : 'MPH';
             },
 
             onElementsChange: function (elements) {
+                motion.sync(elements);
                 var rpmCanvas = domCache.advCanvas;
                 var rpmStatic = domCache.advCanvasStatic;
                 var rpmVal = domCache.advRpmValue;
