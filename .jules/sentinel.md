@@ -134,3 +134,9 @@
 **學習 (Learning):** 遙測狀態機常見的安全盲點在於「非主路徑的提早返回分支」與「依賴時間戳差值的停止條件」：若只在主記錄路徑套用降採樣與上限檢查，略過暫停／過渡分支（如 `should_skip`）或允許重複時間戳凍結 `rel` 計算，未認證封包仍可繞過所有容量防護；此外 `f64 * 1000.0` 可能將有限超大輸入放大成 `Inf`，設定邊界必須於乘算後驗證 `is_finite()`。
 **預防 (Prevention):** 在 `RaceRecorder` 定義 `MAX_SAMPLES`（200,000）並於初始化／`update_settings` 對 `max_samples` 及換算後之 `downsample_interval_ms` 強制鉗制；同步於 `should_skip` 分支與 `append` 入口實施雙重上限及降採樣檢查。於 `DragRecorder` 要求有限非負 `TimestampMS` 與車速、追蹤 `last_timestamp` 阻擋重複／倒退時間戳，並以 `MAX_SAMPLES`（7,200，相當於 30 秒 240 Hz）確保每個錄製回合必定收斂結束。
 **署名:** Sentinel as Antigravity
+
+## 2026-12-02 - 未認證 UDP CarOrdinal 洪泛導致快取與磁碟檔案無限增長
+**漏洞/脆弱點 (Vulnerability):** UDP 遙測埠（8000）依遊戲協議設計為未認證接收，但 `App::process` 與 `DynoQualityGateRegistry::observe` 過去對每個未見 `CarOrdinal` 無上限插入 `profiles` 快取與 `gates` Map，甚至在 `IsRaceOn == 0` 時也自動建立設定檔並於 `shutdown` 無條件寫入 `car_params/*.json`，形成記憶體與磁碟 DoS 攻擊面。
+**學習 (Learning):** 防護不能只限制 `ProfileIo` 背景載入佇列；若記憶體熱快取與關機寫回階段缺乏配額與「實際有效 dyno 變更」閘門，大量偽造 `CarOrdinal` 仍可繞過 `Lookup::Missing` 耗盡記憶體並寫入大量無效預設設定檔，同時應維持 `DynoQualityGateRegistry::observe` 既有條目熱路徑零堆配置。
+**預防 (Prevention):** 凡由未認證 UDP 封包動態觸發建立的記憶體狀態與磁碟自動建檔，皆須強制設上界（`MAX_CACHED_PROFILES`、`DynoQualityGateRegistry::MAX_GATES`、`MAX_UDP_AUTO_CREATED_PROFILES`），並僅於 `IsRaceOn == 1` 且實際觀測到有效 dyno 變更後才標記待存與持久化；顯式 HTTP API 建立與編輯路徑維持不受此 UDP 自動建檔配額限制。
+**署名:** Sentinel as Antigravity

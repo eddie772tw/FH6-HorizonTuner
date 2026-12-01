@@ -261,14 +261,24 @@ pub struct DynoQualityGateRegistry {
     gates: std::collections::HashMap<String, DynoQualityGate>,
 }
 impl DynoQualityGateRegistry {
+    pub const MAX_GATES: usize = 32;
     pub fn observe(&mut self, id: &str, frame: &Value) -> DynoQualityAssessment {
         // [PERF] In the 60Hz telemetry processing path, avoid unconditional String allocation
         // when the car gate entry already exists in the registry.
         if let Some(gate) = self.gates.get_mut(id) {
             gate.observe(frame)
         } else {
+            // Bound tracked vehicles against unauthenticated UDP CarOrdinal floods (CWE-400).
+            if self.gates.len() >= Self::MAX_GATES {
+                if let Some(evict) = self.gates.keys().next().cloned() {
+                    self.gates.remove(&evict);
+                }
+            }
             self.gates.entry(id.to_string()).or_default().observe(frame)
         }
+    }
+    pub fn gate_count(&self) -> usize {
+        self.gates.len()
     }
     pub fn milliseconds_since_gear_change(&self, id: &str, timestamp: Option<f64>) -> Option<f64> {
         self.gates
