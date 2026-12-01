@@ -39,7 +39,7 @@ export const Step2ChassisTuner: React.FC<Step2ChassisTunerProps> = ({
 
   if (!carParams || !chassis || !alignment) {
     return (
-      <div className="glass-panel p-4 text-center text-body-secondary">
+      <div className="glass-panel p-4 text-center text-body-secondary" role="status">
         {t('Please define basic vehicle parameters in Step 1 first.')}
       </div>
     );
@@ -69,13 +69,14 @@ export const Step2ChassisTuner: React.FC<Step2ChassisTunerProps> = ({
   const valueBadgeStyle: React.CSSProperties = {
     background: 'var(--surface-2)',
     border: '1px solid var(--glass-border)',
-    color: 'var(--primary)',
+    color: 'var(--bs-primary-text-emphasis)',
     fontWeight: 700,
     fontSize: '0.9rem',
     padding: '0.3rem 0.6rem',
     borderRadius: '4px',
     textAlign: 'right',
     minWidth: '70px',
+    marginLeft: '0.5rem',
   };
 
   return (
@@ -102,9 +103,11 @@ export const Step2ChassisTuner: React.FC<Step2ChassisTunerProps> = ({
           <button
             type="button"
             disabled={saving}
+            aria-busy={saving}
             onClick={() => void saveCarParams()}
             className="btn btn-outline-primary btn-sm fw-bold px-3"
           >
+            {saving && <span className="spinner-border spinner-border-sm me-1" aria-hidden="true" />}
             {t(saving ? 'Saving vehicle parameters…' : 'Save vehicle parameters')}
           </button>
         </div>
@@ -121,9 +124,9 @@ export const Step2ChassisTuner: React.FC<Step2ChassisTunerProps> = ({
         }}
       >
         {/* Column 1: Tires & Wheel Alignment */}
-        <div className="glass-panel p-3 d-flex flex-column gap-3">
+        <section className="glass-panel p-3 d-flex flex-column gap-3">
           <div className="workspace-panel-header border-bottom pb-2 d-flex justify-content-between align-items-center gap-2 flex-wrap">
-            <span className="workspace-section-heading fw-bold fs-6">{t('Tires & Wheel Alignment')}</span>
+            <h4 className="workspace-section-heading fw-bold fs-6 mb-0">{t('Tires & Wheel Alignment')}</h4>
           </div>
 
           {/* Tire Pressures */}
@@ -148,14 +151,14 @@ export const Step2ChassisTuner: React.FC<Step2ChassisTunerProps> = ({
 
             <div className="d-flex justify-content-between align-items-center">
               <span className="text-body-secondary fs-7">{t('Target Hot Pressure')}</span>
-              <span style={{ ...valueBadgeStyle, color: 'var(--bs-success)' }}>
+              <span style={{ ...valueBadgeStyle, color: 'var(--bs-success-text-emphasis)' }}>
                 {targetHotFormatted.value.toFixed(1)} {targetHotFormatted.label}
               </span>
             </div>
 
             <div className="d-flex justify-content-between align-items-center">
               <span className="text-body-secondary fs-7">{t('Season Pressure Bias')}</span>
-              <span style={{ ...valueBadgeStyle, color: 'var(--bs-warning)' }}>
+              <span style={{ ...valueBadgeStyle, color: 'var(--bs-warning-text-emphasis)' }}>
                 {seasonBiasFormatted.value >= 0 ? '+' : ''}
                 {seasonBiasFormatted.value.toFixed(2)} {seasonBiasFormatted.label}
               </span>
@@ -197,12 +200,12 @@ export const Step2ChassisTuner: React.FC<Step2ChassisTunerProps> = ({
             </div>
           </div>
 
-        </div>
+        </section>
 
         {/* Column 2: Suspension Platform */}
-        <div className="glass-panel p-3 d-flex flex-column gap-3">
+        <section className="glass-panel p-3 d-flex flex-column gap-3">
           <div className="workspace-panel-header border-bottom pb-2 d-flex justify-content-between align-items-center gap-2 flex-wrap">
-            <span className="workspace-section-heading fw-bold fs-6">{t('Suspension Platform')}</span>
+            <h4 className="workspace-section-heading fw-bold fs-6 mb-0">{t('Suspension Platform')}</h4>
             <span className="badge text-bg-secondary">{t('ARB & Springs')}</span>
           </div>
 
@@ -264,12 +267,12 @@ export const Step2ChassisTuner: React.FC<Step2ChassisTunerProps> = ({
             </div>
           </div>
 
-        </div>
+        </section>
 
         {/* Column 3: Damping & Differential */}
-        <div className="glass-panel p-3 d-flex flex-column gap-3">
+        <section className="glass-panel p-3 d-flex flex-column gap-3">
           <div className="workspace-panel-header border-bottom pb-2 d-flex justify-content-between align-items-center gap-2 flex-wrap">
-            <span className="workspace-section-heading fw-bold fs-6">{t('Damping & Differential')}</span>
+            <h4 className="workspace-section-heading fw-bold fs-6 mb-0">{t('Damping & Differential')}</h4>
             <span className="badge text-bg-warning">{drivetrainLabel}</span>
           </div>
 
@@ -336,15 +339,15 @@ export const Step2ChassisTuner: React.FC<Step2ChassisTunerProps> = ({
 
             {drivetrain === 'AWD' && (
               <div className="d-flex justify-content-between align-items-center pt-1">
-                <span className="text-primary fw-semibold fs-7">{t('Center Rear Split')}</span>
-                <span style={{ ...valueBadgeStyle, color: 'var(--primary)' }}>
+                <span className="text-body fw-semibold fs-7">{t('Center Rear Split')}</span>
+                <span style={valueBadgeStyle}>
                   {t('{percent}% Rear', { percent: diff.centerRear })}
                 </span>
               </div>
             )}
           </div>
 
-        </div>
+        </section>
       </div>
     </div>
   );
