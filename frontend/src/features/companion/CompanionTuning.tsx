@@ -11,9 +11,11 @@ import { ChassisCalculationStatus } from '../tuning/components/ChassisCalculatio
 
 type Props = { state: CompanionState | null; disabled: boolean; onCommand: (command: Omit<CompanionCommand, 'id' | 'carId' | 'profileKey'>) => Promise<boolean> };
 type Draft = Record<string, string>;
-// Moved sections inside component
-
-// Removed fields array to be inline
+const SELECT_OPTION_LABELS: Record<string, string> = {
+  NA: 'Naturally Aspirated (NA)',
+  Turbo: 'Single Turbo',
+  TwinTurbo: 'Twin Turbo',
+};
 
 
 export default function CompanionTuning({ state, disabled, onCommand }: Props) {
@@ -32,7 +34,7 @@ export default function CompanionTuning({ state, disabled, onCommand }: Props) {
   ] as const;
   const snapshot = state?.snapshot;
   const [draft, setDraft] = useState<Draft>({});
-  const [draftError, setDraftError] = useState<string | null>(null);
+  const [draftError, setDraftError] = useState<{ key: string; fieldKey: keyof CarParams } | null>(null);
   const [editing, setEditing] = useState(false);
   const [draftIdentity, setDraftIdentity] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState<string>(sections[0].id);
@@ -90,11 +92,11 @@ export default function CompanionTuning({ state, disabled, onCommand }: Props) {
     if (draftIdentity !== `${snapshot.carId}:${snapshot.profileKey}`) return;
     const patch: Partial<CarParams> = {};
     for (const [key, raw] of Object.entries(draft)) {
-      if (!raw.trim()) { setDraftError(`${key} cannot be blank. Enter a value or discard the draft.`); return; }
+      if (!raw.trim()) { setDraftError({ key: '{field} cannot be blank. Enter a value or discard the draft.', fieldKey: key as keyof CarParams }); return; }
       if (key === 'drivetrain' || key === 'induction') (patch as Record<string, unknown>)[key] = raw;
       else {
         const numeric = Number(raw);
-        if (!Number.isFinite(numeric)) { setDraftError(`${key} must be a valid number.`); return; }
+        if (!Number.isFinite(numeric)) { setDraftError({ key: '{field} must be a valid number.', fieldKey: key as keyof CarParams }); return; }
         (patch as Record<string, unknown>)[key] = numeric;
       }
     }
@@ -118,10 +120,10 @@ export default function CompanionTuning({ state, disabled, onCommand }: Props) {
       <p className="companion-readiness text-body-secondary" role="status">{readinessMessage}</p>
       <details className="companion-profile-details"><summary><span>{companionText("Vehicle parameters", "companion.vehicle_parameters")}</span><span className="companion-profile-summary">{profile ? `${profile.weight} kg · ${profile.maxHp} hp` : companionText("No profile", "companion.no_profile")}{editing ? ` · ${companionText("Unsaved draft", "companion.unsaved_draft")}` : ''}</span></summary>
         <div className="companion-profile-body">
-          <div className="companion-form-grid">{fields.map((field) => <label key={String(field.key)} className="companion-field"><span>{field.label}</span>{field.type === 'select' ? <select className="form-select" value={String(value(field.key))} disabled={disabled} onChange={(e) => setValue(field.key, e.target.value)}>{field.options?.map((option) => <option key={option}>{option}</option>)}</select> : <input className="form-control" type="number" value={String(value(field.key))} disabled={disabled} onChange={(e) => setValue(field.key, e.target.value)} />}</label>)}</div>
+          <div className="companion-form-grid">{fields.map((field) => <label key={String(field.key)} className="companion-field"><span>{field.label}</span>{field.type === 'select' ? <select className="form-select" value={String(value(field.key))} disabled={disabled} onChange={(e) => setValue(field.key, e.target.value)}>{field.options?.map((option) => <option key={option} value={option}>{t(SELECT_OPTION_LABELS[option] ?? option)}</option>)}</select> : <input className="form-control" type="number" value={String(value(field.key))} disabled={disabled} onChange={(e) => setValue(field.key, e.target.value)} />}</label>)}</div>
           <p className="text-body-secondary small mb-0">{companionText("Apply sends an edit to the desktop working draft. Use Save vehicle parameters on the desktop to persist it.", "companion.apply_hint")}</p>
-          {identityChanged && <div className="companion-message is-error">{companionText("PC vehicle parameters changed. Discard this draft before editing the new vehicle.", "companion.pc_vehicle_params_changed")}</div>}
-          {draftError && <div className="companion-message is-error">{draftError}</div>}
+          {identityChanged && <div className="companion-message is-error" role="alert">{companionText("PC vehicle parameters changed. Discard this draft before editing the new vehicle.", "companion.pc_vehicle_params_changed")}</div>}
+          {draftError && <div className="companion-message is-error" role="alert">{t(draftError.key, { field: fields.find((f) => f.key === draftError.fieldKey)?.label ?? String(draftError.fieldKey) })}</div>}
           <div className="d-flex gap-2 mt-3"><button className="btn btn-primary flex-grow-1" disabled={disabled || identityChanged || !Object.keys(draft).length} onClick={() => void profileCommand()}>{companionText("Apply profile draft", "companion.apply_profile_draft")}</button><button className="btn btn-outline-secondary" disabled={!editing} onClick={() => { setDraft({}); setDraftError(null); setEditing(false); setDraftIdentity(`${snapshot.carId}:${snapshot.profileKey}`); }}>{companionText("Discard", "companion.discard")}</button></div>
         </div>
       </details>
