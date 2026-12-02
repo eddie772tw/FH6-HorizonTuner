@@ -32,200 +32,90 @@
     <script src="../shared/hud-core.js"></script>
     <script>
         (function() {
-            var canvas = document.getElementById('mw2005Canvas');
-            var ctx = canvas ? canvas.getContext('2d') : null;
-            var images = {};
-            var isReady = false;
-            var sweepPending = false;
-
-            var assetMap = {
-                boost_gauge: "./assets/img/general/BOOST_LINE_GAUGE.png",
-                boost_needle: "./assets/img/general/LINE_BOOST.png",
-                nos_time: "./assets/img/general/NOS_TIME.png",
-                shift_flash: "./assets/img/general/GEAR_CHANGE.png",
-                default_background: "./assets/img/styles/default/BCKGND.png",
-                default_gear_speed: "./assets/img/styles/default/GEAR-SPEED.png",
-                default_needle: "./assets/img/styles/default/LINE.png",
-                default_rpm_line: "./assets/img/styles/default/RPM_LINE.png",
-                sonic_background: "./assets/img/styles/sonic/BCKGND.png",
-                sonic_gear_speed: "./assets/img/styles/sonic/GEAR-SPEED.png",
-                sonic_needle: "./assets/img/styles/sonic/LINE.png",
-                sonic_rpm_line: "./assets/img/styles/sonic/RPM_LINE.png"
-            };
-
-            for (var r = 2; r <= 9; r++) {
-                assetMap["redline_" + r] = "./assets/img/redline/REDLINE_" + r + "k.png";
+            var canvas = document.getElementById('mw2005Canvas'), ctx = canvas ? canvas.getContext('2d') : null;
+            var SIZE = 390, HALF = 195, DIGIT_ANCHORS = [173.5, 211.5, 249.5], STANDBY_DATA = { rpm: 0, maxRpm: 8000, speed_kmh: 0, gear: 11 };
+            var images = {}, isReady = false, sweepPending = false, sweepActive = false, destroyed = false, hudScale = 1, pixelRatio = 1, lastPixelSize = SIZE;
+            var dialCanvas = null, dialCtx = null, cachedRedline = 0, cachedDialSize = 0, isMetricUnit = true, sweepRafId = null, liveData = null, lastData = null;
+            function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+            function finiteOr(v, fb) { var n = (v === null || v === undefined || v === '') ? NaN : Number(v); return Number.isFinite(n) ? n : fb; }
+            function resolveGlowRadius(base) { var g = clamp(finiteOr(window._currentGlowIntensity, 1), 0, 2); return g > 0 ? base * pixelRatio * g : 0; }
+            function formatGear(g) { if (g === undefined) return '1'; if (g === 0 || g === '0' || g === 'R') return 'R'; if (g === 11 || g === '11' || g === 'N' || g === null) return 'N'; var n = Number(g); return Number.isInteger(n) && n >= 1 && n <= 10 ? String(n) : 'N'; }
+            function syncUnit(d, p) { isMetricUnit = d && d.displayUnits && d.displayUnits.speed ? d.displayUnits.speed !== 'mph' : (p && typeof p.isMetric === 'boolean' ? p.isMetric : (p && p.unit ? p.unit !== 'mph' : isMetricUnit)); }
+            function resolveSpeed(d) {
+                var sk = finiteOr(d.speed_kmh, NaN), sp = finiteOr(d.speed, NaN), sm = finiteOr(d.speed_mph, NaN), mps = finiteOr(d.SpeedMetersPerSecond, 0);
+                var raw = isMetricUnit ? (Number.isFinite(sk) ? sk : (Number.isFinite(sp) ? sp : mps * 3.6)) : (Number.isFinite(sm) ? sm : (Number.isFinite(sk) ? sk * 0.621371 : (Number.isFinite(sp) ? sp * 0.621371 : mps * 2.23694)));
+                return clamp(Math.floor(raw), 0, 999);
             }
-
-            var keys = Object.keys(assetMap);
-            var loaded = 0;
-            keys.forEach(function(k) {
-                var img = new Image();
-                img.onload = img.onerror = function() {
-                    images[k] = img;
-                    loaded++;
-                    if (loaded >= keys.length) {
-                        isReady = true;
-                        if (sweepPending) {
-                            sweepPending = false;
-                            triggerSweep();
-                        }
-                    }
-                };
-                img.src = assetMap[k];
-            });
-
-            var isMetricUnit = true;
-
-            function drawFullImage(imgKey, rotation) {
-                var img = images[imgKey];
-                if (!img) return;
-                ctx.save();
-                if (rotation) {
-                    ctx.translate(195, 195);
-                    ctx.rotate(rotation * Math.PI / 180);
-                    ctx.drawImage(img, -195, -195, 390, 390);
-                } else {
-                    ctx.drawImage(img, 0, 0, 390, 390);
+            function syncBackingStore() {
+                if (!canvas) return;
+                var d = finiteOr(window.devicePixelRatio, 1), s = finiteOr(hudScale, 1), next = Math.max(1, Math.round(SIZE * clamp((d > 0 ? d : 1) * (s > 1 ? s : 1), 1, 3)));
+                if (canvas.width !== next || canvas.height !== next) { canvas.width = next; canvas.height = next; }
+                lastPixelSize = canvas.width || next; pixelRatio = lastPixelSize / SIZE;
+            }
+            function drawLayer(target, key) { if (images[key]) target.drawImage(images[key], 0, 0, SIZE, SIZE); }
+            function drawStaticDial(target, redline) { drawLayer(target, 'default_background'); drawLayer(target, 'redline_' + redline); drawLayer(target, 'default_gear_speed'); drawLayer(target, 'default_rpm_line'); drawLayer(target, 'nos_time'); }
+            function ensureDialCache(redline) {
+                if (!dialCanvas && typeof document.createElement === 'function') { dialCanvas = document.createElement('canvas'); dialCtx = dialCanvas && dialCanvas.getContext ? dialCanvas.getContext('2d') : null; }
+                if (!dialCtx) { drawStaticDial(ctx, redline); return false; }
+                if (cachedRedline !== redline || cachedDialSize !== lastPixelSize) {
+                    if (dialCanvas.width !== lastPixelSize || dialCanvas.height !== lastPixelSize) { dialCanvas.width = lastPixelSize; dialCanvas.height = lastPixelSize; }
+                    dialCtx.save(); try { dialCtx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0); dialCtx.clearRect(0, 0, SIZE, SIZE); drawStaticDial(dialCtx, redline); cachedRedline = redline; cachedDialSize = lastPixelSize; } finally { dialCtx.restore(); }
                 }
-                ctx.restore();
+                return true;
             }
-
             function drawReadout(tm, gearLabel) {
-                var speed = Math.max(0, Math.min(999, Math.floor(isMetricUnit ? (tm.speed_kmh || tm.speed || 0) : (tm.speed_mph || 0))));
-                var gearStr = gearLabel || 'N';
-
-                ctx.save();
-                // Seven segment LCD background '8' shadow
-                ctx.font = '60px MW2005Digits, monospace, sans-serif';
-                ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
-                ctx.textAlign = 'right';
-                ctx.fillText('8', 220, 160);
-
-                // Active Gear text
+                var speed = resolveSpeed(tm), h = Math.floor(speed / 100), t = Math.floor(speed / 10) % 10, u = speed % 10;
+                ctx.textBaseline = 'alphabetic'; ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
+                ctx.font = '60px MW2005Digits, monospace, sans-serif'; ctx.textAlign = 'right';
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.4)'; ctx.fillText('8', 220, 157.5); ctx.fillStyle = '#000000'; ctx.fillText(gearLabel || 'N', 220, 157.5);
+                ctx.font = '90px MW2005Digits, monospace, sans-serif'; ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+                for (var i = 0; i < 3; i++) ctx.fillText('8', DIGIT_ANCHORS[i], 280);
                 ctx.fillStyle = '#000000';
-                ctx.fillText(gearStr, 220, 160);
-
-                // Speed 3 digits (Hundreds, Tens, Units)
-                var hundreds = speed >= 100 ? String(Math.floor(speed / 100)) : '';
-                var tens = speed >= 10 ? String(Math.floor(speed / 10) % 10) : '';
-                var units = String(speed % 10);
-                var digits = [hundreds, tens, units];
-                var anchors = [177, 215, 252];
-
-                ctx.font = '90px MW2005Digits, monospace, sans-serif';
-                for (var i = 0; i < 3; i++) {
-                    ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
-                    ctx.fillText('8', anchors[i], 270);
-                    if (digits[i] !== '') {
-                        ctx.fillStyle = '#000000';
-                        ctx.fillText(digits[i], anchors[i], 270);
-                    }
-                }
-
-                // Speed Unit text
-                var unitStr = isMetricUnit ? 'km/h' : 'MPH';
-                ctx.font = 'bold 18px MW2005Labels, sans-serif';
-                ctx.fillStyle = '#ffffff';
-                ctx.textAlign = 'center';
-                ctx.fillText(unitStr, 215, 310);
-
-                ctx.restore();
+                if (speed >= 100) ctx.fillText(String(h), DIGIT_ANCHORS[0], 280);
+                if (speed >= 10) ctx.fillText(String(t), DIGIT_ANCHORS[1], 280);
+                ctx.fillText(String(u), DIGIT_ANCHORS[2], 280);
+                ctx.font = 'bold 18px MW2005Labels, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff';
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.72)'; ctx.shadowBlur = 2 * pixelRatio; ctx.fillText(isMetricUnit ? 'km/h' : 'MPH', HALF, 310);
+                ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
             }
-
             function renderMW2005(data, time) {
-                if (!ctx || !isReady) return;
-                ctx.clearRect(0, 0, 390, 390);
-
-                var maxRpm = data.maxRpm || data.max_rpm || 8000;
-                var rpm = Math.max(0, data.rpm || 0);
-                var gearVal = data.gear;
-                var gearLabel = gearVal === 0 ? 'R' : (gearVal === 11 ? 'N' : (gearVal !== undefined ? String(gearVal) : '1'));
-
-                var needleAngle = Math.min(rpm / 10000, 1.1) * 225;
-                var redline = Math.max(2, Math.min(9, Math.floor(maxRpm / 1000)));
-
-                // 1. Base Background
-                drawFullImage('default_background');
-                drawFullImage('redline_' + redline);
-                drawFullImage('default_gear_speed');
-                drawFullImage('default_rpm_line');
-                drawFullImage('nos_time');
-
-                // Shift Flash on Redline
-                if (rpm > maxRpm * 0.96) {
-                    var visible = rpm <= maxRpm * 0.99 || Math.floor((time || performance.now() / 1000) * 20) % 2 === 1;
-                    if (visible) drawFullImage('shift_flash');
-                }
-
-                // Readout LCD & Unit
-                drawReadout(data, gearLabel);
-
-                // Needle rotation
-                drawFullImage('default_needle', needleAngle);
+                if (!ctx || !isReady || destroyed) return;
+                syncBackingStore(); data = data || {}; lastData = data; ctx.save();
+                try {
+                    ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0); ctx.shadowBlur = 0; ctx.shadowColor = 'transparent'; ctx.globalAlpha = 1; ctx.clearRect(0, 0, SIZE, SIZE);
+                    var rawMax = finiteOr(data.maxRpm !== undefined ? data.maxRpm : data.max_rpm, 8000), maxRpm = rawMax > 0 ? rawMax : 8000;
+                    var rpm = Math.max(0, finiteOr(data.rpm, 0)), gearLabel = formatGear(data.gear), redline = clamp(Math.floor(maxRpm / 1000), 2, 9);
+                    if (ensureDialCache(redline)) ctx.drawImage(dialCanvas, 0, 0, SIZE, SIZE);
+                    if (rpm > maxRpm * 0.96 && images.shift_flash && (rpm <= maxRpm * 0.99 || Math.floor(finiteOr(time, performance.now() / 1000) * 20) % 2 === 1)) {
+                        ctx.shadowColor = 'rgba(255, 255, 255, 0.85)'; ctx.shadowBlur = resolveGlowRadius(6); ctx.drawImage(images.shift_flash, 0, 0, SIZE, SIZE); ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
+                    }
+                    drawReadout(data, gearLabel);
+                    if (images.default_needle) { ctx.translate(HALF, HALF); ctx.rotate(Math.min(rpm / 10000, 1.1) * 225 * Math.PI / 180); ctx.drawImage(images.default_needle, -HALF, -HALF, SIZE, SIZE); }
+                } finally { ctx.restore(); }
             }
-
-            var sweepActive = false;
+            function redrawLatest() { if (!destroyed && isReady && !sweepActive) renderMW2005(lastData || liveData || STANDBY_DATA); }
             function triggerSweep() {
-                if (sweepActive) return;
-                sweepActive = true;
-                var startTime = performance.now();
-                var duration = 1200;
-                var maxRpm = 8000;
-
+                if (destroyed) return; if (sweepRafId !== null) cancelAnimationFrame(sweepRafId);
+                sweepActive = true; var startTime = performance.now(), duration = 1200, maxRpm = 8000;
                 function animate(now) {
-                    var elapsed = now - startTime;
-                    var progress = Math.min(1.0, elapsed / duration);
-                    var mockRpm = 0;
-                    if (progress < 0.5) {
-                        var p = progress / 0.5;
-                        mockRpm = maxRpm * Math.sin(p * Math.PI / 2);
-                    } else {
-                        var p = (progress - 0.5) / 0.5;
-                        mockRpm = maxRpm * (1 - Math.sin(p * Math.PI / 2)) + 1000 * Math.sin(p * Math.PI / 2);
-                    }
-
-                    renderMW2005({
-                        rpm: mockRpm,
-                        maxRpm: maxRpm,
-                        speed: (mockRpm / maxRpm) * 240,
-                        gear: 5
-                    }, elapsed / 1000);
-
-                    if (progress < 1.0) {
-                        requestAnimationFrame(animate);
-                    } else {
-                        sweepActive = false;
-                    }
+                    if (destroyed || !sweepActive) { sweepActive = false; sweepRafId = null; return; }
+                    var elapsed = Math.max(0, now - startTime), progress = Math.min(1.0, elapsed / duration), p = progress < 0.5 ? progress / 0.5 : (progress - 0.5) / 0.5;
+                    var mockRpm = progress < 0.5 ? maxRpm * Math.sin(p * Math.PI / 2) : maxRpm * (1 - Math.sin(p * Math.PI / 2)) + 1000 * Math.sin(p * Math.PI / 2);
+                    renderMW2005({ rpm: mockRpm, maxRpm: maxRpm, speed_kmh: (mockRpm / maxRpm) * 240, gear: 5 }, elapsed / 1000);
+                    if (progress < 1.0) sweepRafId = requestAnimationFrame(animate); else { sweepActive = false; sweepRafId = null; renderMW2005(liveData || STANDBY_DATA); }
                 }
-                requestAnimationFrame(animate);
+                sweepRafId = requestAnimationFrame(animate);
             }
-
-            HUDCore.registerStyle('mw2005', {
-                containerId: 'mw2005Container',
-                scaleMultiplier: 0.95,
-                onInit: function(payload) {
-                    if (payload && payload.isMetric !== undefined) isMetricUnit = payload.isMetric !== false;
-                },
-                onElementsChange: function(elements) {
-                    var c = document.getElementById('mw2005Container');
-                    if (c) c.style.display = elements.showGauge === false ? 'none' : 'block';
-                },
-                onFrame: function(data, payload) {
-                    if (payload && payload.isMetric !== undefined) isMetricUnit = payload.isMetric !== false;
-                    if (!sweepActive) renderMW2005(data);
-                },
-                onAnimate: function () {
-                    if (isReady) {
-                        triggerSweep();
-                    } else {
-                        sweepPending = true;
-                    }
-                }
-            });
-
+            function onResize() { syncBackingStore(); redrawLatest(); } function onPageHide(e) { if (!e || !e.persisted) destroy(); } function onMsg(e) { if (e && e.data && e.data.type === 'hud:destroy') destroy(); }
+            function destroy() { if (destroyed) return; destroyed = true; sweepActive = false; if (sweepRafId !== null) { cancelAnimationFrame(sweepRafId); sweepRafId = null; } window.removeEventListener('resize', onResize); window.removeEventListener('pagehide', onPageHide); window.removeEventListener('message', onMsg); }
+            window.addEventListener('resize', onResize); window.addEventListener('pagehide', onPageHide); window.addEventListener('message', onMsg);
+            if (document.fonts && typeof document.fonts.load === 'function') Promise.all([document.fonts.load('60px MW2005Digits'), document.fonts.load('90px MW2005Digits'), document.fonts.load('bold 18px MW2005Labels')]).then(redrawLatest, function() {});
+            HUDCore.registerStyle('mw2005', { containerId: 'mw2005Container', scaleMultiplier: 0.95, onScale: function(s) { if (destroyed) return; var n = finiteOr(s, 1); hudScale = n > 0 ? n : 1; syncBackingStore(); redrawLatest(); }, onInit: function(p) { if (destroyed) return; syncUnit(null, p); syncBackingStore(); redrawLatest(); }, onElementsChange: function(el) { var c = !destroyed && document.getElementById('mw2005Container'); if (c) c.style.display = el && el.showGauge === false ? 'none' : 'block'; }, onFrame: function(d, p) { if (destroyed) return; liveData = d || {}; syncUnit(liveData, p); if (!sweepActive) renderMW2005(liveData); }, onAnimate: function() { if (!destroyed) { if (isReady) triggerSweep(); else sweepPending = true; } } });
+            var assetMap = { nos_time: './assets/img/general/NOS_TIME.png', shift_flash: './assets/img/general/GEAR_CHANGE.png', default_background: './assets/img/styles/default/BCKGND.png', default_gear_speed: './assets/img/styles/default/GEAR-SPEED.png', default_needle: './assets/img/styles/default/LINE.png', default_rpm_line: './assets/img/styles/default/RPM_LINE.png' };
+            for (var r = 2; r <= 9; r++) assetMap['redline_' + r] = './assets/img/redline/REDLINE_' + r + 'k.png';
+            var keys = Object.keys(assetMap), loaded = 0;
+            keys.forEach(function(k) { var img = new Image(), done = false; function settle(ok) { if (done) return; done = true; if (ok && img.naturalWidth > 0) images[k] = img; if (++loaded >= keys.length && !destroyed) { isReady = true; cachedRedline = 0; if (sweepPending) { sweepPending = false; triggerSweep(); } else renderMW2005(liveData || STANDBY_DATA); } } img.onload = function() { settle(true); }; img.onerror = function() { settle(false); }; img.src = assetMap[k]; });
             HUDCore.init('mw2005');
-
         })();
     </script>
 </body>
