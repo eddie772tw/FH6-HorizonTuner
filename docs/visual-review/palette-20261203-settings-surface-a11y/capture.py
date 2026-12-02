@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+
 from playwright.sync_api import sync_playwright
 
 REPO = Path(__file__).resolve().parents[3]
@@ -22,8 +23,16 @@ DICTS = {
 }
 
 RHINE_PALETTES = {
-    "light": {"primaryColor": "#080a08", "secondaryColor": "#9b7247", "accentColor": "#66645c"},
-    "dark": {"primaryColor": "#e0e3dc", "secondaryColor": "#c5a16b", "accentColor": "#a6b0b1"},
+    "light": {
+        "primaryColor": "#080a08",
+        "secondaryColor": "#9b7247",
+        "accentColor": "#66645c",
+    },
+    "dark": {
+        "primaryColor": "#e0e3dc",
+        "secondaryColor": "#c5a16b",
+        "accentColor": "#a6b0b1",
+    },
 }
 
 CASES = [
@@ -63,7 +72,11 @@ def main() -> None:
                 palette = (
                     RHINE_PALETTES[mode]
                     if core == "rhine-lab"
-                    else {"primaryColor": "#00f0ff", "secondaryColor": "#ff003c", "accentColor": "#7000ff"}
+                    else {
+                        "primaryColor": "#00f0ff",
+                        "secondaryColor": "#ff003c",
+                        "accentColor": "#7000ff",
+                    }
                 )
                 theme = {"halfmoonCore": core, "mode": mode, **palette, "customCSS": ""}
                 height = 800 if width == 320 else 720
@@ -92,7 +105,11 @@ def main() -> None:
                                     "localMotecLaunch": False,
                                     "companion": False,
                                 },
-                                "telemetry": {"port": 8000, "listenAddresses": ["127.0.0.1"], "error": None},
+                                "telemetry": {
+                                    "port": 8000,
+                                    "listenAddresses": ["127.0.0.1"],
+                                    "error": None,
+                                },
                             }
                         elif path == "/api/settings":
                             data = {
@@ -130,7 +147,12 @@ def main() -> None:
                             code = path.rsplit("/", 1)[-1]
                             data = DICTS.get(code, {})
                         elif path == "/api/diagnostics/telemetry-pipeline":
-                            data = {"datagrams_received": 0, "valid_frames": 0, "last_packet_at": None, "errors": []}
+                            data = {
+                                "datagrams_received": 0,
+                                "valid_frames": 0,
+                                "last_packet_at": None,
+                                "errors": [],
+                            }
                         elif path == "/api/diagnostics/discord-presence":
                             data = {
                                 "configured": True,
@@ -148,7 +170,9 @@ def main() -> None:
                                 "schema_version": 2,
                                 "data_root": "Application data directory",
                                 "total_bytes": 4096,
-                                "entries": [{"relative_path": "settings.json", "bytes": 1024}],
+                                "entries": [
+                                    {"relative_path": "settings.json", "bytes": 1024}
+                                ],
                                 "last_backup": None,
                                 "capabilities": {
                                     "settings_export": "not_available",
@@ -164,7 +188,11 @@ def main() -> None:
                                 "transport": "streamable-http",
                                 "mcp_endpoint": "http://127.0.0.1:8001/mcp",
                             }
-                        route.fulfill(status=200, content_type="application/json", body=json.dumps(data))
+                        route.fulfill(
+                            status=200,
+                            content_type="application/json",
+                            body=json.dumps(data),
+                        )
 
                     return handle_api
 
@@ -177,7 +205,9 @@ def main() -> None:
                 page.goto(PREVIEW_URL)
                 page.locator('button[aria-controls="app-menu-items"]').click()
                 page.locator('#app-menu-items [role="menuitem"]').first.click()
-                page.locator(".app-dialog--settings.show [data-settings-surface]").wait_for()
+                page.locator(
+                    ".app-dialog--settings.show [data-settings-surface]"
+                ).wait_for()
                 page.locator('[data-settings-surface] [role="alert"]').wait_for()
                 page.wait_for_timeout(150)
 
@@ -215,7 +245,9 @@ def main() -> None:
                     or checks["bodyOverflowX"]
                     or errors
                 ):
-                    raise RuntimeError(f"Visual checks failed for {core}-{mode}-{width}: {checks} errors={errors}")
+                    raise RuntimeError(
+                        f"Visual checks failed for {core}-{mode}-{width}: {checks} errors={errors}"
+                    )
 
                 files = []
                 if capture_top:
@@ -259,7 +291,9 @@ def main() -> None:
         "source": "frontend/dist via vite preview + mock /api/* settings/discord/storage routes + real lang/*.json dictionaries",
         "cases": results,
     }
-    (OUT / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    (OUT / "manifest.json").write_text(
+        json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
+    )
     print(f"Captured {sum(len(r['files']) for r in results)} screenshots successfully")
 
 
