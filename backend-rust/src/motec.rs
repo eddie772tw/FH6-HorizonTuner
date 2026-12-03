@@ -282,6 +282,16 @@ pub fn export(metadata: &Value, points: &[Value]) -> ApiResult<Vec<u8>> {
     }
     Ok(bytes)
 }
+#[rustfmt::skip]
+mod import_spec {
+    use super::{LAT, LAT_SCALE, LON, LON_SCALE};
+    pub const NORM_SCALES: [f64; 18] = [1.0, 1.0, 1.0, 1.0 / 3.6, 1.0, 1.0, 2.55, 2.55, 2.55, 2.55, 1.0, 9.81, 9.81, 9.81, 6894.75729, 0.01, 745.7, 1.0];
+    pub const NORM_QUADS: [(usize, f64, f64); 5] = [(18, 0.01, 0.0), (22, 1.0, 0.0), (26, 1.0, 0.0), (30, 1.0, 0.0), (34, 1.8, 32.0)];
+    pub const NORM_TAIL: [(usize, f64, f64); 5] = [(16, 745.7, 0.0), (17, 1.0, 0.0), (40, 1.0, 0.0), (39, LON_SCALE, -LON * LON_SCALE), (38, LAT_SCALE, -LAT * LAT_SCALE)];
+    pub const STD_HEAD: [(usize, usize, f64); 6] = [(0, 0, 1.0), (1, 1, 1.0), (3, 3, 1.0 / 3.6), (10, 8, 1.0), (11, 9, 9.81), (12, 10, 9.81)];
+    pub const STD_QUADS: [(usize, usize, f64, f64); 4] = [(18, 11, 0.01, 0.0), (26, 15, 1.0 / 57.29578, 0.0), (30, 19, 1.0, 0.0), (34, 23, 1.8, 32.0)];
+    pub const STD_LONG: [(usize, f64); 8] = [(8, 1.0), (9, 1.0), (13, 9.81), (14, 6894.75729), (16, 745.7), (16, 745.7), (17, 1.0), (17, 1.0)];
+}
 pub fn import(bytes: &[u8]) -> ApiResult<(Value, Vec<Value>)> {
     let mut reader = csv::ReaderBuilder::new()
         .has_headers(false)
@@ -292,8 +302,13 @@ pub fn import(bytes: &[u8]) -> ApiResult<(Value, Vec<Value>)> {
     let mut headers = false;
     let mut units = false;
     let mut normalized = false;
-    for row in reader.records() {
-        let row = row.map_err(|e| ApiError::invalid(e.to_string()))?;
+    let (mut has_zero_lap, mut row) = (false, csv::StringRecord::new());
+    let mut template: Option<serde_json::Map<String, Value>> = None;
+    // [PERF] Reuse StringRecord, clone pre-hashed Map templates without json!()/SipHash, and skip LapNumber re-scans unless Lap 0 appears.
+    while reader
+        .read_record(&mut row)
+        .map_err(|e| ApiError::invalid(e.to_string()))?
+    {
         if !headers {
             if row.get(0) == Some("Time") {
                 headers = true;
@@ -316,117 +331,80 @@ pub fn import(bytes: &[u8]) -> ApiResult<(Value, Vec<Value>)> {
         if row.len() < 27 {
             continue;
         }
-        let get = |i: usize, scale: f64, offset: f64| -> Value {
+        let tmpl = template.get_or_insert_with(|| {
+            points.reserve(bytes.len() / 220);
+            let keys = if normalized {
+                "time lap_distance LapNumber SpeedMetersPerSecond CurrentEngineRpm Gear AccelInput BrakeInput ClutchInput HandBrakeInput steer_pct AccelerationX AccelerationZ AccelerationY Boost Fuel PowerWatts TorqueNewtons SuspTravel SuspensionTravelMeters TireSlipAngle TireSlipRatio TireTemp sourceSchema Power Torque PositionY PositionX PositionZ"
+            } else {
+                "time lap_distance SpeedMetersPerSecond steer_pct AccelerationX AccelerationZ LapNumber CurrentEngineRpm Gear AccelInput BrakeInput SuspTravel TireSlipAngle TireSlipRatio TireTemp clutch_pct handbrake_pct AccelerationY Boost PowerWatts Power TorqueNewtons Torque Fuel ClutchInput HandBrakeInput SuspensionTravelMeters"
+            };
+            keys.split_ascii_whitespace().map(|k| (k.to_owned(), Value::Null)).collect()
+        });
+        let cell = |i: usize| {
             row.get(i)
-                .and_then(|s| s.parse::<f64>().ok())
+                .and_then(|s| (!s.is_empty()).then(|| s.parse::<f64>().ok()).flatten())
                 .filter(|n| n.is_finite())
-                .map(|n| json!(n * scale + offset))
-                .unwrap_or(Value::Null)
         };
-        let mut p = json!({});
+        let mut p = tmpl.clone();
+        let mut slots = p.values_mut();
+        let mut set = |v: Value| *slots.next().unwrap() = v;
         if normalized {
-            for (key, index, scale) in [
-                ("time", 0, 1.0),
-                ("lap_distance", 1, 1.0),
-                ("LapNumber", 2, 1.0),
-                ("SpeedMetersPerSecond", 3, 1.0 / 3.6),
-                ("CurrentEngineRpm", 4, 1.0),
-                ("Gear", 5, 1.0),
-                ("AccelInput", 6, 2.55),
-                ("BrakeInput", 7, 2.55),
-                ("ClutchInput", 8, 2.55),
-                ("HandBrakeInput", 9, 2.55),
-                ("steer_pct", 10, 1.0),
-                ("AccelerationX", 11, 9.81),
-                ("AccelerationZ", 12, 9.81),
-                ("AccelerationY", 13, 9.81),
-                ("Boost", 14, 6894.75729),
-                ("Fuel", 15, 0.01),
-                ("PowerWatts", 16, 745.7),
-                ("TorqueNewtons", 17, 1.0),
-            ] {
-                p[key] = get(index, scale, 0.0);
+            let get =
+                |i: usize, s: f64, o: f64| cell(i).map_or(Value::Null, |n| Value::from(n * s + o));
+            for (i, &s) in import_spec::NORM_SCALES.iter().enumerate() {
+                let val = cell(i).map_or(Value::Null, |n| {
+                    if i == 2 && n.fract() == 0.0 {
+                        has_zero_lap |= n == 0.0;
+                        Value::from(n as i64)
+                    } else {
+                        Value::from(n * s)
+                    }
+                });
+                set(val);
             }
-            for (key, start, scale, offset) in [
-                ("SuspTravel", 18, 0.01, 0.0),
-                ("SuspensionTravelMeters", 22, 1.0, 0.0),
-                ("TireSlipAngle", 26, 1.0, 0.0),
-                ("TireSlipRatio", 30, 1.0, 0.0),
-                ("TireTemp", 34, 1.8, 32.0),
-            ] {
-                p[key] = json!((start..start + 4)
-                    .map(|i| get(i, scale, offset))
-                    .collect::<Vec<_>>());
+            for &(st, s, o) in &import_spec::NORM_QUADS {
+                set(Value::Array([0, 1, 2, 3].map(|d| get(st + d, s, o)).into()));
             }
-            p["sourceSchema"] = json!("motec-csv/normalized-v1");
-            p["Power"] = p["PowerWatts"].clone();
-            p["Torque"] = p["TorqueNewtons"].clone();
-            p["PositionY"] = get(40, 1.0, 0.0);
-            p["PositionX"] = get(39, LON_SCALE, -LON * LON_SCALE);
-            p["PositionZ"] = get(38, LAT_SCALE, -LAT * LAT_SCALE);
+            set("motec-csv/normalized-v1".into());
+            for &(i, s, o) in &import_spec::NORM_TAIL {
+                set(get(i, s, o));
+            }
         } else {
             let long = row.len() > 30;
-            let f = |i: usize| number(&get(i, 1.0, 0.0)).unwrap_or(0.0);
-            for (key, index, scale) in [
-                ("time", 0, 1.0),
-                ("lap_distance", 1, 1.0),
-                ("SpeedMetersPerSecond", 3, 1.0 / 3.6),
-                ("steer_pct", if long { 10 } else { 8 }, 1.0),
-                ("AccelerationX", if long { 11 } else { 9 }, 9.81),
-                ("AccelerationZ", if long { 12 } else { 10 }, 9.81),
-            ] {
-                p[key] = json!(f(index) * scale);
+            let f = |i: usize| cell(i).unwrap_or(0.0);
+            let q = |st: usize, s: f64, o: f64| {
+                Value::Array([0, 1, 2, 3].map(|d| Value::from(f(st + d) * s + o)).into())
+            };
+            for &(li, si, s) in &import_spec::STD_HEAD {
+                set(Value::from(f(if long { li } else { si }) * s));
             }
-            for (key, index) in [("LapNumber", 2), ("CurrentEngineRpm", 4), ("Gear", 5)] {
-                p[key] = json!(if key == "LapNumber" {
-                    number(&get(index, 1.0, 0.0)).unwrap_or(1.0) as i64
-                } else {
-                    f(index) as i64
-                });
+            let lap = cell(2).unwrap_or(1.0) as i64;
+            has_zero_lap |= lap == 0;
+            set(Value::from(lap));
+            for i in 4..8 {
+                set(Value::from((f(i) * if i < 6 { 1.0 } else { 2.55 }) as i64));
             }
-            p["AccelInput"] = json!((f(6) * 2.55) as i64);
-            p["BrakeInput"] = json!((f(7) * 2.55) as i64);
-            for (key, start, scale, offset) in [
-                ("SuspTravel", if long { 18 } else { 11 }, 0.01, 0.0),
-                (
-                    "TireSlipAngle",
-                    if long { 26 } else { 15 },
-                    1.0 / 57.29578,
-                    0.0,
-                ),
-                ("TireSlipRatio", if long { 30 } else { 19 }, 1.0, 0.0),
-                ("TireTemp", if long { 34 } else { 23 }, 1.8, 32.0),
-            ] {
-                p[key] = json!((start..start + 4)
-                    .map(|i| f(i) * scale + offset)
-                    .collect::<Vec<_>>());
+            for &(lb, sb, s, o) in &import_spec::STD_QUADS {
+                set(q(if long { lb } else { sb }, s, o));
             }
-            for (key, index, scale) in [
-                ("clutch_pct", 8, 1.0),
-                ("handbrake_pct", 9, 1.0),
-                ("AccelerationY", 13, 9.81),
-                ("Boost", 14, 6894.75729),
-                ("PowerWatts", 16, 745.7),
-                ("Power", 16, 745.7),
-                ("TorqueNewtons", 17, 1.0),
-                ("Torque", 17, 1.0),
-            ] {
-                p[key] = json!(if long { f(index) * scale } else { 0.0 });
+            for &(i, s) in &import_spec::STD_LONG {
+                set(Value::from(if long { f(i) * s } else { 0.0 }));
             }
-            p["Fuel"] = json!(if long { f(15) / 100.0 } else { 1.0 });
-            p["ClutchInput"] = json!(if long { (f(8) * 2.55) as i64 } else { 0 });
-            p["HandBrakeInput"] = json!(if long { (f(9) * 2.55) as i64 } else { 0 });
-            p["SuspensionTravelMeters"] = json!((22..26)
-                .map(|i| if long { f(i) } else { 0.0 })
-                .collect::<Vec<_>>());
+            set(Value::from(if long { f(15) / 100.0 } else { 1.0 }));
+            for i in [8, 9] {
+                set(Value::from(if long { (f(i) * 2.55) as i64 } else { 0 }));
+            }
+            set(long
+                .then(|| q(22, 1.0, 0.0))
+                .unwrap_or_else(|| vec![0.0; 4].into()));
         }
-        points.push(p);
+        debug_assert!(slots.next().is_none());
+        points.push(Value::Object(p));
     }
-    let offset = i64::from(
-        points
-            .iter()
-            .any(|point| point["LapNumber"].as_f64() == Some(0.0)),
-    );
+    if !has_zero_lap {
+        return Ok((metadata, points));
+    }
+    let offset = 1i64;
     for point in &mut points {
         if let Some(lap) = point["LapNumber"]
             .as_f64()
