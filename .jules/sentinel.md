@@ -134,3 +134,9 @@
 **學習 (Learning):** 遙測狀態機常見的安全盲點在於「非主路徑的提早返回分支」與「依賴時間戳差值的停止條件」：若只在主記錄路徑套用降採樣與上限檢查，略過暫停／過渡分支（如 `should_skip`）或允許重複時間戳凍結 `rel` 計算，未認證封包仍可繞過所有容量防護；此外 `f64 * 1000.0` 可能將有限超大輸入放大成 `Inf`，設定邊界必須於乘算後驗證 `is_finite()`。
 **預防 (Prevention):** 在 `RaceRecorder` 定義 `MAX_SAMPLES`（200,000）並於初始化／`update_settings` 對 `max_samples` 及換算後之 `downsample_interval_ms` 強制鉗制；同步於 `should_skip` 分支與 `append` 入口實施雙重上限及降採樣檢查。於 `DragRecorder` 要求有限非負 `TimestampMS` 與車速、追蹤 `last_timestamp` 阻擋重複／倒退時間戳，並以 `MAX_SAMPLES`（7,200，相當於 30 秒 240 Hz）確保每個錄製回合必定收斂結束。
 **署名:** Sentinel as Antigravity
+
+## 2026-12-04 - WebSocket Inbound Frame/Concurrency Bounds & Fail-Closed Duplicate Host/Origin Defense (CWE-400 / CWE-770 / CWE-346)
+**漏洞/脆弱點 (Vulnerability):** `backend-rust/src/network.rs` 中所有 WebSocket 端點（`base_router`、LAN `lan_router` 與 USB `usb_companion_router`）皆為單向推播（`socket_loop` 不處理應用程式入站訊息），卻直接接受 `WebSocketUpgrade` 預設值（最高 64 MiB 訊息／16 MiB 單幀）且未限制並發連線數量，LAN 已配對工作階段或本機頁面可發起大量並發連線或超大幀耗盡記憶體與廣播槽（DoS）；同時 `origin_security`、`lan_host_and_origin_allowed` 與 `request_origin_allowed` 使用 `headers.get("host")` / `headers.get("origin")` 僅讀取首個標頭並靜默忽略重複標頭或非 UTF-8 值，在存在重複標頭或代理差異時形成 Host/Origin 驗證盲點。
+**學習 (Learning):** Axum／`http::HeaderMap::get` 在存在多個同名標頭時僅回傳第一個值而非拒絕歧義請求；而預設 `WebSocketUpgrade` 會為單向推播連線保留過大的入站緩衝上限，若無由升級階段取得並由 `socket_loop` 生命週期持有的 RAII 並發許可證（`OwnedSemaphorePermit`），被限制端點仍可能在異常斷線或慢速關閉下產生容量枯竭。
+**預防 (Prevention):** 在 `network.rs` 引入 fail-closed 單一標頭輔助函式 `single_header`（遍歷 `headers.get_all`，要求恰為 1 個且為合法 UTF-8 字串）保護所有 `Host`／`Origin` 檢查；並以 `upgrade_ws` 統一包裝全部 WS 路由，配置 `MAX_WS_INCOMING_BYTES`（4 KiB）入站訊息與幀上限及 `tokio::sync::Semaphore`（LAN 與 USB 各 `MAX_LAN_WS_CONNECTIONS = 16`、本機桌面 `MAX_LOCAL_WS_CONNECTIONS = 32`，超額立即回傳 HTTP 429 並於連線結束自動釋放 permit）。
+**署名:** Sentinel as Antigravity

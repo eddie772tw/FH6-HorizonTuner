@@ -17,7 +17,7 @@ use axum::{
 };
 use serde_json::Value;
 use std::{collections::BTreeMap, sync::Arc, time::Duration};
-use tokio::sync::{broadcast, watch};
+use tokio::sync::{broadcast, watch, Semaphore};
 
 pub struct ApiRequest {
     pub method: String,
@@ -93,18 +93,20 @@ fn base_router(backend: Arc<dyn Backend>) -> Router {
     let json_backend = backend.clone();
     let binary_backend = backend.clone();
     let overlay_backend = backend.clone();
+    let permits = Arc::new(Semaphore::new(MAX_LOCAL_WS_CONNECTIONS));
+    let (jp, bp) = (permits.clone(), permits.clone());
     Router::new()
         .route(
             "/ws/telemetry",
-            get(move |headers, upgrade| ws_json(json_backend.clone(), headers, upgrade)),
+            get(move |h, u| ws_start(json_backend.clone(), h, u, "json", jp.clone())),
         )
         .route(
             "/ws/telemetry/binary",
-            get(move |headers, upgrade| ws_binary(binary_backend.clone(), headers, upgrade)),
+            get(move |h, u| ws_start(binary_backend.clone(), h, u, "binary", bp.clone())),
         )
         .route(
             "/ws/overlay",
-            get(move |headers, upgrade| ws_overlay(overlay_backend.clone(), headers, upgrade)),
+            get(move |h, u| ws_overlay(overlay_backend.clone(), h, u, permits.clone())),
         )
         .fallback(move |request| http_request(backend.clone(), request))
 }
@@ -139,12 +141,11 @@ pub fn desktop_router(backend: Arc<dyn Backend>) -> Router {
 pub fn lan_router(backend: Arc<dyn Backend>, companion: Arc<CompanionService>) -> Router {
     let ws_backend = backend.clone();
     let ws_companion = companion.clone();
+    let p = Arc::new(Semaphore::new(MAX_LAN_WS_CONNECTIONS));
     Router::new()
         .route(
             "/ws/telemetry",
-            get(move |headers, upgrade| {
-                lan_ws(ws_backend.clone(), ws_companion.clone(), headers, upgrade)
-            }),
+            get(move |h, u| lan_ws(ws_backend.clone(), ws_companion.clone(), h, u, p.clone())),
         )
         .fallback(move |request| lan_http(backend.clone(), companion.clone(), request))
         .layer(middleware::from_fn(security_headers))
@@ -152,34 +153,17 @@ pub fn lan_router(backend: Arc<dyn Backend>, companion: Arc<CompanionService>) -
 
 /// ADB places the Android port on this dedicated loopback-only server.
 pub fn usb_companion_router(backend: Arc<dyn Backend>, companion: Arc<CompanionService>) -> Router {
-    let json_backend = backend.clone();
-    let json_companion = companion.clone();
-    let binary_backend = backend.clone();
-    let binary_companion = companion.clone();
+    let jp = Arc::new(Semaphore::new(MAX_LAN_WS_CONNECTIONS));
+    let (jb, jc, bp) = (backend.clone(), companion.clone(), jp.clone());
+    let (bb, bc) = (backend.clone(), companion.clone());
     Router::new()
         .route(
             "/ws/telemetry",
-            get(move |headers, upgrade| {
-                usb_ws(
-                    json_backend.clone(),
-                    json_companion.clone(),
-                    headers,
-                    upgrade,
-                    "json",
-                )
-            }),
+            get(move |h, u| usb_ws(jb.clone(), jc.clone(), h, u, "json", jp.clone())),
         )
         .route(
             "/ws/telemetry/binary",
-            get(move |headers, upgrade| {
-                usb_ws(
-                    binary_backend.clone(),
-                    binary_companion.clone(),
-                    headers,
-                    upgrade,
-                    "binary",
-                )
-            }),
+            get(move |h, u| usb_ws(bb.clone(), bc.clone(), h, u, "binary", bp.clone())),
         )
         .fallback(move |request: Request<Body>| {
             let backend = backend.clone();
@@ -213,6 +197,7 @@ async fn usb_ws(
     headers: HeaderMap,
     upgrade: WebSocketUpgrade,
     channel: &'static str,
+    permits: Arc<Semaphore>,
 ) -> Response {
     let mut shutdown = companion.subscribe_transport(true);
     // Reject cross-site WebSocket upgrades (CSWSH) on the unauthenticated USB loopback listener.
@@ -222,7 +207,7 @@ async fn usb_ws(
     {
         return StatusCode::FORBIDDEN.into_response();
     }
-    upgrade.on_upgrade(move |socket| async move {
+    upgrade_ws(upgrade, &permits, move |socket| async move {
         tokio::select! {
             biased;
             _ = shutdown.changed() => {},
@@ -232,7 +217,7 @@ async fn usb_ws(
 }
 
 fn lan_host_and_origin_allowed(headers: &HeaderMap, companion: &CompanionService) -> bool {
-    let Some(host) = headers.get("host").and_then(|h| h.to_str().ok()) else {
+    let Ok(Some(host)) = single_header(headers, "host") else {
         return false;
     };
     let Ok(address) = host.parse::<std::net::SocketAddr>() else {
@@ -247,13 +232,7 @@ fn lan_host_and_origin_allowed(headers: &HeaderMap, companion: &CompanionService
     if !ip.is_loopback() && !CompanionService::detect_lan_ips().contains(&ip.to_string()) {
         return false;
     }
-    match headers.get("origin") {
-        None => true, // Native Android pairing requests do not send Origin.
-        Some(origin) => origin
-            .to_str()
-            .ok()
-            .is_some_and(|origin| origin == format!("http://{host}")),
-    }
+    single_header(headers, "origin").is_ok_and(|o| o.is_none_or(|o| o == format!("http://{host}")))
 }
 
 fn lan_session(headers: &HeaderMap, companion: &CompanionService) -> Option<String> {
@@ -317,6 +296,36 @@ async fn security_headers(request: Request<Body>, next: Next) -> Response {
 
 const MAX_LAN_PAIR_BODY_BYTES: usize = 8 * 1024;
 const MAX_LAN_COMMAND_BODY_BYTES: usize = 64 * 1024;
+pub const MAX_WS_INCOMING_BYTES: usize = 4 * 1024;
+pub const MAX_LAN_WS_CONNECTIONS: usize = 16;
+pub const MAX_LOCAL_WS_CONNECTIONS: usize = 32;
+
+fn single_header<'a>(headers: &'a HeaderMap, name: &str) -> Result<Option<&'a str>, ()> {
+    let mut values = headers.get_all(name).iter();
+    match (values.next(), values.next()) {
+        (None, _) => Ok(None),
+        (Some(first), None) => first.to_str().map(Some).map_err(|_| ()),
+        (Some(_), Some(_)) => Err(()),
+    }
+}
+
+fn upgrade_ws<F, Fut>(upgrade: WebSocketUpgrade, permits: &Arc<Semaphore>, on_open: F) -> Response
+where
+    F: FnOnce(WebSocket) -> Fut + Send + 'static,
+    Fut: std::future::Future<Output = ()> + Send + 'static,
+{
+    let Ok(permit) = permits.clone().try_acquire_owned() else {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    };
+    // Cap inbound frames on push-only streams to mitigate 64 MiB default WS memory DoS.
+    upgrade
+        .max_message_size(MAX_WS_INCOMING_BYTES)
+        .max_frame_size(MAX_WS_INCOMING_BYTES)
+        .on_upgrade(move |socket| async move {
+            let _permit = permit;
+            on_open(socket).await;
+        })
+}
 
 // Cap LAN request bodies before http_request buffers up to 64 MiB (prevents LAN memory DoS).
 async fn enforce_lan_body_limit(
@@ -376,6 +385,7 @@ async fn lan_ws(
     companion: Arc<CompanionService>,
     headers: HeaderMap,
     upgrade: WebSocketUpgrade,
+    permits: Arc<Semaphore>,
 ) -> Response {
     if !backend.companion_enabled() || !lan_host_and_origin_allowed(&headers, &companion) {
         return StatusCode::FORBIDDEN.into_response();
@@ -386,7 +396,7 @@ async fn lan_ws(
     let Some(session_hash) = lan_session(&headers, &companion) else {
         return StatusCode::UNAUTHORIZED.into_response();
     };
-    upgrade.on_upgrade(move |socket| async move {
+    upgrade_ws(upgrade, &permits, move |socket| async move {
         if !backend.companion_enabled() || !companion.is_session_hash_active(&session_hash) {
             return;
         }
@@ -456,16 +466,8 @@ pub fn allowed_origin(origin: Option<&str>) -> bool {
 
 // Fail closed on duplicate, empty, or non-UTF-8 Origin headers; allow absent Origin for native clients.
 fn request_origin_allowed(headers: &HeaderMap) -> bool {
-    let mut origins = headers.get_all("origin").iter();
-    match (origins.next(), origins.next()) {
-        (None, _) => true,
-        (Some(first), None) => first
-            .to_str()
-            .ok()
-            .filter(|s| !s.is_empty())
-            .is_some_and(|o| allowed_origin(Some(o))),
-        (Some(_), Some(_)) => false,
-    }
+    single_header(headers, "origin")
+        .is_ok_and(|origin| origin.is_none_or(|o| !o.is_empty() && allowed_origin(Some(o))))
 }
 fn cors_origin(origin: &str) -> bool {
     let Ok(url) = url::Url::parse(origin) else {
@@ -486,8 +488,7 @@ fn cors_origin(origin: &str) -> bool {
             && url.fragment().is_none())
 }
 async fn origin_security(request: Request<Body>, next: Next) -> Response {
-    let host = request.headers().get("host").and_then(|v| v.to_str().ok());
-    if !allowed_host(host) {
+    if !single_header(request.headers(), "host").is_ok_and(allowed_host) {
         return ApiError::new(403, "Access denied: Invalid or untrusted Host header.")
             .into_response();
     }
@@ -615,24 +616,11 @@ async fn http_request(backend: Arc<dyn Backend>, request: Request<Body>) -> Resp
         }
     }
 }
-async fn ws_json(
-    backend: Arc<dyn Backend>,
-    headers: HeaderMap,
-    upgrade: WebSocketUpgrade,
-) -> Response {
-    ws_start(backend, headers, upgrade, "json")
-}
-async fn ws_binary(
-    backend: Arc<dyn Backend>,
-    headers: HeaderMap,
-    upgrade: WebSocketUpgrade,
-) -> Response {
-    ws_start(backend, headers, upgrade, "binary")
-}
 async fn ws_overlay(
     backend: Arc<dyn Backend>,
     headers: HeaderMap,
     upgrade: WebSocketUpgrade,
+    permits: Arc<Semaphore>,
 ) -> Response {
     if !crate::platform::HUD_ENABLED {
         if !request_origin_allowed(&headers) {
@@ -641,18 +629,19 @@ async fn ws_overlay(
         return ApiError::new(501, "unsupported: HUD is not included in this build")
             .into_response();
     }
-    ws_start(backend, headers, upgrade, "overlay")
+    ws_start(backend, headers, upgrade, "overlay", permits).await
 }
-fn ws_start(
+async fn ws_start(
     backend: Arc<dyn Backend>,
     headers: HeaderMap,
     upgrade: WebSocketUpgrade,
     channel: &'static str,
+    permits: Arc<Semaphore>,
 ) -> Response {
     if !request_origin_allowed(&headers) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    upgrade.on_upgrade(move |socket| socket_loop(socket, backend, channel))
+    upgrade_ws(upgrade, &permits, move |s| socket_loop(s, backend, channel))
 }
 struct ClientGuard {
     backend: Arc<dyn Backend>,
