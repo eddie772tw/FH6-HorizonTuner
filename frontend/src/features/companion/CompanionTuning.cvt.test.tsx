@@ -69,7 +69,7 @@ it.each([false, true])('navigates mounted sections without discarding draft or m
     const measurement = sections[3].textContent;
     expect(measurement).toContain(cvt ? unavailable : 'Engine measurement');
     if (!cvt) {
-      expect(measurement).toContain('collecting');
+      expect(measurement).toContain('Collecting');
       expect(measurement).toContain('41');
     }
     const weight = host.querySelector<HTMLInputElement>('input')!;

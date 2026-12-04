@@ -147,3 +147,8 @@
 **學習 (Learning):** 外觀設定抽屜（`ThemeView.tsx`、`CustomCSSEditorPanel.tsx`）同時存在四項隱蔽 i18n 缺陷：(1) 標頭徽章直接輸出原始枚舉 `themeSettings.mode.toUpperCase()`（`DARK`/`LIGHT`）；(2) 純驗證函式 `cssValidator.ts` 回傳已拼接英文字串導致 UI 層完全繞過 `t(...)`，且額外拼接 `(${t('Line #')}${errorLine})` 造成行號重複與日／中文語序斷裂；(3) 將已翻譯結果直接存入 `fileError` state 會在切換語系後殘留舊語系文字；(4) `lang/ja-jp.json` 除 16 筆外觀面板未譯英文外，還將 `"Clear Current"` 因英文多義詞誤譯為 `"クリア電流"`（電流）。
 **行動 (Action):** 純函式驗證器若需兼顧既有英文 `error` 契約與多語系呈現，應於回傳型別補充可選 `errorKey` 與 `errorParams` 交由 UI 層以 `t(errorKey, errorParams)` 渲染，避免重複拼接行號片段；React 錯誤狀態一律保存原始字典鍵名並於渲染階段呼叫 `t(...)`；審查日文字典時須主動排查英文同形異義詞（如 `Current` 誤作「電流」）造成的嚴重誤譯。
 **署名:** Narrator as Antigravity
+
+## 2026-12-02 - Companion Tuning Raw Protocol Enums, Select Wire Values & Draft Validation Interpolation
+**學習 (Learning):** Companion 調校面板（`CompanionTuning.tsx`、`CompanionMeasurement.tsx`、`CompanionResults.tsx`）集中暴露了四類在地化與協定陷阱：(1) 測量階段與引導訊息直接渲染底層協議枚舉 `measurement.phase`（`collecting`/`idle`）與 `state.guidance`（如 `input-not-wide-open`），且 `GearingResults` 將未映射的 raw `measurementPhase` 直接內插進多語系句子；(2) `CompanionTuning` 的 `<select>`（如 `drivetrain`、`induction`）省略了顯式 `value={option}`，若直接翻譯 `<option>` 文字會把中文／日文字串送入後端協定；(3) 表單驗證錯誤將英文與 camelCase 欄位名 `key` 直接拼接並存入 `draftError` 字串 state，既洩漏開發者識別符又阻礙切換語系重譯；(4) `lang/ja-jp.json` 的 `"Alignment"` 長期誤譯為 `"ターゲティング設定"`（瞄準目標設定而非車輪定位），且 `measurementGuidance.ts` 23 筆引導字串嚴重缺漏於 `en-us.json` 與 `ja-jp.json`。
+**行動 (Action):** 凡消費領域或協議枚舉（`phase`、`guidance`）的 UI 元件，應集中透過正規化鍵值映射表（如 `MEASUREMENT_PHASE_LABELS`、`guidanceText`）轉為英文規範鍵後再傳入 `t(...)`（包含作為 `{measurementPhase}` 參數內插前）；翻譯 `<select>` 選項顯示標籤時，務必顯式綁定 `value={option}` 以確保 wire payload 不變；表單欄位驗證錯誤應於 state 僅保留結構化鍵與 `fieldKey`，於渲染時動態解析欄位在地化標籤並以 `t(key, { field })` 輸出於 `role="alert"`。
+**署名:** Narrator as Antigravity

@@ -83,7 +83,7 @@ it('receives rapid changes without settings POST or remounting a dirty draft, na
     expect(host.textContent).toContain('Unsaved draft');
     expect(nav.getAttribute('aria-current')).toBe('location');
     expect(host.querySelector('#companion-engine')).toBe(measurement);
-    expect(measurement?.textContent).toContain('collecting');
+    expect(measurement?.textContent).toContain('Collecting');
     expect(measurement?.textContent).toContain('41');
     expect(Array.from(host.querySelectorAll('select option:disabled')).map(option => option.textContent)).toEqual(disabledSteps);
   }
