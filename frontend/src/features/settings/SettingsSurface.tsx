@@ -22,7 +22,12 @@ export const SettingsSurface: React.FC<{ developer?: DeveloperOptions; variant?:
   };
 
   if (isLoading) {
-    return <div className="d-flex justify-content-center align-items-center h-100 text-primary"><h3>{t('Loading Settings...')}</h3></div>;
+    return (
+      <div className="d-flex justify-content-center align-items-center gap-2 h-100 text-primary-emphasis" role="status" aria-live="polite">
+        <span className="spinner-border spinner-border-sm" aria-hidden="true" />
+        <h3 className="mb-0">{t('Loading Settings...')}</h3>
+      </div>
+    );
   }
 
   const has = (id: typeof sections[number]['id'], item: typeof sections[number]['items'][number]) =>
@@ -35,22 +40,22 @@ export const SettingsSurface: React.FC<{ developer?: DeveloperOptions; variant?:
       </p>
         {has('general', 'language') && <SettingsSection title={t('General')}>
           <SettingsItem label={t('Language')} description={t('Select application display language.')} htmlFor="settings-language">
-            <select id="settings-language" value={settings.language} onChange={event => void updateSettings({ language: event.target.value })} className="form-select form-select-sm">
+            <select id="settings-language" aria-describedby="settings-language-description" value={settings.language} onChange={event => void updateSettings({ language: event.target.value })} className="form-select form-select-sm">
               {availableLanguages.map(language => <option key={language.code} value={language.code}>{language.name}</option>)}
             </select>
           </SettingsItem>
           <SettingsItem label={t('General Units')} description={t('Controls speed, weight, temperature, pressure, height, force, and torque across the app.')} htmlFor="settings-unit-general">
-            <select id="settings-unit-general" value={inferGeneralUnitSystem(settings.units)} onChange={event => handleGeneralUnitChange(event.target.value as GeneralUnitSystem)} className="form-select form-select-sm">
+            <select id="settings-unit-general" aria-describedby="settings-unit-general-description" value={inferGeneralUnitSystem(settings.units)} onChange={event => handleGeneralUnitChange(event.target.value as GeneralUnitSystem)} className="form-select form-select-sm">
               <option value="metric">{t('Metric')}</option><option value="imperial">{t('Imperial')}</option>
             </select>
           </SettingsItem>
           <SettingsItem label={t('Power Units')} description={t("Matches the game's independent horsepower unit option.")} htmlFor="settings-unit-power">
-            <select id="settings-unit-power" value={settings.units.power} onChange={event => void updateSettings({ units: { power: event.target.value as 'kw' | 'hp' | 'ps' } })} className="form-select form-select-sm">
+            <select id="settings-unit-power" aria-describedby="settings-unit-power-description" value={settings.units.power} onChange={event => void updateSettings({ units: { power: event.target.value as 'kw' | 'hp' | 'ps' } })} className="form-select form-select-sm">
               <option value="hp">{t('Horsepower (hp)')}</option><option value="kw">{t('Kilowatt (kW)')}</option><option value="ps">{t('Metric Horsepower (PS)')}</option>
             </select>
           </SettingsItem>
           <SettingsItem label={t('Spring Units')} description={t("Matches the game's independent spring-rate unit option.")} htmlFor="settings-unit-spring">
-            <select id="settings-unit-spring" value={settings.units.springRate} onChange={event => void updateSettings({ units: { springRate: event.target.value as 'kgfmm' | 'lbsin' } })} className="form-select form-select-sm">
+            <select id="settings-unit-spring" aria-describedby="settings-unit-spring-description" value={settings.units.springRate} onChange={event => void updateSettings({ units: { springRate: event.target.value as 'kgfmm' | 'lbsin' } })} className="form-select form-select-sm">
               <option value="kgfmm">{t('Metric (kgf/mm)')}</option><option value="lbsin">{t('Imperial (lbs/in)')}</option>
             </select>
           </SettingsItem>
@@ -61,7 +66,7 @@ export const SettingsSurface: React.FC<{ developer?: DeveloperOptions; variant?:
             <SettingsSwitch id="settings-developer-options" label={t('Automated tuning')}
               description={t('Show the experimental automated tuning tab. Turning this off stops runs started from the tab. MCP remains available.')}
               checked={developer.enabled} disabled={developer.busy} onChange={e => void developer.setEnabled(e.target.checked)} />
-            {developer.error && <p role="alert">{developer.error}</p>}
+            {developer.error && <p role="alert" className="text-danger-emphasis fs-7 mb-0">{developer.error}</p>}
           </>}
           {variant === 'full' && <>
             <SettingsSwitch id="settings-tuning-diagnostics" label={t('Show tuning diagnostics')}
@@ -80,7 +85,7 @@ export const SettingsSurface: React.FC<{ developer?: DeveloperOptions; variant?:
             description={t('Turning off Companion disconnects devices and keeps their pairing.')}
             checked={settings.companion_enabled === true} onChange={e => void updateSettings({ companion_enabled: e.target.checked })} />}
           <details>
-            <summary>{t('Automatic Dyno collection (legacy)')}</summary>
+            <summary className="fw-semibold fs-7" style={{ cursor: 'pointer' }}>{t('Automatic Dyno collection (legacy)')}</summary>
             <SettingsSwitch id="chk-dyno-rec" label={t('Dyno Recording')} checked={settings.dyno_recording}
               onChange={e => void updateSettings({ dyno_recording: e.target.checked })} />
             {settings.dyno_recording && <>
@@ -102,15 +107,15 @@ export const SettingsSurface: React.FC<{ developer?: DeveloperOptions; variant?:
 
         {has('telemetry', 'telemetry') && <SettingsSection title={t('Telemetry')}>
           <SettingsItem label={t('Telemetry Port')} description={t('Port to listen for Forza UDP telemetry packets across all network adapters and loopback (Default: 8000).')} htmlFor="settings-telemetry-port">
-            <input id="settings-telemetry-port" type="number" value={settings.telemetry_port || 8000} onChange={event => void updateSettings({ telemetry_port: parseInt(event.target.value) || 8000 })} className="form-control form-control-sm" />
+            <input id="settings-telemetry-port" type="number" min={1} max={65535} inputMode="numeric" aria-describedby="settings-telemetry-port-description" value={settings.telemetry_port || 8000} onChange={event => void updateSettings({ telemetry_port: parseInt(event.target.value) || 8000 })} className="form-control form-control-sm" />
           </SettingsItem>
           <SettingsSwitch id="chk-forward-telemetry" label={t('Telemetry UDP Forwarding')} description={t('Forward raw binary telemetry datagrams to third-party tools (e.g. SimHub or external dashboard).')} checked={!!settings.forward_telemetry_enabled} onChange={event => void updateSettings({ forward_telemetry_enabled: event.target.checked })} />
           {settings.forward_telemetry_enabled && <>
             <SettingsItem label={t('Forward Target Host')} description={t('Target IPv4 address to forward raw UDP packets to.')} htmlFor="settings-forward-host">
-              <input id="settings-forward-host" type="text" value={settings.forward_telemetry_host || '127.0.0.1'} onChange={event => void updateSettings({ forward_telemetry_host: event.target.value })} className="form-control form-control-sm" />
+              <input id="settings-forward-host" type="text" spellCheck={false} autoComplete="off" aria-describedby="settings-forward-host-description" value={settings.forward_telemetry_host || '127.0.0.1'} onChange={event => void updateSettings({ forward_telemetry_host: event.target.value })} className="form-control form-control-sm" />
             </SettingsItem>
             <SettingsItem label={t('Forward Target Port')} description={t('Target UDP port to forward raw UDP packets to (Default: 5300).')} htmlFor="settings-forward-port">
-              <input id="settings-forward-port" type="number" value={settings.forward_telemetry_port ?? 5300} onChange={event => void updateSettings({ forward_telemetry_port: parseInt(event.target.value) || 5300 })} className="form-control form-control-sm" />
+              <input id="settings-forward-port" type="number" min={1} max={65535} inputMode="numeric" aria-describedby="settings-forward-port-description" value={settings.forward_telemetry_port ?? 5300} onChange={event => void updateSettings({ forward_telemetry_port: parseInt(event.target.value) || 5300 })} className="form-control form-control-sm" />
             </SettingsItem>
           </>}
           <SettingsSwitch id="chk-race-rec" label={t('Automatically record races')} description={t('Record suspension and grip data during races or driving for post-race analysis.')} checked={settings.race_recording} onChange={event => void updateSettings({ race_recording: event.target.checked })} />
@@ -130,7 +135,7 @@ function McpOptions() {
   const { t } = useSettings();
   const [open, setOpen] = React.useState(false);
   return <details onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>{t('MCP')}</summary>
+    <summary className="fw-semibold fs-7" style={{ cursor: 'pointer' }}>{t('MCP')}</summary>
     {open && <McpSettingsCard />}
   </details>;
 }
