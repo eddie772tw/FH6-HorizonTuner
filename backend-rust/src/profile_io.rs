@@ -2,11 +2,13 @@
 use crate::{assets, config_service::lock, storage};
 use serde_json::{json, Value};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashSet},
     path::PathBuf,
     sync::{Arc, Condvar, Mutex},
     thread::{self, JoinHandle},
 };
+
+pub const MAX_CACHED_PROFILES: usize = 20;
 
 pub(crate) enum Lookup {
     Ready(Value),
@@ -29,7 +31,7 @@ struct State {
     pending: BTreeMap<String, Work>,
     loads: BTreeMap<String, LoadState>,
     active: bool,
-    writing: bool,
+    writing: Option<(String, Value)>,
     closed: bool,
     failures: u64,
     error: Option<String>,
@@ -48,8 +50,9 @@ impl ProfileIo {
     pub fn new(
         root: PathBuf,
         profiles: Arc<Mutex<BTreeMap<String, Value>>>,
+        dirty_profiles: Arc<Mutex<HashSet<String>>>,
     ) -> Result<Self, String> {
-        Self::start(profiles, move |id, work| {
+        Self::start(profiles, dirty_profiles, move |id, work| {
             let path = storage::safe_path(&root.join("car_params"), &format!("{id}.json"))
                 .map_err(|e| e.to_string())?;
             match work {
@@ -70,11 +73,13 @@ impl ProfileIo {
     }
     fn start(
         profiles: Arc<Mutex<BTreeMap<String, Value>>>,
+        dirty_profiles: Arc<Mutex<HashSet<String>>>,
         mut io: impl FnMut(&str, Work) -> Result<Option<Value>, String> + Send + 'static,
     ) -> Result<Self, String> {
         let shared = Arc::new(Shared::default());
         let work = shared.clone();
         let cache = profiles.clone();
+        let dirty = dirty_profiles;
         let worker = thread::Builder::new()
             .name("fh6-profile-io".into())
             .spawn(move || loop {
@@ -87,7 +92,11 @@ impl ProfileIo {
                 };
                 let loading = matches!(job, Work::Load);
                 state.active = true;
-                state.writing = !loading;
+                state.writing = if let Work::Save(ref value) = job {
+                    Some((id.clone(), value.clone()))
+                } else {
+                    None
+                };
                 drop(state);
                 let result =
                     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| io(&id, job)))
@@ -95,12 +104,25 @@ impl ProfileIo {
                 let mut state = lock(&work.state);
                 match result {
                     Ok(Some(value)) if loading => {
-                        // A newer explicit save must win over a slow initial load.
-                        let mut cache = lock(&cache);
-                        cache.entry(id.clone()).or_insert(value);
-                        if cache.len() > 20 {
-                            if let Some(old) = cache.keys().find(|key| **key != id).cloned() {
-                                cache.remove(&old);
+                        // A pending or in-flight Save holds newer state than a slow initial load.
+                        let has_newer_save = matches!(state.pending.get(&id), Some(Work::Save(_)))
+                            || state.writing.as_ref().is_some_and(|(wid, _)| wid == &id);
+                        if !has_newer_save {
+                            // Lock order invariant: work.state -> profiles -> dirty_profiles.
+                            let mut cache = lock(&cache);
+                            cache.entry(id.clone()).or_insert(value);
+                            if cache.len() > MAX_CACHED_PROFILES {
+                                let dirty = lock(&dirty);
+                                while cache.len() > MAX_CACHED_PROFILES {
+                                    let Some(old) = cache
+                                        .keys()
+                                        .find(|key| **key != id && !dirty.contains(*key))
+                                        .cloned()
+                                    else {
+                                        break;
+                                    };
+                                    cache.remove(&old);
+                                }
                             }
                         }
                         state.loads.remove(&id);
@@ -120,7 +142,7 @@ impl ProfileIo {
                     }
                 }
                 state.active = false;
-                state.writing = false;
+                state.writing = None;
                 work.changed.notify_all();
             })
             .map_err(|e| e.to_string())?;
@@ -135,6 +157,15 @@ impl ProfileIo {
             return Lookup::Ready(value);
         }
         let mut state = lock(&self.shared.state);
+        // Preserve evicted dirty profiles handed off to persistence until disk write finishes.
+        if let Some(Work::Save(value)) = state.pending.get(id) {
+            return Lookup::Ready(value.clone());
+        }
+        if let Some((writing_id, value)) = &state.writing {
+            if writing_id == id {
+                return Lookup::Ready(value.clone());
+            }
+        }
         match state.loads.get(id) {
             Some(LoadState::Missing) => return Lookup::Missing,
             Some(LoadState::Failed) => return Lookup::Failed,
@@ -144,11 +175,11 @@ impl ProfileIo {
         if state.closed {
             return Lookup::Failed;
         }
-        if state.pending.len() >= 20 {
+        if state.pending.len() >= MAX_CACHED_PROFILES {
             return Lookup::Pending;
         }
         // Bound negative lookups too; evicted cars may be loaded again later.
-        if state.loads.len() >= 20 {
+        if state.loads.len() >= MAX_CACHED_PROFILES {
             if let Some(old) = state
                 .loads
                 .iter()
@@ -165,9 +196,21 @@ impl ProfileIo {
         self.shared.changed.notify_one();
         Lookup::Pending
     }
+    pub fn pending_save(&self, id: &str) -> Option<Value> {
+        let state = lock(&self.shared.state);
+        if let Some(Work::Save(value)) = state.pending.get(id) {
+            return Some(value.clone());
+        }
+        state
+            .writing
+            .as_ref()
+            .and_then(|(writing_id, value)| (writing_id == id).then(|| value.clone()))
+    }
     pub fn save(&self, id: &str, value: Value) -> Result<(), String> {
         let mut state = lock(&self.shared.state);
-        if state.closed || (state.pending.len() >= 20 && !state.pending.contains_key(id)) {
+        if state.closed
+            || (state.pending.len() >= MAX_CACHED_PROFILES && !state.pending.contains_key(id))
+        {
             state.failures += 1;
             return Err("Profile write queue is full or closed".into());
         }
@@ -189,7 +232,7 @@ impl ProfileIo {
     }
     pub fn snapshot(&self) -> Value {
         let state = lock(&self.shared.state);
-        json!({"pendingWrites":state.pending.values().filter(|v|matches!(v,Work::Save(_))).count()+usize::from(state.writing),"failedWrites":state.failures})
+        json!({"pendingWrites":state.pending.values().filter(|v|matches!(v,Work::Save(_))).count()+usize::from(state.writing.is_some()),"failedWrites":state.failures})
     }
 }
 impl Drop for ProfileIo {
@@ -209,10 +252,11 @@ mod tests {
     #[test]
     fn slow_load_cannot_replace_newer_cache_and_saves_coalesce_then_drain() {
         let cache = Arc::new(Mutex::new(BTreeMap::new()));
+        let dirty = Arc::new(Mutex::new(HashSet::new()));
         let (entered, entry) = mpsc::channel();
         let (release, gate) = mpsc::channel();
         let (saved, saves) = mpsc::channel();
-        let worker = ProfileIo::start(cache.clone(), move |_, work| match work {
+        let worker = ProfileIo::start(cache.clone(), dirty, move |_, work| match work {
             Work::Load => {
                 entered.send(()).unwrap();
                 gate.recv_timeout(std::time::Duration::from_secs(5))
@@ -243,6 +287,7 @@ mod tests {
     fn missing_and_failed_loads_stay_distinct_and_write_errors_surface_at_flush() {
         let worker = ProfileIo::start(
             Arc::new(Mutex::new(BTreeMap::new())),
+            Arc::new(Mutex::new(HashSet::new())),
             |id, work| match work {
                 Work::Load if id == "missing" => Ok(None),
                 _ => Err("disk error".into()),
@@ -257,5 +302,76 @@ mod tests {
         worker.save("42", json!({})).unwrap();
         assert!(worker.flush().is_err());
         assert_eq!(worker.snapshot()["failedWrites"], 1);
+    }
+    #[test]
+    fn resolve_returns_pending_save_without_clobbering_write_queue() {
+        let cache = Arc::new(Mutex::new(BTreeMap::new()));
+        let dirty = Arc::new(Mutex::new(HashSet::new()));
+        let (entered, entry) = mpsc::channel();
+        let (release, gate) = mpsc::channel();
+        let (saved, saves) = mpsc::channel();
+        let worker = ProfileIo::start(cache.clone(), dirty, move |id, work| match work {
+            Work::Load => {
+                if id == "blocker" {
+                    entered.send(()).unwrap();
+                    gate.recv_timeout(std::time::Duration::from_secs(5))
+                        .unwrap();
+                }
+                Ok(Some(json!({"source": "disk"})))
+            }
+            Work::Save(value) => {
+                saved.send((id.to_string(), value)).unwrap();
+                Ok(None)
+            }
+        })
+        .unwrap();
+        assert!(matches!(worker.resolve("blocker"), Lookup::Pending));
+        entry
+            .recv_timeout(std::time::Duration::from_secs(2))
+            .unwrap();
+        worker.save("42", json!({"dyno": 99})).unwrap();
+        assert_eq!(worker.pending_save("42"), Some(json!({"dyno": 99})));
+        assert!(matches!(
+            worker.resolve("42"),
+            Lookup::Ready(v) if v == json!({"dyno": 99})
+        ));
+        release.send(()).unwrap();
+        worker.flush().unwrap();
+        assert!(worker.pending_save("42").is_none());
+        assert_eq!(
+            saves.try_iter().collect::<Vec<_>>(),
+            vec![("42".to_string(), json!({"dyno": 99}))]
+        );
+    }
+    #[test]
+    fn load_completion_does_not_evict_dirty_profiles() {
+        let cache = Arc::new(Mutex::new(BTreeMap::new()));
+        let dirty = Arc::new(Mutex::new(HashSet::new()));
+        {
+            let mut c = lock(&cache);
+            let mut d = lock(&dirty);
+            for i in 0..MAX_CACHED_PROFILES {
+                let id = format!("{i:02}");
+                c.insert(id.clone(), json!({"v": i}));
+                if i < MAX_CACHED_PROFILES - 1 {
+                    d.insert(id);
+                }
+            }
+        }
+        let worker = ProfileIo::start(cache.clone(), dirty.clone(), |_, work| match work {
+            Work::Load => Ok(Some(json!({"loaded": true}))),
+            Work::Save(_) => Ok(None),
+        })
+        .unwrap();
+        assert!(matches!(worker.resolve("99"), Lookup::Pending));
+        worker.flush().unwrap();
+        let c = lock(&cache);
+        assert_eq!(c.len(), MAX_CACHED_PROFILES);
+        assert!(c.contains_key("99"));
+        // Clean entry ("19") is evicted before any dirty entry ("00".."18").
+        assert!(!c.contains_key("19"));
+        for i in 0..(MAX_CACHED_PROFILES - 1) {
+            assert!(c.contains_key(&format!("{i:02}")));
+        }
     }
 }

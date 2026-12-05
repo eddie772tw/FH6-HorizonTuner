@@ -258,23 +258,37 @@ fn round_python(value: f64, digits: i32) -> f64 {
 
 #[derive(Default, Clone, Debug)]
 pub struct DynoQualityGateRegistry {
-    gates: std::collections::HashMap<String, DynoQualityGate>,
+    gates: std::collections::HashMap<String, (u64, DynoQualityGate)>,
+    access_seq: u64,
 }
 impl DynoQualityGateRegistry {
     pub const MAX_GATES: usize = 32;
     pub fn observe(&mut self, id: &str, frame: &Value) -> DynoQualityAssessment {
+        self.access_seq = self.access_seq.wrapping_add(1);
+        let seq = self.access_seq;
         // [PERF] In the 60Hz telemetry processing path, avoid unconditional String allocation
         // when the car gate entry already exists in the registry.
-        if let Some(gate) = self.gates.get_mut(id) {
+        if let Some((last_used, gate)) = self.gates.get_mut(id) {
+            *last_used = seq;
             gate.observe(frame)
         } else {
-            // Bound tracked vehicles against unauthenticated UDP CarOrdinal floods (CWE-400).
+            // Bound tracked vehicles against unauthenticated UDP CarOrdinal floods (CWE-400)
+            // using LRU eviction so active cars retain their shift-stability state.
             if self.gates.len() >= Self::MAX_GATES {
-                if let Some(evict) = self.gates.keys().next().cloned() {
+                if let Some(evict) = self
+                    .gates
+                    .iter()
+                    .min_by_key(|(_, (last_used, _))| *last_used)
+                    .map(|(k, _)| k.clone())
+                {
                     self.gates.remove(&evict);
                 }
             }
-            self.gates.entry(id.to_string()).or_default().observe(frame)
+            let (_, gate) = self
+                .gates
+                .entry(id.to_string())
+                .or_insert_with(|| (seq, DynoQualityGate::default()));
+            gate.observe(frame)
         }
     }
     pub fn gate_count(&self) -> usize {
@@ -283,7 +297,7 @@ impl DynoQualityGateRegistry {
     pub fn milliseconds_since_gear_change(&self, id: &str, timestamp: Option<f64>) -> Option<f64> {
         self.gates
             .get(id)
-            .and_then(|x| x.milliseconds_since_gear_change(timestamp))
+            .and_then(|(_, gate)| gate.milliseconds_since_gear_change(timestamp))
     }
     pub fn discard(&mut self, id: &str) {
         self.gates.remove(id);
