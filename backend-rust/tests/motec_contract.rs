@@ -294,3 +294,102 @@ fn import_preserves_schema_edges_zero_lap_and_large_csv_throughput() {
     assert_eq!(first["Power"], first["PowerWatts"]);
     println!("motec::import 10000 points best_ms={best_ms:.3} rows={rows}");
 }
+
+#[test]
+fn normalized_import_preserves_raw_out_of_range_game_lap_and_saturates_lap_number() {
+    let hdr: Vec<&str> = motec::MOTEC_CHANNELS.iter().map(|c| c.name).collect();
+    let unit: Vec<&str> = motec::MOTEC_CHANNELS.iter().map(|c| c.unit).collect();
+    let mut norm_hdr = hdr;
+    norm_hdr[26] = "Normalized Slip Angle FL";
+    let row_with_lap = |lap: &str, pwr: &str, trq: &str| {
+        format!("0.0,1.0,{lap},36,5000,3,100,0,,,5,9.81,0,0,10,50,{pwr},{trq},10,10,10,10,0.01,0.02,0.03,0.04,0.1,0.2,0.3,0.4,0.01,0.02,0.03,0.04,20,25,30,35,19.432608,-99.133209,5")
+    };
+
+    // Case 1: normalized CSV with Lap 0 + out-of-range and boundary integer/fractional/negative-zero laps.
+    let rows_with_zero = [
+        row_with_lap("0", "-0.0", "-0.0"),
+        row_with_lap("-0.0", "100", "200"),
+        row_with_lap("1e20", "100", "200"),
+        row_with_lap("9223372036854775808", "100", "200"),
+        row_with_lap("-1e20", "100", "200"),
+        row_with_lap("9223372036854774784", "100", "200"),
+        row_with_lap("-9223372036854775808", "100", "200"),
+        row_with_lap("1.5", "100", "200"),
+    ];
+    let csv_with_zero = format!(
+        "{}\r\n{}\r\n{}\r\n",
+        norm_hdr.join(","),
+        unit.join(","),
+        rows_with_zero.join("\r\n")
+    );
+    let (_, pts) = motec::import(csv_with_zero.as_bytes()).unwrap();
+    assert_eq!(pts.len(), 8);
+
+    // Negative zero inputs normalize to positive zero consistently across PowerWatts/Power and TorqueNewtons/Torque.
+    assert_eq!(serde_json::to_string(&pts[0]["PowerWatts"]).unwrap(), "0.0");
+    assert_eq!(serde_json::to_string(&pts[0]["Power"]).unwrap(), "0.0");
+    assert_eq!(
+        serde_json::to_string(&pts[0]["TorqueNewtons"]).unwrap(),
+        "0.0"
+    );
+    assert_eq!(serde_json::to_string(&pts[0]["Torque"]).unwrap(), "0.0");
+    assert_eq!(pts[0]["LapNumber"], 1);
+    assert_eq!(pts[0]["gameLapNumber"], 0.0);
+    assert_eq!(pts[1]["LapNumber"], 1);
+    assert_eq!(pts[1]["gameLapNumber"], 0.0);
+
+    // Out-of-range integer laps preserve raw source f64 in gameLapNumber while saturating LapNumber.
+    assert_eq!(pts[2]["gameLapNumber"].as_f64(), Some(1e20));
+    assert_eq!(pts[2]["LapNumber"], i64::MAX);
+    assert_eq!(
+        pts[3]["gameLapNumber"].as_f64(),
+        Some(9_223_372_036_854_775_808.0)
+    );
+    assert_eq!(pts[3]["LapNumber"], i64::MAX);
+    assert_eq!(pts[4]["gameLapNumber"].as_f64(), Some(-1e20));
+    assert_eq!(pts[4]["LapNumber"], i64::MIN + 1);
+
+    // Exact i64 boundary values convert losslessly in both gameLapNumber and LapNumber.
+    assert_eq!(
+        pts[5]["gameLapNumber"].as_f64(),
+        Some(9_223_372_036_854_774_784.0)
+    );
+    assert_eq!(pts[5]["LapNumber"], 9_223_372_036_854_774_785_i64);
+    assert_eq!(pts[6]["gameLapNumber"].as_f64(), Some(i64::MIN as f64));
+    assert_eq!(pts[6]["LapNumber"], i64::MIN + 1);
+
+    // Fractional lap remains f64 without gameLapNumber.
+    assert!(pts[7].get("gameLapNumber").is_none());
+    equivalent(&pts[7]["LapNumber"], &json!(1.5), "frac_lap_with_zero");
+
+    // Case 2: normalized CSV without Lap 0 still saturates out-of-range integer laps without emitting gameLapNumber.
+    let rows_without_zero = [
+        row_with_lap("1e20", "100", "200"),
+        row_with_lap("9223372036854775808", "100", "200"),
+        row_with_lap("-1e20", "100", "200"),
+        row_with_lap("9223372036854774784", "100", "200"),
+        row_with_lap("-9223372036854775808", "100", "200"),
+        row_with_lap("1.5", "100", "200"),
+    ];
+    let csv_without_zero = format!(
+        "{}\r\n{}\r\n{}\r\n",
+        norm_hdr.join(","),
+        unit.join(","),
+        rows_without_zero.join("\r\n")
+    );
+    let (_, pts_no_zero) = motec::import(csv_without_zero.as_bytes()).unwrap();
+    assert_eq!(pts_no_zero.len(), 6);
+    for p in &pts_no_zero {
+        assert!(p.get("gameLapNumber").is_none());
+    }
+    assert_eq!(pts_no_zero[0]["LapNumber"], i64::MAX);
+    assert_eq!(pts_no_zero[1]["LapNumber"], i64::MAX);
+    assert_eq!(pts_no_zero[2]["LapNumber"], i64::MIN);
+    assert_eq!(pts_no_zero[3]["LapNumber"], 9_223_372_036_854_774_784_i64);
+    assert_eq!(pts_no_zero[4]["LapNumber"], i64::MIN);
+    equivalent(
+        &pts_no_zero[5]["LapNumber"],
+        &json!(1.5),
+        "frac_lap_no_zero",
+    );
+}

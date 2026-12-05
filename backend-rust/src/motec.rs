@@ -287,11 +287,20 @@ mod import_spec {
     use super::{LAT, LAT_SCALE, LON, LON_SCALE};
     pub const NORM_SCALES: [f64; 18] = [1.0, 1.0, 1.0, 1.0 / 3.6, 1.0, 1.0, 2.55, 2.55, 2.55, 2.55, 1.0, 9.81, 9.81, 9.81, 6894.75729, 0.01, 745.7, 1.0];
     pub const NORM_QUADS: [(usize, f64, f64); 5] = [(18, 0.01, 0.0), (22, 1.0, 0.0), (26, 1.0, 0.0), (30, 1.0, 0.0), (34, 1.8, 32.0)];
-    pub const NORM_TAIL: [(usize, f64, f64); 5] = [(16, 745.7, 0.0), (17, 1.0, 0.0), (40, 1.0, 0.0), (39, LON_SCALE, -LON * LON_SCALE), (38, LAT_SCALE, -LAT * LAT_SCALE)];
+    pub const NORM_POS: [(usize, f64, f64); 3] = [(40, 1.0, 0.0), (39, LON_SCALE, -LON * LON_SCALE), (38, LAT_SCALE, -LAT * LAT_SCALE)];
     pub const STD_HEAD: [(usize, usize, f64); 6] = [(0, 0, 1.0), (1, 1, 1.0), (3, 3, 1.0 / 3.6), (10, 8, 1.0), (11, 9, 9.81), (12, 10, 9.81)];
     pub const STD_QUADS: [(usize, usize, f64, f64); 4] = [(18, 11, 0.01, 0.0), (26, 15, 1.0 / 57.29578, 0.0), (30, 19, 1.0, 0.0), (34, 23, 1.8, 32.0)];
     pub const STD_LONG: [(usize, f64); 8] = [(8, 1.0), (9, 1.0), (13, 9.81), (14, 6894.75729), (16, 745.7), (16, 745.7), (17, 1.0), (17, 1.0)];
 }
+
+/// Returns true iff finite integer `n` converts to `i64` without saturation (`-2^63 <= n < 2^63`),
+/// guaranteeing `(n as i64) as f64 == n` round-trip fidelity for `gameLapNumber`.
+/// Note: `i64::MAX as f64` rounds up to `2^63`, so strict `<` excludes `2^63` itself.
+#[inline]
+fn fits_exact_i64(n: f64) -> bool {
+    n >= (i64::MIN as f64) && n < (i64::MAX as f64)
+}
+
 pub fn import(bytes: &[u8]) -> ApiResult<(Value, Vec<Value>)> {
     let mut reader = csv::ReaderBuilder::new()
         .has_headers(false)
@@ -302,9 +311,10 @@ pub fn import(bytes: &[u8]) -> ApiResult<(Value, Vec<Value>)> {
     let mut headers = false;
     let mut units = false;
     let mut normalized = false;
-    let (mut has_zero_lap, mut row) = (false, csv::StringRecord::new());
+    let (mut has_zero_lap, mut has_out_of_range_lap, mut row) =
+        (false, false, csv::StringRecord::new());
     let mut template: Option<serde_json::Map<String, Value>> = None;
-    // [PERF] Reuse StringRecord, clone pre-hashed Map templates without json!()/SipHash, and skip LapNumber re-scans unless Lap 0 appears.
+    // [PERF] Reuse StringRecord, clone pre-hashed Map templates without json!()/SipHash, and skip LapNumber re-scans unless Lap 0 or an out-of-range integer lap appears.
     while reader
         .read_record(&mut row)
         .map_err(|e| ApiError::invalid(e.to_string()))?
@@ -351,22 +361,39 @@ pub fn import(bytes: &[u8]) -> ApiResult<(Value, Vec<Value>)> {
         if normalized {
             let get =
                 |i: usize, s: f64, o: f64| cell(i).map_or(Value::Null, |n| Value::from(n * s + o));
+            let mut power = Value::Null;
+            let mut torque = Value::Null;
             for (i, &s) in import_spec::NORM_SCALES.iter().enumerate() {
                 let val = cell(i).map_or(Value::Null, |n| {
-                    if i == 2 && n.fract() == 0.0 {
-                        has_zero_lap |= n == 0.0;
-                        Value::from(n as i64)
+                    let scaled = n * s + 0.0;
+                    if i == 2 && scaled.fract() == 0.0 {
+                        has_zero_lap |= scaled == 0.0;
+                        // Contract: out-of-range integer laps stay f64 until post-scan so gameLapNumber
+                        // preserves the raw input before LapNumber saturates to i64 bounds.
+                        if fits_exact_i64(scaled) {
+                            Value::from(scaled as i64)
+                        } else {
+                            has_out_of_range_lap = true;
+                            Value::from(scaled)
+                        }
                     } else {
-                        Value::from(n * s)
+                        Value::from(scaled)
                     }
                 });
+                if i == 16 {
+                    power = val.clone();
+                } else if i == 17 {
+                    torque = val.clone();
+                }
                 set(val);
             }
             for &(st, s, o) in &import_spec::NORM_QUADS {
                 set(Value::Array([0, 1, 2, 3].map(|d| get(st + d, s, o)).into()));
             }
             set("motec-csv/normalized-v1".into());
-            for &(i, s, o) in &import_spec::NORM_TAIL {
+            set(power);
+            set(torque);
+            for &(i, s, o) in &import_spec::NORM_POS {
                 set(get(i, s, o));
             }
         } else {
@@ -401,16 +428,16 @@ pub fn import(bytes: &[u8]) -> ApiResult<(Value, Vec<Value>)> {
         debug_assert!(slots.next().is_none());
         points.push(Value::Object(p));
     }
-    if !has_zero_lap {
+    if !has_zero_lap && !has_out_of_range_lap {
         return Ok((metadata, points));
     }
-    let offset = 1i64;
+    let offset = i64::from(has_zero_lap);
     for point in &mut points {
         if let Some(lap) = point["LapNumber"]
             .as_f64()
             .filter(|n| n.is_finite() && n.fract() == 0.0)
         {
-            if offset != 0 {
+            if has_zero_lap {
                 point["gameLapNumber"] = json!(lap);
             }
             point["LapNumber"] = json!((lap as i64).saturating_add(offset));
