@@ -7,7 +7,7 @@ import {
     corners,
     getTempColor,
     fahrenheitToCelsius,
-    radToDeg,
+    tireRadarRadius,
     clamp,
     getCanvasContext,
     TEMP_HIST_MIN_F,
@@ -19,8 +19,8 @@ import {
 // Performance optimization: Pre-allocate a shared array to eliminate
 // per-frame and per-wheel garbage collection (GC) heap allocations inside the 60Hz render loop.
 var _sharedBins = [];
-var _slipRatios = [0, 0, 0, 0];
-var _slipAngles = [0, 0, 0, 0];
+var _gripRingDash = [3, 3];
+var _solidLine = [];
 var _temps = [0, 0, 0, 0];
 var _travels = [0, 0, 0, 0];
 
@@ -99,63 +99,74 @@ function drawSuspWaveform(wCtx, ww, wh, dpr, sHist, cTravel, primaryColor) {
     }
 }
 
-function drawSlipRadar(rCtx, rw, rh, dpr, cAngle, cRatio, primaryColor) {
-    var rx0 = rw / 2;
-    var ry0 = rh / 2;
-    var rRad = Math.max(1, Math.min(rw, rh) * 0.44);
-    // Scale the coaxial grip marker cleanly to fit inside compact radar bounds.
-    var markerScale = Math.min(dpr, rRad / 9);
-    var haloRadius = 3.6 * markerScale;
-    var coreRadius = 1.8 * markerScale;
-    var haloLineW = 1.4 * markerScale;
-    var maxTRadius = Math.max(0, rRad - haloRadius - haloLineW * 0.5);
-    var dx = cAngle * rRad;
-    var dy = cRatio * rRad;
-    var tDistSq = dx * dx + dy * dy;
-    if (tDistSq > maxTRadius * maxTRadius && tDistSq > 0) {
-        var clampScale = maxTRadius / Math.sqrt(tDistSq);
-        dx *= clampScale;
-        dy *= clampScale;
-    }
-    var isLosingGrip = (cAngle * cAngle + cRatio * cRatio) > 1.0;
-    var pulseColor = isLosingGrip ? '#ff0055' : primaryColor;
-    var px = rx0 + dx;
-    var py = ry0 + dy;
-
+function drawSlipRadar(rCtx, rw, rh, dpr, cAngle, cRatio, directionLength, mag, primaryColor) {
     rCtx.save();
     try {
-        // Outer 1.0G traction limit ring
+        var rx0 = rw / 2, ry0 = rh / 2;
+        var halfSize = Math.min(rw, rh) / 2;
+        var dotRadius = Math.min(halfSize / 2, Math.max(4 * dpr, halfSize * 0.08));
+        var rRad = Math.max(0, halfSize - dotRadius - dpr / 2);
+
+        // Outer circle
         rCtx.beginPath();
         rCtx.arc(rx0, ry0, rRad, 0, Math.PI * 2);
-        rCtx.strokeStyle = isLosingGrip ? 'rgba(255, 0, 85, 0.45)' : 'rgba(255, 255, 255, 0.30)';
-        rCtx.lineWidth = Math.min(1.5 * dpr, rRad * 0.25);
+        rCtx.strokeStyle = 'rgba(255, 255, 255, 0.30)';
+        rCtx.lineWidth = 1.5 * dpr;
         rCtx.stroke();
 
-        // 50% traction reference ring + crosshairs (batched single path)
+        // Crosshairs
         rCtx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
-        rCtx.lineWidth = Math.min(1 * dpr, rRad * 0.16);
+        rCtx.lineWidth = 1 * dpr;
+        rCtx.beginPath(); rCtx.moveTo(rx0, ry0 - rRad); rCtx.lineTo(rx0, ry0 + rRad); rCtx.stroke();
+        rCtx.beginPath(); rCtx.moveTo(rx0 - rRad, ry0); rCtx.lineTo(rx0 + rRad, ry0); rCtx.stroke();
+
         rCtx.beginPath();
-        rCtx.arc(rx0, ry0, rRad * 0.5, 0, Math.PI * 2);
-        rCtx.moveTo(rx0, ry0 - rRad);
-        rCtx.lineTo(rx0, ry0 + rRad);
-        rCtx.moveTo(rx0 - rRad, ry0);
-        rCtx.lineTo(rx0 + rRad, ry0);
+        rCtx.arc(rx0, ry0, rRad * tireRadarRadius(0.5), 0, Math.PI * 2);
         rCtx.stroke();
 
-        // Coaxial Active Grip Pulse Marker (Outer Halo Ring + Core Dot)
-        rCtx.strokeStyle = pulseColor;
-        rCtx.fillStyle = pulseColor;
-        rCtx.shadowColor = pulseColor;
-        rCtx.shadowBlur = 5 * markerScale;
-        rCtx.lineWidth = haloLineW;
+        var limitRadius = rRad * tireRadarRadius(1);
         rCtx.beginPath();
-        rCtx.arc(px, py, haloRadius, 0, Math.PI * 2);
+        _gripRingDash[0] = _gripRingDash[1] = 3 * dpr;
+        rCtx.setLineDash(_gripRingDash);
+        rCtx.arc(rx0, ry0, limitRadius, 0, Math.PI * 2);
+        rCtx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
         rCtx.stroke();
+        rCtx.setLineDash(_solidLine);
+        if (rRad >= 30 * dpr) {
+            rCtx.font = (9 * dpr) + 'px monospace';
+            rCtx.fillStyle = rCtx.strokeStyle;
+            rCtx.fillText('1.0', rx0 + 2 * dpr, ry0 - limitRadius + 9 * dpr);
+        }
 
-        rCtx.shadowBlur = 0;
-        rCtx.beginPath();
-        rCtx.arc(px, py, coreRadius, 0, Math.PI * 2);
-        rCtx.fill();
+        if (mag === 0 || (directionLength > 0 && Number.isFinite(directionLength))) {
+            var scale = mag === 0 ? 0 : tireRadarRadius(mag) / directionLength;
+            var px = mag === 0 ? rx0 : rx0 + cAngle * scale * rRad;
+            var py = mag === 0 ? ry0 : ry0 + cRatio * scale * rRad;
+            rCtx.beginPath();
+            if (mag > 1) {
+                rCtx.moveTo(px, py - dotRadius);
+                rCtx.lineTo(px + dotRadius, py);
+                rCtx.lineTo(px, py + dotRadius);
+                rCtx.lineTo(px - dotRadius, py);
+                rCtx.closePath();
+            } else {
+                rCtx.arc(px, py, dotRadius, 0, Math.PI * 2);
+                rCtx.strokeStyle = primaryColor;
+                rCtx.shadowColor = primaryColor;
+                rCtx.shadowBlur = 5 * dpr;
+                rCtx.stroke();
+                rCtx.shadowBlur = 0;
+                rCtx.beginPath();
+                rCtx.arc(px, py, dotRadius * 0.5, 0, Math.PI * 2);
+            }
+            rCtx.fillStyle = mag > 1 ? '#ff0055' : primaryColor;
+            rCtx.fill();
+            if (mag > 1) {
+                rCtx.strokeStyle = 'rgba(255,255,255,0.9)';
+                rCtx.lineWidth = dpr;
+                rCtx.stroke();
+            }
+        }
     } finally {
         rCtx.restore();
     }
@@ -234,22 +245,10 @@ function drawTireTempHistogram(tCtx, tw, th, dpr, tHist, cTemp, isMetric) {
 }
 
 export function renderCorners(data, showSusp, showSlip, showTemp, tireHist, suspHist, suspMinMax, now, domCache) {
-    var rawSlipRatios = data.TireSlipRatio || [];
-    var rawSlipAngles = data.TireSlipAngle || [];
+    // Keep direction and the combined-slip warning on the same source packet.
+    var source = data.sourceTelemetry || data;
     var rawTemps = data.TireTemp || [];
     var rawTravels = data.NormalizedSuspensionTravel || [];
-
-    _slipRatios[0] = data.slip_fl !== undefined ? data.slip_fl : (rawSlipRatios[0] || 0);
-    _slipRatios[1] = data.slip_fr !== undefined ? data.slip_fr : (rawSlipRatios[1] || 0);
-    _slipRatios[2] = data.slip_rl !== undefined ? data.slip_rl : (rawSlipRatios[2] || 0);
-    _slipRatios[3] = data.slip_rr !== undefined ? data.slip_rr : (rawSlipRatios[3] || 0);
-    var slipRatios = _slipRatios;
-
-    _slipAngles[0] = data.slip_angle_fl !== undefined ? data.slip_angle_fl : (rawSlipAngles[0] || 0);
-    _slipAngles[1] = data.slip_angle_fr !== undefined ? data.slip_angle_fr : (rawSlipAngles[1] || 0);
-    _slipAngles[2] = data.slip_angle_rl !== undefined ? data.slip_angle_rl : (rawSlipAngles[2] || 0);
-    _slipAngles[3] = data.slip_angle_rr !== undefined ? data.slip_angle_rr : (rawSlipAngles[3] || 0);
-    var slipAngles = _slipAngles;
 
     _temps[0] = data.temp_fl !== undefined ? data.temp_fl : (rawTemps[0] !== undefined ? rawTemps[0] : 0);
     _temps[1] = data.temp_fr !== undefined ? data.temp_fr : (rawTemps[1] !== undefined ? rawTemps[1] : 0);
@@ -269,10 +268,6 @@ export function renderCorners(data, showSusp, showSlip, showTemp, tireHist, susp
 
     for (var i = 0; i < 4; i++) {
         var tag = corners[i];
-        var rawRatio = Number(slipRatios[i]);
-        var rawAngle = Number(slipAngles[i]);
-        var cRatio = Number.isFinite(rawRatio) ? rawRatio : 0;
-        var cAngle = Number.isFinite(rawAngle) ? rawAngle : 0;
         var rawTemp = Number(temps[i]);
         var cTemp = Number.isFinite(rawTemp) ? rawTemp : 0;
         var rawTravel = Number(travels[i]);
@@ -291,18 +286,26 @@ export function renderCorners(data, showSusp, showSlip, showTemp, tireHist, susp
 
         // ---- Slip Radar ----------------------------------------------------
         if (showSlip) {
-            var angEl  = domCache ? domCache.corners[tag].angEl : document.getElementById('tcTireAng' + tag);
-            if (angEl)  angEl.textContent = radToDeg(cAngle).toFixed(1) + '\u00b0';
+            var cAngle = source.TireSlipAngle?.[i] ?? source['slip_angle_' + tag.toLowerCase()];
+            var cRatio = source.TireSlipRatio?.[i] ?? source['slip_' + tag.toLowerCase()];
+            var directionLength = Math.hypot(cAngle ?? NaN, cRatio ?? NaN);
+            var combined = source.TireCombinedSlip?.[i];
+            var estimated = !Number.isFinite(combined);
+            var mag = estimated ? directionLength : Math.abs(combined);
+            var combinedEl = domCache ? domCache.corners[tag]?.combinedEl : document.getElementById('tcTireCombined' + tag);
+            if (combinedEl) combinedEl.textContent = Number.isFinite(mag) ? (estimated ? '≈' : '') + mag.toFixed(2) : '—';
+            var angEl  = domCache ? domCache.corners[tag]?.angEl : document.getElementById('tcTireAng' + tag);
+            if (angEl)  angEl.textContent = Number.isFinite(cAngle) ? cAngle.toFixed(2) : '—';
 
-            var ratEl  = domCache ? domCache.corners[tag].ratEl : document.getElementById('tcTireRat' + tag);
-            if (ratEl)  ratEl.textContent = cRatio.toFixed(2);
+            var ratEl  = domCache ? domCache.corners[tag]?.ratEl : document.getElementById('tcTireRat' + tag);
+            if (ratEl)  ratEl.textContent = Number.isFinite(cRatio) ? cRatio.toFixed(2) : '—';
 
             var rCanvas = domCache ? (domCache.corners[tag] && domCache.corners[tag].rCanvas) : document.getElementById('tcTireRadar' + tag);
             if (rCanvas) {
                 var cData = getCanvasContext(rCanvas);
                 if (cData && cData.ctx) {
                     cData.ctx.clearRect(0, 0, cData.w, cData.h);
-                    drawSlipRadar(cData.ctx, cData.w, cData.h, cData.dpr, cAngle, cRatio, primaryColor);
+                    drawSlipRadar(cData.ctx, cData.w, cData.h, cData.dpr, cAngle, cRatio, directionLength, mag, primaryColor);
                 }
             }
         }

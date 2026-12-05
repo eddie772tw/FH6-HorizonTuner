@@ -1328,7 +1328,7 @@
 
 - **重現**：僅比對 literal `url()`／`@import` 無法阻擋 CSS escape 及 `image-set()` 字串 URL；不支援 replaceSync 時的 DOM fallback 仍會寫入樣式。ThemeProvider 載入舊設定及接收設定也會繞過編輯器驗證。
 - **處理**：解碼 CSS escape 後檢查資源函式，移除驗證階段 DOM 寫入，並在共用 style 注入點再次驗證。被拒絕的原稿保留供修正，合法純樣式仍生效。
-- **證據**：新增案例在修正前 6 failed／28 passed，修正後 34 passed；完整前端 1854 passed／1 skipped，production build 通過。這是政策與 DOM 邊界回歸，不代表已完成所有瀏覽器攻擊面的安全認證。
+- **證據**：新增案例在修正前 6 failed／28 passed，修正後 34 passed；完整整合至 main 的 9df8018f 後，前端 1777 passed，production build 通過。這是政策與 DOM 邊界回歸，不代表已完成所有瀏覽器攻擊面的安全認證。
 - **Skills**：`halfmoon-design-system`、`pr-author-maintainer`、`pr-review-evaluation`、`ponytail`。
 
 ## 2026-10-19 / Audio Head 獨立元素與共用訊息重播（Codex as Codex）
@@ -1566,3 +1566,9 @@
 - Step 1 的目標與季節輸入綁定選車 generation。切車時直接讀取該設定檔的目標，避免延後執行的初始化覆寫使用者剛選的值。後續步驟共用車輛快照保存與 Rust readiness，唯讀中性基準使用同一份 Rust 結果。
 - Companion 的 USB 反向轉發指向獨立的 loopback listener。停用時中斷其 WebSocket，桌面／HUD 遙測保有自己的生命週期。LAN 配對憑證保留，待用 QR 與指令清除。雙通道測試涵蓋關閉 USB 之後桌面仍回應。
 - 採用 `halfmoon-design-system`、`modular-refactoring`、`pr-author-maintainer`。視覺與實機驗收邊界見 [開發人員選項視覺審查](../docs/visual-review/developer-options/README.md)。
+
+## 2026-11-29 / 輪胎雷達的徑向刻度
+
+- FH6 封包的 TireCombinedSlip 提供每輪標準化合成滑移，其絕對值超過 1.0 即為抓地力警示門檻。桌面及 HUD 依此決定半徑與標記；橫向、縱向滑移提供方向。舊資料缺少合成欄位時，以 ≈ 標出估算。滑移角讀值與趨勢保留正規化數值。[Forza Data Out](https://support.forza.net/hc/en-us/articles/51744149102611-Forza-Horizon-6-Data-Out-Documentation)
+- 放大 0.8–1.2 區間並比較淺色、深色及灰階後，修正窄版負數截斷、淺色格線對比與越界標記的輪廓。Chromium 以合成封包驗證；整合至 main 的 9df8018f 後，前端 1777 passed。提交前對照圖與邊界案例見[視覺審查](../docs/frontend/assets/tire-radar-review/visual-review.pdf)。
+- 使用技能為 `halfmoon-design-system`、`huge-component-refactoring`。

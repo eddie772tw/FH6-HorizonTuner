@@ -113,7 +113,7 @@ describe('telemetry detail math', () => {
       ...sample,
       tireTemp: [80, 81, 82, 83],
       slipRatio: [0.1, 0.2, 0.3, 0.4],
-      slipAngle: [0, Math.PI / 2, Math.PI, -Math.PI / 2],
+      slipAngle: [0, 0.8, 1.2, -0.8],
       combinedSlip: [0.2, 0.3, 0.4, 0.5],
       surfaceRumble: [1, 2, 3, 4],
       acceleration: [9.81, -9.81, 19.62],
@@ -122,7 +122,7 @@ describe('telemetry detail math', () => {
       yaw: Math.PI,
     };
 
-    expect(getTireTrendValues(withValues).slipAngle).toEqual({ FL: 0, FR: 90, RL: 180, RR: -90 });
+    expect(getTireTrendValues(withValues).slipAngle).toEqual({ FL: 0, FR: 0.8, RL: 1.2, RR: -0.8 });
     expect(getTireTrendValues(withValues).surfaceRumble).toEqual({ FL: 1, FR: 2, RL: 3, RR: 4 });
     expect(getDynamicsTrendValues(withValues)).toEqual({ X: 1, Y: -1, Z: 2 });
     expect(getOrientationTrendValues(withValues).Pitch).toBeCloseTo(45);

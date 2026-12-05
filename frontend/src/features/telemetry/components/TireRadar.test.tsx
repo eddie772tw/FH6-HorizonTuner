@@ -8,7 +8,7 @@ import { telemetryEmitter } from '../../../hooks/useTelemetry';
 const settings = vi.hoisted(() => ({ celsius: false }));
 vi.mock('../../../hooks/useTelemetry', () => ({ telemetryEmitter: new EventTarget() }));
 vi.mock('../../../context/SettingsContext', () => ({
-  useSettings: () => ({ t: (s: string) => s, convertTemp: (value: number) => ({ value: settings.celsius ? (value - 32) * 5 / 9 : value }) }),
+  useSettings: () => ({ t: (key: string) => key, convertTemp: (value: number) => ({ value: settings.celsius ? (value - 32) * 5 / 9 : value }) }),
 }));
 
 it('redraws the latest tire sample after chart toggles and unit changes without another packet', async () => {
@@ -23,6 +23,12 @@ it('redraws the latest tire sample after chart toggles and unit changes without 
     telemetryEmitter.dispatchEvent(new CustomEvent('update', { detail: {
       IsRaceOn: 1, CarOrdinal: 1, TireTemp: [230], TireSlipRatio: [1.1], TireSlipAngle: [1.2],
     } }));
+    const combined = () => host.querySelector('[title] > span.fw-bold.font-monospace')?.textContent;
+    expect(combined()).toBe('≈1.63');
+    telemetryEmitter.dispatchEvent(new CustomEvent('update', { detail: {
+      IsRaceOn: 1, CarOrdinal: 1, TireTemp: [230], TireSlipRatio: [1.1], TireSlipAngle: [1.2], TireCombinedSlip: [-0.92],
+    } }));
+    expect(combined()).toBe('0.92');
     const temperature = () => (host.querySelector('.telemetry-temperature-label') as HTMLElement).textContent;
     expect(temperature()).toBe('230');
     await act(async () => root.render(<TireRadar title="Front Left" isLeft tireIdx={0} renderCharts={false} />));
