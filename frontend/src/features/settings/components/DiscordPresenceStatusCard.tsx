@@ -57,11 +57,18 @@ export const DiscordPresenceStatusCard: React.FC = () => {
                 : t('Waiting for Discord');
 
   if (status?.configured !== true) return null;
+  const badgeTone = status.state === 'connected'
+    ? 'text-bg-success'
+    : status.state === 'error'
+      ? 'text-bg-danger'
+      : status.state === 'connecting' || status.state === 'waiting_for_telemetry'
+        ? 'text-bg-warning'
+        : 'text-bg-secondary';
   return (
     <SettingsSection title={t('Discord Rich Presence')}>
     <div className="d-flex flex-column gap-2">
       <SettingsItem label={t('Presence Status')} description={t('Shows your current FH6 car and race status in Discord when Discord Desktop is running.')}>
-        <span className="badge text-bg-secondary" role="status" aria-live="polite">{stateLabel}</span>
+        <span className={`badge ${badgeTone}`} role="status" aria-live="polite">{stateLabel}</span>
       </SettingsItem>
       {settings?.tuning_diagnostics_enabled && (
         <div className="d-flex justify-content-end flex-wrap gap-3 text-body-secondary fs-7">
@@ -71,8 +78,8 @@ export const DiscordPresenceStatusCard: React.FC = () => {
         </div>
       )}
       {settings?.tuning_diagnostics_enabled && status.lastError && (
-        <div className="form-text fs-7 text-warning" role="alert">
-          {t('Last IPC error')}: <code>{status.lastError}</code>
+        <div className="form-text fs-7 text-warning-emphasis" role="alert">
+          {t('Last IPC error')}: <code className="text-break">{status.lastError}</code>
         </div>
       )}
     </div>

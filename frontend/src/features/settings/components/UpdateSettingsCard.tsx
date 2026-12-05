@@ -105,13 +105,13 @@ export const UpdateSettingsCard: React.FC = () => {
         />
 
         {/* Manual Action & Release Notes Trigger */}
-        <div className="settings-row d-flex justify-content-between align-items-center pt-1">
+        <div className="settings-row d-flex justify-content-between align-items-center flex-wrap pt-1">
           <div className="d-flex flex-column min-width-0">
             <span className="fs-7 text-body-secondary">
-              {t('Endpoint')}: <code className="fs-7 text-primary">{t('GitHub Releases (Ed25519 Signed)')}</code>
+              {t('Endpoint')}: <code className="fs-7 text-primary-emphasis text-break">{t('GitHub Releases (Ed25519 Signed)')}</code>
             </span>
             {availableUpdate && (
-              <span className="fs-7 text-warning fw-bold mt-1">
+              <span className="fs-7 text-warning-emphasis fw-bold mt-1">
                 {t('Version {version} is available!', { version: availableUpdate.version })}
               </span>
             )}
@@ -121,6 +121,8 @@ export const UpdateSettingsCard: React.FC = () => {
               <button
                 type="button"
                 className="btn btn-warning btn-sm px-3 fw-bold"
+                aria-haspopup="dialog"
+                aria-expanded={showModal}
                 onClick={() => setShowModal(true)}
               >
                 {t('View Update')}
@@ -131,8 +133,9 @@ export const UpdateSettingsCard: React.FC = () => {
               className="btn btn-primary btn-sm px-3 fw-bold d-flex align-items-center gap-2"
               onClick={handleCheckUpdate}
               disabled={isChecking}
+              aria-busy={isChecking}
             >
-              {isChecking && <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" />}
+              {isChecking && <span className="spinner-border spinner-border-sm" aria-hidden="true" />}
               <span>{isChecking ? t('Checking...') : t('Check for Updates')}</span>
             </button>
           </div>

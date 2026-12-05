@@ -134,3 +134,9 @@
 **學習 (Learning):** 遙測狀態機常見的安全盲點在於「非主路徑的提早返回分支」與「依賴時間戳差值的停止條件」：若只在主記錄路徑套用降採樣與上限檢查，略過暫停／過渡分支（如 `should_skip`）或允許重複時間戳凍結 `rel` 計算，未認證封包仍可繞過所有容量防護；此外 `f64 * 1000.0` 可能將有限超大輸入放大成 `Inf`，設定邊界必須於乘算後驗證 `is_finite()`。
 **預防 (Prevention):** 在 `RaceRecorder` 定義 `MAX_SAMPLES`（200,000）並於初始化／`update_settings` 對 `max_samples` 及換算後之 `downsample_interval_ms` 強制鉗制；同步於 `should_skip` 分支與 `append` 入口實施雙重上限及降採樣檢查。於 `DragRecorder` 要求有限非負 `TimestampMS` 與車速、追蹤 `last_timestamp` 阻擋重複／倒退時間戳，並以 `MAX_SAMPLES`（7,200，相當於 30 秒 240 Hz）確保每個錄製回合必定收斂結束。
 **署名:** Sentinel as Antigravity
+
+## 2026-12-03 - 未認證 UDP RoadService 無界錄製與時間戳重放 DoS 防禦 (CWE-400 / CWE-770 / CWE-20)
+**漏洞/脆弱點 (Vulnerability):** 後端 UDP 8000 預設綁定本機與所有區網介面且無協定層身分認證，封包會驅動 `backend-rust/src/road/service.rs::RoadService::observe`。在既有實作中，一旦啟用 Road run 錄製，單一工作階段完全沒有樣本數上限（雖然 `comparison.rs` 已定義 `"sample-limit"`），也沒有 `pending` 記憶體批次大小自動沖洗閾值（若背景 `maintain()` 執行間隔間遇高速封包洪泛會直接累積於記憶體），且錄製期間僅檢查 `TimestampMS != latest_timestamp` 而未驗證 32-bit 整數範圍與單調遞增（允許兩個時間戳交替重放或倒退），同時未先過濾無效/過時封包便進入車輛身份比對，讓偽造過時封包能誤觸 `"identity-changed"` 提前終止合法錄製。
+**學習 (Learning):** 與 `RaceRecorder`／`DragRecorder` 相較，`RoadService` 是最後一個直接接收未認證 UDP 遙測並寫入記憶體與 SQLite 的錄製管線；僅靠 `Persistence` 的 64 佇列上限無法防止 `RoadService.pending` 單批次記憶體暴漲或透過長期合法寫入撐爆單次 run 儲存空間。此外，將「時間戳有效性與單調性檢查」置於「身份切換檢查」之前，才能確保重放或畸形封包不會變成合法 run 的遠端中斷開關（Availability DoS）。
+**預防 (Prevention):** 於 `RoadService` 定義 `MAX_RUN_SAMPLES`（200,000）與 `MAX_PENDING_SAMPLES`（512），透過 `set_max_run_samples` 鉗制上限，在 `observe` 驗證 32-bit 整數 `TimestampMS`（`0..=u32::MAX`）、於錄製期間強制 wrapping 單調遞增並先於身份切換檢查擋下無效／過時封包，達 `MAX_PENDING_SAMPLES` 自動非阻塞沖洗、達上限即以 `finish_active("sample-limit")` 安全收尾，並以 `road_service_bounds_security.rs` 補齊回歸驗證。
+**署名:** Sentinel as Antigravity
