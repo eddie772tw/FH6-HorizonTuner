@@ -69,13 +69,7 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
   const isFrontAutoAero = (carParams?.aero_downforce_front ?? 0) <= 0;
   const isRearAutoAero = (carParams?.aero_downforce_rear ?? 0) <= 0;
 
-  const selectStyle: React.CSSProperties = {
-    background: 'var(--surface-2)',
-    color: 'var(--text-primary)',
-    border: '1px solid var(--glass-border)',
-    borderRadius: '6px',
-    fontSize: '0.85rem',
-  };
+  const legendStyle: React.CSSProperties = { fontSize: 'inherit', letterSpacing: '0.02em' };
 
   return (
     <div className="d-flex flex-column gap-3">
@@ -86,8 +80,8 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
             {t('Step 1: Define tuning goals & check parameters')}
           </h3>
         </div>
-        <div className="d-flex gap-2 align-items-center">
-          <button type="button" className="btn btn-outline-secondary btn-sm fw-semibold" onClick={onOpenUnitSettings}>
+        <div className="d-flex flex-wrap gap-2 align-items-center">
+          <button type="button" className="btn btn-outline-secondary btn-sm fw-semibold" aria-haspopup="dialog" onClick={onOpenUnitSettings}>
             {t('Workflow Units')}
           </button>
           <span
@@ -101,9 +95,11 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
               type="button"
               className="btn btn-outline-primary btn-sm fw-bold"
               disabled={saving || !hasCoreParams || Boolean(proceedBlockedReason)}
+              aria-busy={saving}
               style={{ pointerEvents: !hasCoreParams || proceedBlockedReason ? 'none' : 'auto' }}
               onClick={() => void onProceed()}
             >
+              {saving && <span className="spinner-border spinner-border-sm me-1" aria-hidden="true" />}
               {t(saving ? 'Saving vehicle parameters…' : 'Save & Proceed')}
             </button>
           </span>
@@ -115,15 +111,15 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
         className="tuning-workflow__grid"
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(330px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
           gap: '1.25rem',
           alignItems: 'stretch',
         }}
       >
         {/* Column 1: Goal & Environment */}
-        <div className="glass-panel p-3 d-flex flex-column gap-3">
+        <section className="glass-panel p-3 d-flex flex-column gap-3">
           <div className="workspace-panel-header border-bottom pb-2 d-flex justify-content-between align-items-center gap-2 flex-wrap">
-            <span className="workspace-section-heading fw-bold fs-6">{t('Goal & Environment')}</span>
+            <h4 className="workspace-section-heading fw-bold fs-6 mb-0">{t('Goal & Environment')}</h4>
             <span className="badge text-bg-primary">{t('Setup Prior')}</span>
           </div>
 
@@ -135,7 +131,6 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
               value={selectedRaceGoal}
               onChange={(e) => setSelectedRaceGoal(e.target.value)}
               className="form-select form-select-sm"
-              style={selectStyle}
             >
               <option value="Road">{t('Road / Circuit')}</option>
               <option value="Drift">{t('Drift')}</option>
@@ -154,7 +149,6 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
               value={season}
               onChange={(e) => setSeason(e.target.value as Season)}
               className="form-select form-select-sm"
-              style={selectStyle}
             >
               <option value="Summer">{t('Summer')} (-{seasonalPressure.value.toFixed(2)} {seasonalPressure.label})</option>
               <option value="Autumn">{t('Autumn')} (-{seasonalPressure.value.toFixed(2)} {seasonalPressure.label})</option>
@@ -166,10 +160,8 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
           {selectedRaceGoal === 'Rally' && <RallyProfileSetup value={carParams?.rallyProfile} onChange={value => updateParam('rallyProfile', value)} />}
 
           {selectedRaceGoal === 'Road' && (
-            <div className="p-2 rounded border bg-body-tertiary d-flex justify-content-between align-items-center">
-              <div>
-                <div className="fs-7 fw-semibold text-primary">{t('Aero Efficiency (E)')}</div>
-              </div>
+            <div className="p-2 rounded border bg-body-tertiary d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <label htmlFor="step1-aeroEfficiency" className="fs-7 fw-semibold text-body mb-0">{t('Aero Efficiency (E)')}</label>
               <div style={{ width: '90px' }}>
                 <DecimalInput
                   id="step1-aeroEfficiency"
@@ -184,17 +176,17 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
               </div>
             </div>
           )}
-        </div>
+        </section>
 
         {/* Column 2: Powertrain & Drivetrain */}
-        <div className="glass-panel p-3 d-flex flex-column gap-3">
+        <section className="glass-panel p-3 d-flex flex-column gap-3">
           <div className="workspace-panel-header border-bottom pb-2 d-flex justify-content-between align-items-center gap-2 flex-wrap">
-            <span className="workspace-section-heading fw-bold fs-6">{t('Core Physics & Drivetrain')}</span>
+            <h4 className="workspace-section-heading fw-bold fs-6 mb-0">{t('Core Physics & Drivetrain')}</h4>
             <span className="badge text-bg-secondary">{t('Vehicle Specs')}</span>
           </div>
 
           <div className="d-flex flex-column gap-2">
-            <div className="d-flex justify-content-between align-items-center">
+            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
               <label htmlFor="step1-weight" className="text-body-secondary fs-7 mb-0">{t('Weight')} ({settings.units.weight})</label>
               <div style={{ width: '130px' }}>
                 <DecimalInput
@@ -210,7 +202,7 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
               </div>
             </div>
 
-            <div className="d-flex justify-content-between align-items-center">
+            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
               <label htmlFor="step1-weight_distribution" className="text-body-secondary fs-7 mb-0">{t('Weight Distribution')} (%)</label>
               <div style={{ width: '130px' }}>
                 <DecimalInput
@@ -226,15 +218,14 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
               </div>
             </div>
 
-            <div className="d-flex justify-content-between align-items-center">
+            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
               <label htmlFor="step1-drivetrain" className="text-body-secondary fs-7 mb-0">{t('Drivetrain')}</label>
-              <div style={{ width: '130px' }}>
+              <div style={{ width: 'min(100%, 190px)' }}>
                 <select
                   id="step1-drivetrain"
                   value={carParams?.drivetrain || 'RWD'}
                   onChange={(e) => updateParam('drivetrain', e.target.value)}
                   className="form-select form-select-sm"
-                  style={selectStyle}
                 >
                   <option value="FWD">{t('FWD')}</option>
                   <option value="RWD">{t('RWD')}</option>
@@ -248,7 +239,7 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
 
             <EvModeSwitch t={t} checked={carParams?.isElectric === true} onChange={value => updateParam('isElectric', value)} />
             <TransmissionSetup t={t} value={carParams?.transmission} onChange={value => updateParam('transmission', value)} />
-            {!carParams?.isElectric && !usesCvt(carParams) && <div className="d-flex justify-content-between align-items-center">
+            {!carParams?.isElectric && !usesCvt(carParams) && <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
               <label htmlFor="step1-adjustability" className="text-body-secondary fs-7 mb-0">{t('Gears Count')}</label>
               <div style={{ width: '130px' }}>
                 <DecimalInput
@@ -264,15 +255,14 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
               </div>
             </div>}
 
-            <div className="d-flex justify-content-between align-items-center">
+            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
               <label htmlFor="step1-induction" className="text-body-secondary fs-7 mb-0">{t('Induction Type')}</label>
-              <div style={{ width: '130px' }}>
+              <div style={{ width: 'min(100%, 190px)' }}>
                 <select
                   id="step1-induction"
                   value={carParams?.induction || 'NA'}
                   onChange={(e) => updateParam('induction', e.target.value)}
                   className="form-select form-select-sm"
-                  style={selectStyle}
                 >
                   <option value="NA">{t('Naturally Aspirated (NA)')}</option>
                   <option value="Supercharger">{t('Supercharger')}</option>
@@ -282,7 +272,7 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
               </div>
             </div>
 
-            <div className="d-flex justify-content-between align-items-center">
+            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
               <label htmlFor="step1-maxHp" className="text-body-secondary fs-7 mb-0">{t('Max Power')} ({displayPower(0).label})</label>
               <div style={{ width: '130px' }}>
                 <DecimalInput
@@ -298,7 +288,7 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
               </div>
             </div>
 
-            <div className="d-flex justify-content-between align-items-center">
+            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
               <label htmlFor="step1-maxTorque" className="text-body-secondary fs-7 mb-0">{t('Max Torque')} ({convertTorque(0).label})</label>
               <div style={{ width: '130px' }}>
                 <DecimalInput
@@ -316,7 +306,7 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
 
             {!measuredEngineInputs && (
               <>
-                <div className="d-flex justify-content-between align-items-center">
+                <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
                   <label htmlFor="step1-maxHpRpm" className="text-body-secondary fs-7 mb-0">{t('Max HP RPM (rpm)')}</label>
                   <div style={{ width: '130px' }}>
                     <DecimalInput
@@ -330,7 +320,7 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
                   </div>
                 </div>
 
-                <div className="d-flex justify-content-between align-items-center">
+                <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
                   <label htmlFor="step1-maxTorqueRpm" className="text-body-secondary fs-7 mb-0">{t('Max Torque RPM (rpm)')}</label>
                   <div style={{ width: '130px' }}>
                     <DecimalInput
@@ -347,21 +337,19 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
             )}
           </div>
 
-        </div>
+        </section>
 
         {/* Column 3: Chassis Limits & Tires */}
-        <div className="glass-panel p-3 d-flex flex-column gap-3">
+        <section className="glass-panel p-3 d-flex flex-column gap-3">
           <div className="workspace-panel-header border-bottom pb-2 d-flex justify-content-between align-items-center gap-2 flex-wrap">
-            <span className="workspace-section-heading fw-bold fs-6">{t('Suspension & Tires')}</span>
+            <h4 className="workspace-section-heading fw-bold fs-6 mb-0">{t('Suspension & Tires')}</h4>
 
           </div>
 
           <div className="d-flex flex-column gap-2">
             {/* Front Spring Range */}
-            <div>
-              <div className="d-flex justify-content-between align-items-center mb-1">
-                <label className="text-body-secondary fs-8 mb-0">{t('Front Spring Range')} ({convertSpringRate(1).label})</label>
-              </div>
+            <fieldset className="border-0 p-0 m-0">
+              <legend className="text-body fw-semibold fs-8 mb-1 float-none w-auto px-0" style={legendStyle}>{t('Front Spring Range')} ({convertSpringRate(1).label})</legend>
               <div className="d-flex align-items-center gap-2">
                 <div className="flex-grow-1">
                   <DecimalInput
@@ -374,7 +362,7 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
                     placeholder={t('Min')}
                   />
                 </div>
-                <span className="text-body-secondary fs-7">-</span>
+                <span className="text-body-secondary fs-7" aria-hidden="true">-</span>
                 <div className="flex-grow-1">
                   <DecimalInput
                     id="step1-spring_front_max"
@@ -387,13 +375,11 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
                   />
                 </div>
               </div>
-            </div>
+            </fieldset>
 
             {/* Rear Spring Range */}
-            <div>
-              <div className="d-flex justify-content-between align-items-center mb-1">
-                <label className="text-body-secondary fs-8 mb-0">{t('Rear Spring Range')} ({convertSpringRate(1).label})</label>
-              </div>
+            <fieldset className="border-0 p-0 m-0">
+              <legend className="text-body fw-semibold fs-8 mb-1 float-none w-auto px-0" style={legendStyle}>{t('Rear Spring Range')} ({convertSpringRate(1).label})</legend>
               <div className="d-flex align-items-center gap-2">
                 <div className="flex-grow-1">
                   <DecimalInput
@@ -406,7 +392,7 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
                     placeholder={t('Min')}
                   />
                 </div>
-                <span className="text-body-secondary fs-7">-</span>
+                <span className="text-body-secondary fs-7" aria-hidden="true">-</span>
                 <div className="flex-grow-1">
                   <DecimalInput
                     id="step1-spring_rear_max"
@@ -419,13 +405,11 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
                   />
                 </div>
               </div>
-            </div>
+            </fieldset>
 
             {/* Front Height Range */}
-            <div>
-              <div className="d-flex justify-content-between align-items-center mb-1">
-                <label className="text-body-secondary fs-8 mb-0">{t('Front Height Range')} ({convertHeight(1).label})</label>
-              </div>
+            <fieldset className="border-0 p-0 m-0">
+              <legend className="text-body fw-semibold fs-8 mb-1 float-none w-auto px-0" style={legendStyle}>{t('Front Height Range')} ({convertHeight(1).label})</legend>
               <div className="d-flex align-items-center gap-2">
                 <div className="flex-grow-1">
                   <DecimalInput
@@ -438,7 +422,7 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
                     placeholder={t('Min')}
                   />
                 </div>
-                <span className="text-body-secondary fs-7">-</span>
+                <span className="text-body-secondary fs-7" aria-hidden="true">-</span>
                 <div className="flex-grow-1">
                   <DecimalInput
                     id="step1-height_front_max"
@@ -451,13 +435,11 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
                   />
                 </div>
               </div>
-            </div>
+            </fieldset>
 
             {/* Rear Height Range */}
-            <div>
-              <div className="d-flex justify-content-between align-items-center mb-1">
-                <label className="text-body-secondary fs-8 mb-0">{t('Rear Height Range')} ({convertHeight(1).label})</label>
-              </div>
+            <fieldset className="border-0 p-0 m-0">
+              <legend className="text-body fw-semibold fs-8 mb-1 float-none w-auto px-0" style={legendStyle}>{t('Rear Height Range')} ({convertHeight(1).label})</legend>
               <div className="d-flex align-items-center gap-2">
                 <div className="flex-grow-1">
                   <DecimalInput
@@ -470,7 +452,7 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
                     placeholder={t('Min')}
                   />
                 </div>
-                <span className="text-body-secondary fs-7">-</span>
+                <span className="text-body-secondary fs-7" aria-hidden="true">-</span>
                 <div className="flex-grow-1">
                   <DecimalInput
                     id="step1-height_rear_max"
@@ -483,11 +465,11 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
                   />
                 </div>
               </div>
-            </div>
+            </fieldset>
 
             {['Road', 'Rally'].includes(selectedRaceGoal) ? <OptionalAeroInputs value={carParams} onChange={updateParam} /> : <>
             {/* Downforce */}
-            <div className="d-flex justify-content-between align-items-center">
+            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
               <label htmlFor="step1-aero_downforce_front" className="text-body-secondary fs-8 mb-0">{t('Front Downforce')} ({convertForce(0).label})</label>
               <div className="d-flex gap-2 align-items-center">
                 <div style={{ width: '90px' }}>
@@ -500,10 +482,12 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
                     precision={1}
                   />
                 </div>
-                <label className="form-check-label fs-8 text-body-secondary d-flex align-items-center gap-1 cursor-pointer">
+                <label htmlFor="step1-aero_downforce_front_auto" className="form-check-label fs-8 text-body-secondary d-flex align-items-center gap-1" style={{ cursor: 'pointer' }}>
                   <input
+                    id="step1-aero_downforce_front_auto"
                     type="checkbox"
                     className="form-check-input mt-0"
+                    style={{ cursor: 'pointer' }}
                     aria-label={`${t('Front Downforce')} — ${t('Auto')}`}
                     checked={isFrontAutoAero}
                     onChange={(e) => updateParam('aero_downforce_front', e.target.checked ? null : 50)}
@@ -513,7 +497,7 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
               </div>
             </div>
 
-            <div className="d-flex justify-content-between align-items-center">
+            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
               <label htmlFor="step1-aero_downforce_rear" className="text-body-secondary fs-8 mb-0">{t('Rear Downforce')} ({convertForce(0).label})</label>
               <div className="d-flex gap-2 align-items-center">
                 <div style={{ width: '90px' }}>
@@ -526,10 +510,12 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
                     precision={1}
                   />
                 </div>
-                <label className="form-check-label fs-8 text-body-secondary d-flex align-items-center gap-1 cursor-pointer">
+                <label htmlFor="step1-aero_downforce_rear_auto" className="form-check-label fs-8 text-body-secondary d-flex align-items-center gap-1" style={{ cursor: 'pointer' }}>
                   <input
+                    id="step1-aero_downforce_rear_auto"
                     type="checkbox"
                     className="form-check-input mt-0"
+                    style={{ cursor: 'pointer' }}
                     aria-label={`${t('Rear Downforce')} — ${t('Auto')}`}
                     checked={isRearAutoAero}
                     onChange={(e) => updateParam('aero_downforce_rear', e.target.checked ? null : 50)}
@@ -542,9 +528,9 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
             </>}
 
             {/* Front Tire Specs */}
-            <div>
-              <label className="text-body-secondary fs-8 mb-1 d-block">{t('Front Tire (Width mm / % R in)')}</label>
-              <div className="d-flex align-items-center gap-1">
+            <fieldset className="border-0 p-0 m-0">
+              <legend className="text-body fw-semibold fs-8 mb-1 float-none w-auto px-0" style={legendStyle}>{t('Front Tire (Width mm / % R in)')}</legend>
+              <div className="d-flex flex-wrap align-items-center gap-1">
                 <div style={{ width: '80px' }}>
                   <DecimalInput
                     id="step1-frontTireWidth"
@@ -555,7 +541,7 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
                     placeholder="245"
                   />
                 </div>
-                <span className="text-body-secondary fs-7">/</span>
+                <span className="text-body-secondary fs-7" aria-hidden="true">/</span>
                 <div style={{ width: '60px' }}>
                   <DecimalInput
                     id="step1-frontTireAspect"
@@ -566,7 +552,7 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
                     placeholder="40"
                   />
                 </div>
-                <span className="text-body-secondary fs-7">R</span>
+                <span className="text-body-secondary fs-7" aria-hidden="true">R</span>
                 <div style={{ width: '60px' }}>
                   <DecimalInput
                     id="step1-frontTireRim"
@@ -578,12 +564,12 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
                   />
                 </div>
               </div>
-            </div>
+            </fieldset>
 
             {/* Rear Tire Specs */}
-            <div>
-              <label className="text-body-secondary fs-8 mb-1 d-block">{t('Rear Tire (Width mm / % R in)')}</label>
-              <div className="d-flex align-items-center gap-1">
+            <fieldset className="border-0 p-0 m-0">
+              <legend className="text-body fw-semibold fs-8 mb-1 float-none w-auto px-0" style={legendStyle}>{t('Rear Tire (Width mm / % R in)')}</legend>
+              <div className="d-flex flex-wrap align-items-center gap-1">
                 <div style={{ width: '80px' }}>
                   <DecimalInput
                     id="step1-rearTireWidth"
@@ -594,7 +580,7 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
                     placeholder="245"
                   />
                 </div>
-                <span className="text-body-secondary fs-7">/</span>
+                <span className="text-body-secondary fs-7" aria-hidden="true">/</span>
                 <div style={{ width: '60px' }}>
                   <DecimalInput
                     id="step1-rearTireAspect"
@@ -605,7 +591,7 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
                     placeholder="40"
                   />
                 </div>
-                <span className="text-body-secondary fs-7">R</span>
+                <span className="text-body-secondary fs-7" aria-hidden="true">R</span>
                 <div style={{ width: '60px' }}>
                   <DecimalInput
                     id="step1-rearTireRim"
@@ -617,10 +603,10 @@ export const Step1GoalSetup: React.FC<Step1GoalSetupProps> = ({
                   />
                 </div>
               </div>
-            </div>
+            </fieldset>
 
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );

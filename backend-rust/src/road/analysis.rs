@@ -10,25 +10,10 @@ fn point_time(p: &Value) -> Option<f64> {
         .map(|x| x / 1000.0)
         .or_else(|| num(p.get("time")))
 }
-fn wheel_values<'a>(p: &'a Value, field: &str) -> Option<&'a [Value]> {
-    let a = p.get(field).and_then(Value::as_array).or_else(|| {
-        (field == "NormalizedSuspensionTravel")
-            .then(|| p.get("SuspTravel"))
-            .flatten()
-            .and_then(Value::as_array)
-    });
-    a.map(Vec::as_slice)
-}
-fn wheel_value(values: Option<&[Value]>, i: usize) -> Option<f64> {
-    num(values.and_then(|values| values.get(i)))
-}
-fn driving(p: &Value) -> bool {
-    num(p.get("SpeedMetersPerSecond")).is_some_and(|x| x > 2.0)
-}
-fn weights<'a>(points: impl Iterator<Item = &'a Value>) -> (Vec<f64>, Value) {
+fn weights(points: impl Iterator<Item = (Option<f64>, bool)>) -> (Vec<f64>, Value) {
     let mut w = Vec::new();
     let (mut gaps, mut dup, mut reg, mut miss) = (0.0, 0, 0, 0);
-    let mut previous: Option<&Value> = None;
+    let mut previous: Option<(Option<f64>, bool)> = None;
     let mut count = 0;
     for point in points {
         count += 1;
@@ -36,8 +21,7 @@ fn weights<'a>(points: impl Iterator<Item = &'a Value>) -> (Vec<f64>, Value) {
             previous = Some(point);
             continue;
         };
-        let (a, b) = (point_time(previous_point), point_time(point));
-        let (Some(a), Some(b)) = (a, b) else {
+        let (Some(a), Some(b)) = (previous_point.0, point.0) else {
             miss += 1;
             w.push(0.0);
             previous = Some(point);
@@ -53,7 +37,7 @@ fn weights<'a>(points: impl Iterator<Item = &'a Value>) -> (Vec<f64>, Value) {
         } else if d > 0.5 {
             gaps += d;
             w.push(0.0);
-        } else if driving(previous_point) && driving(point) {
+        } else if previous_point.1 && point.1 {
             w.push(d);
         } else {
             w.push(0.0);
@@ -135,7 +119,57 @@ fn events(
     json!({"count":if valid>0.0{json!(count)}else{Value::Null},"seconds":if valid>0.0{json!(total)}else{Value::Null},"longestSeconds":if valid>0.0{json!(longest)}else{Value::Null},"observedSeconds":valid})
 }
 pub fn summarize_road_observations(points: &[Value]) -> Value {
-    let (w, q) = weights(points.iter());
+    let n = points.len();
+    let (mut td, mut lap_rows) = (Vec::with_capacity(n), Vec::with_capacity(n));
+    let mut channel_vals: [Vec<Option<f64>>; 13] = std::array::from_fn(|_| Vec::with_capacity(n));
+    let [mut tc, mut travel, mut slip, mut angle]: [[Vec<Option<f64>>; 4]; 4] =
+        std::array::from_fn(|_| std::array::from_fn(|_| Vec::with_capacity(n)));
+    // [PERF] Single object scan for channels, wheels, timing weights, and lap metadata.
+    for point in points {
+        let (mut ts_ms, mut t_rel, mut lap, mut curr, mut last) = (None, None, None, None, None);
+        let (mut row, mut wh) = ([None; 13], [None; 5]);
+        for (key, value) in point.as_object().into_iter().flatten() {
+            match key.as_str() {
+                "SpeedMetersPerSecond" => row[0] = num(Some(value)),
+                "CurrentEngineRpm" => row[1] = num(Some(value)),
+                "PowerWatts" => row[2] = num(Some(value)),
+                "TorqueNewtons" => row[3] = num(Some(value)),
+                "AccelerationX" => row[4] = num(Some(value)),
+                "AccelerationY" => row[5] = num(Some(value)),
+                "AccelerationZ" => row[6] = num(Some(value)),
+                "AngularVelocityY" => row[7] = num(Some(value)),
+                "AccelInput" => row[8] = num(Some(value)),
+                "BrakeInput" => row[9] = num(Some(value)),
+                "SteerInput" => row[10] = num(Some(value)),
+                "ClutchInput" => row[11] = num(Some(value)),
+                "HandBrakeInput" => row[12] = num(Some(value)),
+                "TimestampMS" => ts_ms = num(Some(value)),
+                "time" => t_rel = num(Some(value)),
+                "LapNumber" => lap = num(Some(value)),
+                "CurrentLap" => curr = num(Some(value)),
+                "LastLap" => last = num(Some(value)),
+                "TireTemp" => wh[0] = value.as_array(),
+                "NormalizedSuspensionTravel" => wh[1] = value.as_array(),
+                "SuspTravel" => wh[2] = value.as_array(),
+                "TireSlipRatio" => wh[3] = value.as_array(),
+                "TireSlipAngle" => wh[4] = value.as_array(),
+                _ => {}
+            }
+        }
+        for i in 0..4 {
+            tc[i].push(num(wh[0].and_then(|a| a.get(i))).map(|x| (x - 32.0) * 5.0 / 9.0));
+            travel[i].push(num(wh[1].or(wh[2]).and_then(|a| a.get(i))));
+            slip[i].push(num(wh[3].and_then(|a| a.get(i))));
+            angle[i].push(num(wh[4].and_then(|a| a.get(i))));
+        }
+        for i in 0..13 {
+            channel_vals[i].push(row[i]);
+        }
+        let t = ts_ms.map(|x| x / 1000.0).or(t_rel);
+        td.push((t, row[0].is_some_and(|x| x > 2.0)));
+        lap_rows.push([lap, curr, last, t, row[0]]);
+    }
+    let (w, q) = weights(td.into_iter());
     let initial = w.iter().position(|x| *x > 0.0);
     let total = w.iter().sum::<f64>();
     let edge = 10.0_f64.min(total / 3.0);
@@ -163,60 +197,6 @@ pub fn summarize_road_observations(points: &[Value]) -> Value {
         "ClutchInput",
         "HandBrakeInput",
     ];
-    let active_cap = w.iter().filter(|&&weight| weight > 0.0).count();
-    let mut active_w = Vec::with_capacity(active_cap);
-    let mut channel_vals: [Vec<Option<f64>>; 13] =
-        std::array::from_fn(|_| Vec::with_capacity(active_cap));
-    let mut tc: [Vec<Option<f64>>; 4] = std::array::from_fn(|_| Vec::with_capacity(points.len()));
-    let mut travel: [Vec<Option<f64>>; 4] =
-        std::array::from_fn(|_| Vec::with_capacity(points.len()));
-    let mut slip: [Vec<Option<f64>>; 4] = std::array::from_fn(|_| Vec::with_capacity(points.len()));
-    let mut angle: [Vec<Option<f64>>; 4] =
-        std::array::from_fn(|_| Vec::with_capacity(points.len()));
-    // [PERF] Extract all 13 scalar channels in a single pass over active telemetry objects,
-    // replacing 13 repeated Vec scans and ~130k IndexMap hash lookups per 10k-point summary.
-    for (idx, point) in points.iter().enumerate() {
-        let temperatures = wheel_values(point, "TireTemp");
-        let travels = wheel_values(point, "NormalizedSuspensionTravel");
-        let slips = wheel_values(point, "TireSlipRatio");
-        let angles = wheel_values(point, "TireSlipAngle");
-        for i in 0..4 {
-            tc[i].push(wheel_value(temperatures, i).map(|x| (x - 32.0) * 5.0 / 9.0));
-            travel[i].push(wheel_value(travels, i));
-            slip[i].push(wheel_value(slips, i));
-            angle[i].push(wheel_value(angles, i));
-        }
-        let weight = w.get(idx).copied().unwrap_or(0.0);
-        if weight > 0.0 {
-            active_w.push(weight);
-            let mut row = [None; 13];
-            if let Some(map) = point.as_object() {
-                for (key, value) in map {
-                    let slot = match key.as_str() {
-                        "SpeedMetersPerSecond" => 0,
-                        "CurrentEngineRpm" => 1,
-                        "PowerWatts" => 2,
-                        "TorqueNewtons" => 3,
-                        "AccelerationX" => 4,
-                        "AccelerationY" => 5,
-                        "AccelerationZ" => 6,
-                        "AngularVelocityY" => 7,
-                        "AccelInput" => 8,
-                        "BrakeInput" => 9,
-                        "SteerInput" => 10,
-                        "ClutchInput" => 11,
-                        "HandBrakeInput" => 12,
-                        _ => continue,
-                    };
-                    row[slot] = num(Some(value));
-                }
-            }
-            for (ci, val) in row.into_iter().enumerate() {
-                channel_vals[ci].push(val);
-            }
-        }
-    }
-
     let mut ws = serde_json::Map::new();
     for (i, name) in ["FL", "FR", "RL", "RR"].iter().enumerate() {
         let start = initial.and_then(|j| tc[i][j]);
@@ -228,21 +208,27 @@ pub fn summarize_road_observations(points: &[Value]) -> Value {
     }
     let mut channels = serde_json::Map::new();
     for (ci, f) in CHANNEL_FIELDS.iter().enumerate() {
-        channels.insert(
-            (*f).into(),
-            dist(channel_vals[ci].iter().copied(), &active_w),
-        );
+        channels.insert((*f).into(), dist(channel_vals[ci].iter().copied(), &w));
     }
-    json!({"methodVersion":ROAD_ANALYSIS_VERSION,"sampleCount":points.len(),"quality":q,"wheels":ws,"laps":summarize_laps(points),"channels":channels})
+    json!({"methodVersion":ROAD_ANALYSIS_VERSION,"sampleCount":n,"quality":q,"wheels":ws,"laps":summarize_laps_rows(&lap_rows),"channels":channels})
 }
 
 pub fn summarize_laps(points: &[Value]) -> Vec<Value> {
-    let mut groups = std::collections::BTreeMap::<i64, Vec<&Value>>::new();
+    let f = ["LapNumber", "CurrentLap", "LastLap", "SpeedMetersPerSecond"];
+    let mut rows = Vec::with_capacity(points.len());
+    for p in points {
+        let g = |k| num(p.get(k));
+        rows.push([g(f[0]), g(f[1]), g(f[2]), point_time(p), g(f[3])]);
+    }
+    summarize_laps_rows(&rows)
+}
+fn summarize_laps_rows(rows: &[[Option<f64>; 5]]) -> Vec<Value> {
+    let mut groups = std::collections::BTreeMap::<i64, Vec<(Option<f64>, Option<f64>)>>::new();
     let mut starts = std::collections::HashSet::new();
     let mut times = std::collections::HashMap::new();
     let (mut previous, mut previous_last, mut pending) = (None, None, None);
-    for p in points {
-        let Some(index) = num(p.get("LapNumber"))
+    for &[lap, curr, last, time, speed] in rows {
+        let Some(index) = lap
             .filter(|x| *x >= 0.0 && x.fract() == 0.0)
             .map(|x| x as i64)
         else {
@@ -255,19 +241,19 @@ pub fn summarize_laps(points: &[Value]) -> Vec<Value> {
             pending = (index == previous.unwrap() + 1).then_some(previous.unwrap());
         }
         if let Some(i) = pending {
-            if let Some(last) = num(p.get("LastLap")) {
+            if let Some(last) = last {
                 if last > 0.0 && Some(last) != previous_last {
                     times.insert(i, last);
                     pending = None;
                 }
             }
         }
-        if let Some(last) = num(p.get("LastLap")) {
+        if let Some(last) = last {
             previous_last = Some(last);
         }
         previous = Some(index);
-        groups.entry(index).or_default().push(p);
-        if num(p.get("CurrentLap")).is_some_and(|x| x >= 0.0 && x <= 0.5) {
+        groups.entry(index).or_default().push((time, speed));
+        if curr.is_some_and(|x| x >= 0.0 && x <= 0.5) {
             starts.insert(index);
         }
     }
@@ -275,25 +261,17 @@ pub fn summarize_laps(points: &[Value]) -> Vec<Value> {
         .into_iter()
         .map(|(index, group)| {
             let (mut min_time, mut max_time, mut max_speed) = (None, None, None);
-            for point in &group {
-                if let Some(time) = point_time(point) {
+            for &(time, speed) in &group {
+                if let Some(time) = time {
                     min_time = Some(min_time.map_or(time, |value: f64| value.min(time)));
                     max_time = Some(max_time.map_or(time, |value: f64| value.max(time)));
                 }
-                if let Some(speed) = num(point.get("SpeedMetersPerSecond")) {
+                if let Some(speed) = speed {
                     max_speed = Some(max_speed.map_or(speed * 3.6, |value: f64| value.max(speed * 3.6)));
                 }
             }
-            let (w, quality) = weights(group.iter().copied());
-            let mean = dist(
-                group
-                    .iter()
-                    .map(|p| num(p.get("SpeedMetersPerSecond"))),
-                &w,
-            )
-            .get("mean")
-            .and_then(Value::as_f64)
-            .map(|x| x * 3.6);
+            let (w, quality) = weights(group.iter().map(|&(t, s)| (t, s.is_some_and(|x| x > 2.0))));
+            let mean = dist(group.iter().map(|p| p.1), &w)["mean"].as_f64();
             json!({
                 "lapIndex": index,
                 "lapNumber": index + 1,
@@ -304,7 +282,7 @@ pub fn summarize_laps(points: &[Value]) -> Vec<Value> {
                 "complete": starts.contains(&index) && times.contains_key(&index),
                 "observedSpanSeconds": min_time.zip(max_time).map(|(min, max)| max - min),
                 "maxSpeedKmh": max_speed,
-                "meanSpeedKmh": mean,
+                "meanSpeedKmh": mean.map(|x| x * 3.6),
                 "observedSeconds": quality["observedSeconds"],
                 "gapSeconds": quality["gapSeconds"],
                 "duplicateTimestamps": quality["duplicateTimestamps"],

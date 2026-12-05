@@ -140,3 +140,9 @@
 **學習 (Learning):** 防護不能只限制 `ProfileIo` 背景載入佇列；若記憶體熱快取與關機寫回階段缺乏配額與「實際有效 dyno 變更」閘門，大量偽造 `CarOrdinal` 仍可繞過 `Lookup::Missing` 耗盡記憶體並寫入大量無效預設設定檔，同時應維持 `DynoQualityGateRegistry::observe` 既有條目熱路徑零堆配置。
 **預防 (Prevention):** 凡由未認證 UDP 封包動態觸發建立的記憶體狀態與磁碟自動建檔，皆須強制設上界（`MAX_CACHED_PROFILES`、`DynoQualityGateRegistry::MAX_GATES`、`MAX_UDP_AUTO_CREATED_PROFILES`），並僅於 `IsRaceOn == 1` 且實際觀測到有效 dyno 變更後才標記待存與持久化；顯式 HTTP API 建立與編輯路徑維持不受此 UDP 自動建檔配額限制。
 **署名:** Sentinel as Antigravity
+
+## 2026-12-03 - 未認證 UDP RoadService 無界錄製與時間戳重放 DoS 防禦 (CWE-400 / CWE-770 / CWE-20)
+**漏洞/脆弱點 (Vulnerability):** 後端 UDP 8000 預設綁定本機與所有區網介面且無協定層身分認證，封包會驅動 `backend-rust/src/road/service.rs::RoadService::observe`。在既有實作中，一旦啟用 Road run 錄製，單一工作階段完全沒有樣本數上限（雖然 `comparison.rs` 已定義 `"sample-limit"`），也沒有 `pending` 記憶體批次大小自動沖洗閾值（若背景 `maintain()` 執行間隔間遇高速封包洪泛會直接累積於記憶體），且錄製期間僅檢查 `TimestampMS != latest_timestamp` 而未驗證 32-bit 整數範圍與單調遞增（允許兩個時間戳交替重放或倒退），同時未先過濾無效/過時封包便進入車輛身份比對，讓偽造過時封包能誤觸 `"identity-changed"` 提前終止合法錄製。
+**學習 (Learning):** 與 `RaceRecorder`／`DragRecorder` 相較，`RoadService` 是最後一個直接接收未認證 UDP 遙測並寫入記憶體與 SQLite 的錄製管線；僅靠 `Persistence` 的 64 佇列上限無法防止 `RoadService.pending` 單批次記憶體暴漲或透過長期合法寫入撐爆單次 run 儲存空間。此外，將「時間戳有效性與單調性檢查」置於「身份切換檢查」之前，才能確保重放或畸形封包不會變成合法 run 的遠端中斷開關（Availability DoS）。
+**預防 (Prevention):** 於 `RoadService` 定義 `MAX_RUN_SAMPLES`（200,000）與 `MAX_PENDING_SAMPLES`（512），透過 `set_max_run_samples` 鉗制上限，在 `observe` 驗證 32-bit 整數 `TimestampMS`（`0..=u32::MAX`）、於錄製期間強制 wrapping 單調遞增並先於身份切換檢查擋下無效／過時封包，達 `MAX_PENDING_SAMPLES` 自動非阻塞沖洗、達上限即以 `finish_active("sample-limit")` 安全收尾，並以 `road_service_bounds_security.rs` 補齊回歸驗證。
+**署名:** Sentinel as Antigravity

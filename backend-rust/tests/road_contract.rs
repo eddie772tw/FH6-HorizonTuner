@@ -547,3 +547,43 @@ fn road_summary_and_comparison_projection_preserve_fallback_and_parity() {
         .unwrap();
     assert!(svc.handle("POST", path, Some(&q)).is_err());
 }
+
+#[test]
+fn road_summary_single_pass_preserves_travel_precedence_null_gaps_and_lap_parity() {
+    let pts = vec![
+        // NormalizedSuspensionTravel must beat SuspTravel regardless of JSON key order.
+        json!({"TimestampMS":0,"LapNumber":0,"CurrentLap":0.1,"LastLap":0.0,"SpeedMetersPerSecond":10.0,"SuspTravel":[0.1,0.1,0.1,0.1],"NormalizedSuspensionTravel":[0.6,0.6,0.6,0.6]}),
+        // Non-array NormalizedSuspensionTravel must fall back to SuspTravel; `time` falls back when TimestampMS absent.
+        json!({"time":0.2,"LapNumber":0,"CurrentLap":0.2,"LastLap":0.0,"SpeedMetersPerSecond":10.0,"NormalizedSuspensionTravel":"bad","SuspTravel":[0.3,0.3,0.3,0.3]}),
+        // Lap 1 completes lap 0 via LastLap; following low-speed point gates out the 0.4->0.5 step.
+        json!({"TimestampMS":400,"LapNumber":1,"CurrentLap":0.05,"LastLap":62.5,"SpeedMetersPerSecond":10.0,"NormalizedSuspensionTravel":[0.8,0.8,0.8,0.8]}),
+        json!({"TimestampMS":500,"LapNumber":1,"CurrentLap":0.15,"SpeedMetersPerSecond":1.0,"NormalizedSuspensionTravel":[0.8,0.8,0.8,0.8]}),
+        // Non-object point adds missingTimeIntervals without panicking.
+        Value::Null,
+        // Post-regression lap (1 -> 0) stops lap accumulation while wheels/channels still integrate this step.
+        json!({"TimestampMS":700,"LapNumber":0,"CurrentLap":0.1,"SpeedMetersPerSecond":20.0,"NormalizedSuspensionTravel":[0.9,0.9,0.9,0.9],"AccelerationX":3.0}),
+        json!({"TimestampMS":900,"LapNumber":0,"CurrentLap":0.2,"SpeedMetersPerSecond":20.0,"NormalizedSuspensionTravel":[0.9,0.9,0.9,0.9],"AccelerationX":3.0}),
+    ];
+    let summary = summarize_road_observations(&pts);
+    assert_eq!(summary["laps"], json!(summarize_laps(&pts)));
+    let laps = summary["laps"].as_array().unwrap();
+    assert_eq!(laps.len(), 2);
+    assert_eq!(laps[0]["lapTimeSeconds"], json!(62.5));
+    assert_eq!(laps[0]["complete"], json!(true));
+    assert!((laps[0]["observedSeconds"].as_f64().unwrap() - 0.2).abs() < 1e-9);
+    assert_eq!(summary["quality"]["missingTimeIntervals"], json!(2));
+    assert!((summary["quality"]["observedSeconds"].as_f64().unwrap() - 0.6).abs() < 1e-9);
+    let fl_travel = summary["wheels"]["FL"]["normalizedTravel"]["mean"]
+        .as_f64()
+        .unwrap();
+    // 0.2s * 0.6 + 0.2s * 0.3 + 0.2s * 0.9 -> mean = 0.6 (low-speed and Null steps gated out).
+    assert!((fl_travel - 0.6).abs() < 1e-9);
+    assert!(
+        (summary["channels"]["AccelerationX"]["mean"]
+            .as_f64()
+            .unwrap()
+            - 3.0)
+            .abs()
+            < 1e-9
+    );
+}

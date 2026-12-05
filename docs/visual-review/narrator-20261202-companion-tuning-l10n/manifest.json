@@ -1,0 +1,245 @@
+{
+  "captureDate": "2026-12-02",
+  "components": [
+    "frontend/src/features/companion/CompanionTuning.tsx",
+    "frontend/src/features/companion/CompanionMeasurement.tsx",
+    "frontend/src/features/companion/CompanionResults.tsx"
+  ],
+  "mockedBackend": true,
+  "companionTelemetryStubbed": true,
+  "companionTelemetryStubReason": "origin/main (#737) omits CarParamsProvider in Companion AppProviders while TelemetryView unconditionally calls useCarParams(); stubbed only initial CompanionTelemetry tab so real CompanionApp + Tuning tab render without modifying out-of-scope files.",
+  "cases": [
+    {
+      "name": "default-light-en-us-1280-tuning.png",
+      "core": "default",
+      "mode": "light",
+      "language": "en-us",
+      "width": 1280,
+      "height": 720,
+      "scenario": "results-and-measurement",
+      "innerWidth": 1280,
+      "docScrollWidth": 1280,
+      "contentClientWidth": 1256,
+      "contentScrollWidth": 1256,
+      "horizontalOverflow": false,
+      "alignmentTitle": "Alignment",
+      "engineStats": [
+        "PhaseCollecting",
+        "Samples48",
+        "Accepted1.4 s",
+        "Bins1",
+        "GuidanceOn a clear straight, hold full throttle in one gear to record engine output.",
+        "Peak power386272.0 W @ 8500 rpm",
+        "Peak torque465.0 Nm @ 6300 rpm"
+      ],
+      "alertText": null,
+      "gearingText": "GearingFinal drive3.720 ratioGear 13.410 ratioGear 22.380 ratioGear 31.790 ratioGear 41.420 ratioGear 51.170 ratioGear 60.990 ratioDriven tire axle: Rear · Reference RPM: 8500 RPM",
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4192/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4192/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8538:65)"
+      ]
+    },
+    {
+      "name": "default-dark-zh-tw-1280-tuning.png",
+      "core": "default",
+      "mode": "dark",
+      "language": "zh-tw",
+      "width": 1280,
+      "height": 720,
+      "scenario": "results-and-measurement",
+      "innerWidth": 1280,
+      "docScrollWidth": 1280,
+      "contentClientWidth": 1256,
+      "contentScrollWidth": 1256,
+      "horizontalOverflow": false,
+      "alignmentTitle": "定位設定",
+      "engineStats": [
+        "階段收集中",
+        "樣本48",
+        "已採納1.4 s",
+        "取樣區間1",
+        "引導提示在空曠直線保持同一檔全油門，記錄引擎輸出。",
+        "峰值馬力386272.0 W @ 8500 rpm",
+        "峰值扭力465.0 Nm @ 6300 rpm"
+      ],
+      "alertText": null,
+      "gearingText": "齒輪比終傳比3.720 齒比第 1 檔3.410 齒比第 2 檔2.380 齒比第 3 檔1.790 齒比第 4 檔1.420 齒比第 5 檔1.170 齒比第 6 檔0.990 齒比採用驅動輪軸: 後輪 · 參考轉速: 8500 RPM",
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4192/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4192/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8538:65)"
+      ]
+    },
+    {
+      "name": "swiss-light-ja-jp-1280-tuning.png",
+      "core": "swiss",
+      "mode": "light",
+      "language": "ja-jp",
+      "width": 1280,
+      "height": 720,
+      "scenario": "results-and-measurement",
+      "innerWidth": 1280,
+      "docScrollWidth": 1280,
+      "contentClientWidth": 1256,
+      "contentScrollWidth": 1256,
+      "horizontalOverflow": false,
+      "alignmentTitle": "アライメント",
+      "engineStats": [
+        "フェーズ収集中",
+        "サンプル数48",
+        "有効時間1.4 s",
+        "ビン数1",
+        "ガイダンス見通しの良い直線で 1 つのギアを保ち、全開加速してエンジン出力を記録してください。",
+        "最高出力386272.0 W @ 8500 rpm",
+        "最大トルク465.0 Nm @ 6300 rpm"
+      ],
+      "alertText": null,
+      "gearingText": "ギア比ファイナルドライブ3.720 比1 速3.410 比2 速2.380 比3 速1.790 比4 速1.420 比5 速1.170 比6 速0.990 比使用する駆動輪軸: リア · 基準回転数: 8500 RPM",
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4192/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4192/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8538:65)"
+      ]
+    },
+    {
+      "name": "swiss-dark-ja-jp-1280-validation.png",
+      "core": "swiss",
+      "mode": "dark",
+      "language": "ja-jp",
+      "width": 1280,
+      "height": 720,
+      "scenario": "draft-validation",
+      "innerWidth": 1280,
+      "docScrollWidth": 1280,
+      "contentClientWidth": 1256,
+      "contentScrollWidth": 1256,
+      "horizontalOverflow": false,
+      "alignmentTitle": "アライメント",
+      "engineStats": [
+        "フェーズ収集中",
+        "サンプル数48",
+        "有効時間1.4 s",
+        "ビン数1",
+        "ガイダンス見通しの良い直線で 1 つのギアを保ち、全開加速してエンジン出力を記録してください。",
+        "最高出力386272.0 W @ 8500 rpm",
+        "最大トルク465.0 Nm @ 6300 rpm"
+      ],
+      "alertText": "重量 (kg) は空欄にできません。値を入力するか、ドラフトを破棄してください。",
+      "gearingText": "ギア比ギア比を計算するには有効なエンジン測定を完了してください。現在のフェーズ：収集中。",
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4192/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4192/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8538:65)"
+      ]
+    },
+    {
+      "name": "rhine-lab-light-zh-tw-1280-gearing-pending.png",
+      "core": "rhine-lab",
+      "mode": "light",
+      "language": "zh-tw",
+      "width": 1280,
+      "height": 720,
+      "scenario": "gearing-pending",
+      "innerWidth": 1280,
+      "docScrollWidth": 1280,
+      "contentClientWidth": 1256,
+      "contentScrollWidth": 1256,
+      "horizontalOverflow": false,
+      "alignmentTitle": "定位設定",
+      "engineStats": [
+        "階段收集中",
+        "樣本48",
+        "已採納1.4 s",
+        "取樣區間1",
+        "引導提示在空曠直線保持同一檔全油門，記錄引擎輸出。",
+        "峰值馬力386272.0 W @ 8500 rpm",
+        "峰值扭力465.0 Nm @ 6300 rpm"
+      ],
+      "alertText": null,
+      "gearingText": "齒輪比請先完成有效的引擎測量以計算齒輪比。目前階段：收集中。",
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4192/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4192/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8538:65)"
+      ]
+    },
+    {
+      "name": "rhine-lab-dark-ja-jp-1280-tuning.png",
+      "core": "rhine-lab",
+      "mode": "dark",
+      "language": "ja-jp",
+      "width": 1280,
+      "height": 720,
+      "scenario": "results-and-measurement",
+      "innerWidth": 1280,
+      "docScrollWidth": 1280,
+      "contentClientWidth": 1256,
+      "contentScrollWidth": 1256,
+      "horizontalOverflow": false,
+      "alignmentTitle": "アライメント",
+      "engineStats": [
+        "フェーズ収集中",
+        "サンプル数48",
+        "有効時間1.4 s",
+        "ビン数1",
+        "ガイダンス見通しの良い直線で 1 つのギアを保ち、全開加速してエンジン出力を記録してください。",
+        "最高出力386272.0 W @ 8500 rpm",
+        "最大トルク465.0 Nm @ 6300 rpm"
+      ],
+      "alertText": null,
+      "gearingText": "ギア比ファイナルドライブ3.720 比1 速3.410 比2 速2.380 比3 速1.790 比4 速1.420 比5 速1.170 比6 速0.990 比使用する駆動輪軸: リア · 基準回転数: 8500 RPM",
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4192/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4192/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8538:65)"
+      ]
+    },
+    {
+      "name": "default-dark-zh-tw-390-mobile.png",
+      "core": "default",
+      "mode": "dark",
+      "language": "zh-tw",
+      "width": 390,
+      "height": 844,
+      "scenario": "results-and-measurement",
+      "innerWidth": 390,
+      "docScrollWidth": 390,
+      "contentClientWidth": 366,
+      "contentScrollWidth": 366,
+      "horizontalOverflow": false,
+      "alignmentTitle": "定位設定",
+      "engineStats": [
+        "階段收集中",
+        "樣本48",
+        "已採納1.4 s",
+        "取樣區間1",
+        "引導提示在空曠直線保持同一檔全油門，記錄引擎輸出。",
+        "峰值馬力386272.0 W @ 8500 rpm",
+        "峰值扭力465.0 Nm @ 6300 rpm"
+      ],
+      "alertText": null,
+      "gearingText": "齒輪比終傳比3.720 齒比第 1 檔3.410 齒比第 2 檔2.380 齒比第 3 檔1.790 齒比第 4 檔1.420 齒比第 5 檔1.170 齒比第 6 檔0.990 齒比採用驅動輪軸: 後輪 · 參考轉速: 8500 RPM",
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4192/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4192/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8538:65)"
+      ]
+    },
+    {
+      "name": "default-dark-ja-jp-320-narrow.png",
+      "core": "default",
+      "mode": "dark",
+      "language": "ja-jp",
+      "width": 320,
+      "height": 800,
+      "scenario": "results-and-measurement",
+      "innerWidth": 320,
+      "docScrollWidth": 320,
+      "contentClientWidth": 296,
+      "contentScrollWidth": 296,
+      "horizontalOverflow": false,
+      "alignmentTitle": "アライメント",
+      "engineStats": [
+        "フェーズ収集中",
+        "サンプル数48",
+        "有効時間1.4 s",
+        "ビン数1",
+        "ガイダンス見通しの良い直線で 1 つのギアを保ち、全開加速してエンジン出力を記録してください。",
+        "最高出力386272.0 W @ 8500 rpm",
+        "最大トルク465.0 Nm @ 6300 rpm"
+      ],
+      "alertText": null,
+      "gearingText": "ギア比ファイナルドライブ3.720 比1 速3.410 比2 速2.380 比3 速1.790 比4 速1.420 比5 速1.170 比6 速0.990 比使用する駆動輪軸: リア · 基準回転数: 8500 RPM",
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4192/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4192/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4192/node_modules/.vite/deps/react-dom_client.js?v=4fbaf86b:8538:65)"
+      ]
+    }
+  ]
+}
