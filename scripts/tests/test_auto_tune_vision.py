@@ -9,10 +9,28 @@ from unittest.mock import patch
 from scripts.auto_tune.collect import _read_card
 from scripts.auto_tune.shop import forced_induction, read_tire_size, tire_size
 from scripts.auto_tune.slider_digits import read_number
-from scripts.auto_tune.vision import _majority_value, _number, read_tuning_page
+from scripts.auto_tune.sliders import verify_car
+from scripts.auto_tune.vision import (
+    _majority_value,
+    _number,
+    identity,
+    read_tuning_page,
+)
 
 
 class ShopReadings(unittest.TestCase):
+    def test_vehicle_header_merged_spaces_preserves_exact_identity(self):
+        for raw in ("2003HondaS2000", "2003 Honda S2000", "2003  Honda S2000"):
+            with self.subTest(raw=raw):
+                verify_car({"car": identity(raw)}, {"carName": "2003 Honda S2000"})
+        for raw in ("2003", "20031234", "12003HondaS2000", "Honda S2000"):
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                identity(raw)
+        with self.assertRaises(RuntimeError):
+            verify_car(
+                {"car": identity("2009HondaS2000")}, {"carName": "2003 Honda S2000"}
+            )
+
     def test_ocr_majority_resolves_glyph_conflicts_without_a_veto(self):
         # Cadillac XTS AWD center differential: actual 65%, glyph incorrectly 85%.
         for narrow, wide, glyph, expected in [
