@@ -226,3 +226,61 @@ fn ev_batch_preserves_ordering_and_mid_batch_blocking_parity_with_advance() {
     .unwrap();
     assert_eq!(already_blocked["state"], batched["state"]);
 }
+#[test]
+fn ev_measurement_guards_welford_overflow_curve_mean_and_missing_gear_since() {
+    let run_batch = |state: &Value, frames: Vec<Value>| {
+        batch(&json!({"schemaVersion":"ev-batch/v1","state":state,"frames":frames}))
+    };
+    let gear_of =
+        |s: &Value| serde_json::from_value::<EvGearMeasurement>(s["gears"][0].clone()).unwrap();
+    let (base, one) = (
+        advance(&initial("3445"), &frame(0)),
+        advance(&advance(&initial("3445"), &frame(0)), &frame(350)),
+    );
+    for tiny in [1e-320, 1e-200] {
+        let mut f = frame(400);
+        f["WheelRotationSpeed"] = json!([tiny, tiny, 65.0, 65.0]);
+        let next = advance(&one, &f);
+        let g = gear_of(&next);
+        assert_eq!(
+            [g.rpm_per_kmh.count, g.front_ratio.count, g.rear_ratio.count],
+            [1; 3]
+        );
+        assert!(
+            g.front_ratio.mean.is_finite()
+                && g.front_ratio.m2.is_finite()
+                && run_batch(&next, vec![]).is_ok()
+        );
+    }
+    let mut huge = frame(400);
+    (huge["SpeedMetersPerSecond"], huge["WheelRotationSpeed"]) =
+        (json!(1e308), json!([1e308, 1e308, 1e308, 1e308]));
+    let gh = gear_of(&advance(&one, &huge));
+    assert_eq!(
+        [
+            gh.rpm_per_kmh.count,
+            gh.front_ratio.count,
+            gh.rear_ratio.count
+        ],
+        [2; 3]
+    );
+    assert!(gh.rpm_per_kmh.mean > 0.0 && gh.front_ratio.mean > 0.0 && gh.rear_ratio.mean > 0.0);
+    let (mut p1, mut p2) = (frame(350), frame(400));
+    for p in [&mut p1, &mut p2] {
+        (p["PowerWatts"], p["TorqueNewtons"]) = (json!(1e308), json!(1e308));
+    }
+    let gb = gear_of(&run_batch(&base, vec![p1, p2]).unwrap()["state"]);
+    assert!(gb.curve[0].power_watts.is_finite() && gb.curve[0].torque_newtons.is_finite());
+    let mut no_since = base;
+    no_since.as_object_mut().unwrap().remove("gearSince");
+    assert!(
+        run_batch(&no_since, vec![frame(350)]).unwrap()["state"]["gears"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    let mut zero_max = one;
+    zero_max["gears"][0]["reportedMaxRpm"] = json!(0.0);
+    assert_eq!(advance(&zero_max, &frame(400))["status"], "blocked");
+    assert_eq!(advance(&json!(null), &frame(0)), json!(null));
+}

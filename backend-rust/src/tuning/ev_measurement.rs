@@ -7,11 +7,31 @@ fn n(v: &Value, k: &str) -> f64 {
 fn positive(v: f64) -> bool {
     v.is_finite() && v > 0.0
 }
-fn add(s: &mut EvMoments, x: f64) {
-    s.count += 1;
-    let delta = x - s.mean;
-    s.mean += delta / s.count as f64;
-    s.m2 += delta * (x - s.mean);
+fn welford_step(s: &EvMoments, x: f64) -> Option<EvMoments> {
+    if !positive(x) {
+        return None;
+    }
+    let (count, delta) = (s.count + 1, x - s.mean);
+    let mean = s.mean + delta / count as f64;
+    let m2 = s.m2 + delta * (x - mean);
+    (positive(mean) && m2.is_finite() && m2 >= 0.0).then_some(EvMoments { count, mean, m2 })
+}
+fn update_mean(mean: f64, old: f64, count: f64, val: f64) -> f64 {
+    let sum = mean * old + val;
+    if sum.is_finite() {
+        sum / count
+    } else {
+        mean + (val - mean) / count
+    }
+}
+fn axle_ratio(rpm: f64, w0: f64, w1: f64) -> Option<f64> {
+    let d = 15.0 * (w0 + w1);
+    let r = if d.is_finite() {
+        rpm * std::f64::consts::PI / d
+    } else {
+        (rpm * std::f64::consts::PI / 30.0) / (w0 * 0.5 + w1 * 0.5)
+    };
+    positive(r).then_some(r)
 }
 fn empty() -> EvMoments {
     EvMoments {
@@ -31,6 +51,9 @@ pub fn advance(state: &Value, f: &Value) -> Value {
     replay_into(state.clone(), &mut None, std::slice::from_ref(f))
 }
 fn advance_owned(mut next: Value, slot: &mut Gears, f: &Value, dirty: &mut u16) -> Value {
+    if !next.is_object() {
+        return next;
+    }
     let ordinal = n(f, "CarOrdinal");
     let pi = n(f, "CarPerformanceIndex");
     let class = n(f, "CarClass");
@@ -100,7 +123,7 @@ fn advance_owned(mut next: Value, slot: &mut Gears, f: &Value, dirty: &mut u16) 
         || ["BrakeInput", "ClutchInput", "HandBrakeInput"]
             .iter()
             .any(|k| n(f, k) != 0.0)
-        || t - n(&next, "gearSince") < 300.0
+        || !(t - n(&next, "gearSince") >= 300.0)
         || !power.is_finite()
         || !torque.is_finite()
         || power < 0.0
@@ -111,7 +134,10 @@ fn advance_owned(mut next: Value, slot: &mut Gears, f: &Value, dirty: &mut u16) 
     let gears = slot
         .get_or_insert_with(|| serde_json::from_value(next["gears"].clone()).unwrap_or_default());
     let existing = gears.iter().position(|g| g.gear == gear as usize);
-    if existing.is_some_and(|i| (max / gears[i].reported_max_rpm - 1.0).abs() > 0.02) {
+    if existing.is_some_and(|i| {
+        !positive(gears[i].reported_max_rpm)
+            || !((max / gears[i].reported_max_rpm - 1.0).abs() <= 0.02)
+    }) {
         next["status"] = json!("blocked");
         next["guidance"] = json!("identity-changed");
         return next;
@@ -159,9 +185,9 @@ fn advance_owned(mut next: Value, slot: &mut Gears, f: &Value, dirty: &mut u16) 
             let b = &mut g.curve[i];
             let (old, c) = (b.count as f64, (b.count + 1) as f64);
             b.count += 1;
-            b.rpm = (b.rpm * old + rpm) / c;
-            b.power_watts = (b.power_watts * old + power) / c;
-            b.torque_newtons = (b.torque_newtons * old + torque) / c;
+            b.rpm = update_mean(b.rpm, old, c, rpm);
+            b.power_watts = update_mean(b.power_watts, old, c, power);
+            b.torque_newtons = update_mean(b.torque_newtons, old, c, torque);
         } else {
             g.curve.push(EvCurveBin {
                 count: 1,
@@ -177,7 +203,9 @@ fn advance_owned(mut next: Value, slot: &mut Gears, f: &Value, dirty: &mut u16) 
             && rpm >= g.highest_rpm * 0.98
             && rpm >= g.reported_max_rpm * 0.85
         {
-            add(&mut g.cutoff, rpm);
+            if let Some(next_cut) = welford_step(&g.cutoff, rpm) {
+                g.cutoff = next_cut;
+            }
         }
     }
     let speed = n(f, "SpeedMetersPerSecond");
@@ -195,15 +223,20 @@ fn advance_owned(mut next: Value, slot: &mut Gears, f: &Value, dirty: &mut u16) 
         })
     {
         let w = wheels.unwrap();
-        add(&mut g.rpm_per_kmh, rpm / (speed * 3.6));
-        add(
-            &mut g.front_ratio,
-            rpm * std::f64::consts::PI / (15.0 * (w[0].as_f64().unwrap() + w[1].as_f64().unwrap())),
-        );
-        add(
-            &mut g.rear_ratio,
-            rpm * std::f64::consts::PI / (15.0 * (w[2].as_f64().unwrap() + w[3].as_f64().unwrap())),
-        );
+        let sk = speed * 3.6;
+        let rk_in = if sk.is_finite() {
+            rpm / sk
+        } else {
+            (rpm / speed) / 3.6
+        };
+        let axle = |i: usize| axle_ratio(rpm, w[i].as_f64().unwrap(), w[i + 1].as_f64().unwrap());
+        if let (Some(rk), Some(fr), Some(rr)) = (
+            welford_step(&g.rpm_per_kmh, rk_in),
+            axle(0).and_then(|r| welford_step(&g.front_ratio, r)),
+            axle(2).and_then(|r| welford_step(&g.rear_ratio, r)),
+        ) {
+            (g.rpm_per_kmh, g.front_ratio, g.rear_ratio) = (rk, fr, rr);
+        }
     }
     next
 }
