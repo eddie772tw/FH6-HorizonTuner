@@ -365,7 +365,11 @@ def main() -> int:
                             req = route.request
                             path = urlparse(req.url).path
                             body_text = req.post_data or ""
-                            body = json.loads(body_text) if body_text.startswith(("{", "[")) else {}
+                            body = (
+                                json.loads(body_text)
+                                if body_text.startswith(("{", "["))
+                                else {}
+                            )
 
                             if path == "/api/runtime":
                                 data = {
@@ -383,14 +387,22 @@ def main() -> int:
                                     },
                                 }
                             elif path == "/api/settings":
-                                data = {"language": language, "theme": theme, "auto_check_updates": False}
+                                data = {
+                                    "language": language,
+                                    "theme": theme,
+                                    "auto_check_updates": False,
+                                }
                             elif path == "/api/languages":
                                 data = LANGUAGES_PAYLOAD
                             elif path.startswith("/api/languages/"):
                                 code = path.rsplit("/", 1)[-1]
                                 data = DICTS.get(code, {})
                             elif path == "/api/overlay/config":
-                                data = {"enabled": False, "hudStyle": "simple", "selectedMonitorIndex": 0}
+                                data = {
+                                    "enabled": False,
+                                    "hudStyle": "simple",
+                                    "selectedMonitorIndex": 0,
+                                }
                             elif path == "/api/cars/database":
                                 data = {"42": "2020 Nissan GT-R NISMO"}
                             elif path == "/api/cars/with_params":
@@ -403,7 +415,10 @@ def main() -> int:
                                 data = OBSERVATIONS
                             elif path == "/api/tuning/engine-archive":
                                 data = body if isinstance(body, list) else []
-                            elif path == "/api/road/engine-observations/obs-compat/capture":
+                            elif (
+                                path
+                                == "/api/road/engine-observations/obs-compat/capture"
+                            ):
                                 data = {
                                     "schemaVersion": "tuning-capture/v1",
                                     "metadata": {"carId": "42"},
@@ -426,7 +441,9 @@ def main() -> int:
                             elif path == "/api/tuning/engine-batch":
                                 data = ENGINE_BATCH_RESPONSE
                             elif path == "/api/tuning/workflow":
-                                has_evidence = bool(isinstance(body, dict) and body.get("evidence"))
+                                has_evidence = bool(
+                                    isinstance(body, dict) and body.get("evidence")
+                                )
                                 data = {
                                     "schemaVersion": "tuning-workflow-result/v2",
                                     "chassis": None,
@@ -450,7 +467,9 @@ def main() -> int:
                                     "baselinePreview": {
                                         "schemaVersion": "tuning-baseline-preview/v1",
                                         "modelVersion": "fh6-v2",
-                                        "goal": body.get("goal", "Road") if isinstance(body, dict) else "Road",
+                                        "goal": body.get("goal", "Road")
+                                        if isinstance(body, dict)
+                                        else "Road",
                                         "stiffness": "neutral",
                                         "balance": "neutral",
                                         "missingInputs": [],
@@ -460,7 +479,11 @@ def main() -> int:
                                     },
                                 }
                             elif path == "/api/companion/status":
-                                data = {"enabled": False, "active_connections": 0, "port": 5300}
+                                data = {
+                                    "enabled": False,
+                                    "active_connections": 0,
+                                    "port": 5300,
+                                }
                             else:
                                 data = []
 
@@ -497,7 +520,9 @@ def main() -> int:
                         has_text=t("Engine data & gearing")
                     )
                     step3_heading.wait_for()
-                    history_details = page.locator("details:not(#retired-recommendation-archive)").first
+                    history_details = page.locator(
+                        "details:not(#retired-recommendation-archive)"
+                    ).first
                     history_details.locator("summary").first.wait_for(timeout=6000)
                     page.wait_for_timeout(450)
 
@@ -506,7 +531,9 @@ def main() -> int:
                         page.wait_for_timeout(150)
 
                     if case["scenario"] == "measured-ready":
-                        checkbox = history_details.locator("input[type='checkbox']").first
+                        checkbox = history_details.locator(
+                            "input[type='checkbox']"
+                        ).first
                         checkbox.check()
                         page.get_by_role(
                             "button", name=t("Reuse the confirmed engine observation")
