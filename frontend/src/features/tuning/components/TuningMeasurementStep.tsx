@@ -47,12 +47,12 @@ export function TuningMeasurementStep({ carId, enabled, offline = false }: { car
         <li>{t('Engine limit received')}: {state.engineMaxRpm ? `${Math.round(state.engineMaxRpm)} RPM` : t('Waiting')}
           {state.effectiveRedline ? ` · ${t('Effective limit')}: ${Math.round(state.effectiveRedline)} RPM` : ''}
         </li>
-        <li>{t('Clean acceleration data')}: {(state.acceptedMs / 1000).toFixed(1)} / {readiness ? readiness.minimumAcceptedMs / 1000 : '—'} {t('seconds')}</li>
+        <li>{t('Clean acceleration data')}: {t('{collected} / {required} seconds', { collected: (state.acceptedMs / 1000).toFixed(1), required: readiness ? readiness.minimumAcceptedMs / 1000 : '—' })}</li>
         <li>{t('Low rev range')}: {t(readiness?.lowRpmCoverage ? 'Collected' : 'Still needed')}</li>
         <li>{t('High rev range')}: {t(readiness?.highRpmCoverage ? 'Collected' : 'Still needed')}
           {readiness?.cutoffDetected ? ` (${t('Cutoff detected')})` : readiness?.powerDropoffDetected ? ` (${t('Powerband roll-off')})` : ''}
         </li>
-        <li>{t('Rev range coverage')}: {readiness?.binCount} / {readiness?.minimumBins ?? '—'} {t('required sample bands')}</li>
+        <li>{t('Rev range coverage')}: {t('{count} / {required} required sample bands', { count: readiness?.binCount ?? '—', required: readiness?.minimumBins ?? '—' })}</li>
         {state.powerbandStartRpm && state.powerbandEndRpm && (
           <li>{t('Observed powerband')}: {Math.round(state.powerbandStartRpm)} - {Math.round(state.powerbandEndRpm)} RPM</li>
         )}
