@@ -364,7 +364,9 @@ def main() -> int:
                             elif path == "/api/cars/database":
                                 data = {"42": "2020 Porsche Taycan Turbo S"}
                             elif path == "/api/cars/with_params":
-                                data = [{"id": "42", "name": "2020 Porsche Taycan Turbo S"}]
+                                data = [
+                                    {"id": "42", "name": "2020 Porsche Taycan Turbo S"}
+                                ]
                             elif path.startswith("/api/car_params/"):
                                 data = body if req.method == "POST" else CAR_PROFILE
                             elif path == "/api/tuning/profile":
@@ -485,9 +487,7 @@ def main() -> int:
                             calc_btn.wait_for(timeout=6000)
                             page.wait_for_timeout(200)
                             calc_btn.click()
-                            page.locator("text=225.0 km/h").first.wait_for(
-                                timeout=6000
-                            )
+                            page.locator("text=225.0 km/h").first.wait_for(timeout=6000)
                             page.locator("text=225.0 km/h").first.evaluate(
                                 "el => el.closest('.glass-panel')?.scrollIntoView({block: 'center', inline: 'nearest'})"
                             )
