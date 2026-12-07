@@ -13,7 +13,7 @@ export interface AnalysisSessionVisualsProps {
   readonly emptyMessage?: string;
   readonly activeSession: AnalysisDataPoint[];
   readonly activeCanvasData: Array<{ x: number; z: number; val: number; raw: AnalysisDataPoint }>;
-  readonly baseCanvasData: Array<{ x: number; z: number; val: number; raw: AnalysisDataPoint }>;
+  readonly baseCanvasData?: Array<{ x: number; z: number; val: number; raw: AnalysisDataPoint }>;
   readonly compareSessionData: AnalysisDataPoint[];
   readonly fallbackDebrief: SessionDebriefData;
   readonly selectedMetric: AnalysisMetric;
@@ -61,7 +61,7 @@ const AnalysisSessionVisuals: React.FC<AnalysisSessionVisualsProps> = ({
 
   return (
     <>
-      <SessionHealthDebrief debrief={fallbackDebrief} />
+      <SessionHealthDebrief debrief={fallbackDebrief} showLapCount={lapOnly !== false} />
       <div className="analysis-charts">
         <section className="glass-panel" aria-labelledby={`${id}-heatmap-title`} style={{ height: "360px", display: "flex", flexDirection: "column", padding: "1rem" }}>
           <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
@@ -90,6 +90,7 @@ const AnalysisSessionVisuals: React.FC<AnalysisSessionVisualsProps> = ({
         </section>
         <LapDeltaCanvas
           lapOnly={lapOnly}
+          fullRun={lapOnly === false}
           primaryLapData={activeSession}
           compareLapData={compareSessionData}
           primaryLapNumber={primaryLap}

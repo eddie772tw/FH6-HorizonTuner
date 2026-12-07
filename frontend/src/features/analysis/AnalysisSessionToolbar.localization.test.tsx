@@ -46,8 +46,7 @@ describe('AnalysisSessionToolbar localization & accessibility', () => {
 
     const defaultProps: AnalysisSessionToolbarProps = {
       t,
-      isRecording: false,
-      recordingCount: 0,
+      lapOnly: true,
       activeSessionLength: 120,
       selectedFilename: 'session_20261107.csv',
       savedSessions: [
@@ -89,7 +88,6 @@ describe('AnalysisSessionToolbar localization & accessibility', () => {
       onOpenChannelMapping: () => {},
       onDeleteSession: () => {},
       onCloseMessage: () => {},
-      onLatestAnalysis: () => {},
     };
 
     await act(async () => {
@@ -101,9 +99,7 @@ describe('AnalysisSessionToolbar localization & accessibility', () => {
     expect(statusContainer?.getAttribute('role')).toBe('status');
     expect(statusContainer?.getAttribute('aria-live')).toBe('polite');
 
-    // Verify Idle parameterized status
-    const expectedIdle = t('Idle ({count} samples)', { count: 120 });
-    expect(statusContainer?.textContent).toContain(expectedIdle);
+    expect(statusContainer?.textContent).toContain(t('{count} telemetry samples', { count: 120 }));
 
     // Verify Loaded session parameterized string
     const expectedLoaded = t('Loaded Session: {filename}', { filename: 'session_20261107.csv' });
@@ -125,7 +121,7 @@ describe('AnalysisSessionToolbar localization & accessibility', () => {
     const compareLapSelect = container.querySelector('select[aria-label="' + t('Compare Lap') + '"]');
     expect(compareLapSelect).not.toBeNull();
     expect(compareLapSelect?.textContent).toContain(
-      t('vs Lap {lap} ({time})', { lap: 1, time: '84.32s' })
+      t('None')
     );
 
     // Verify action buttons translation
@@ -147,14 +143,6 @@ describe('AnalysisSessionToolbar localization & accessibility', () => {
 
     const deleteBtn = container.querySelector('button[aria-label="' + t('Delete selected session') + '"]');
     expect(deleteBtn).not.toBeNull();
-
-    // Now re-render with recording active
-    await act(async () => {
-      root.render(<AnalysisSessionToolbar {...defaultProps} isRecording={true} recordingCount={42} />);
-    });
-
-    const expectedRecording = t('Recording... ({count} samples)', { count: 42 });
-    expect(statusContainer?.textContent).toContain(expectedRecording);
 
     // Verify estimated and missing values avoid raw unit concatenation (e.g. Unknowns / Unknownkm/h)
     await act(async () => {
@@ -230,7 +218,7 @@ describe('AnalysisSessionToolbar localization & accessibility', () => {
       expect(primaryLapSelect?.textContent).toContain(t('Lap {lap} ({time} | Max: {maxSpeed})', {
         lap: 1, time: t('Unknown'), maxSpeed: t('Unknown'),
       }));
-      expect(compareLapSelect?.textContent).toContain(t('vs Lap {lap} ({time})', { lap: 1, time: t('Unknown') }));
+      expect(compareLapSelect?.textContent).not.toContain(t('vs Lap {lap} ({time})', { lap: 1, time: t('Unknown') }));
     }
     // Exercise real dictionaries through the new asynchronous error/status UI.
     let deleteOk = false;
@@ -248,6 +236,14 @@ describe('AnalysisSessionToolbar localization & accessibility', () => {
     await deleteSession();
     expect(container.querySelector('.visually-hidden[role="status"]')?.textContent).toBe(t('Session deleted.'));
     if (lang !== 'en-us') expect(container.querySelector('.visually-hidden[role="status"]')?.textContent).not.toBe('Session deleted.');
+    // Full-run review hides lap controls and reports the selected sample count.
+    await act(async () => {
+      root.render(<AnalysisSessionToolbar {...defaultProps} lapOnly={false} activeSessionLength={42} />);
+    });
+
+    expect(statusContainer?.textContent).toContain(t('{count} telemetry samples', { count: 42 }));
+    expect(container.querySelector('select[aria-label="' + t('Compare Lap') + '"]')).toBeNull();
+
     await act(async () => root.unmount());
   });
 });

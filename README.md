@@ -132,6 +132,7 @@ FH6-HorizonTuner 透過遊戲的 **Data Out UDP 遙測**接收車輛資料，整
 | Road／Rally 與 AEGO | 以工程基準與合格量測求解；資料不足或目標無解時不產生推薦。參閱[調校文件](docs/tuning/README.md)、[底盤基準](docs/tuning/chassis-engineering-baseline-v1.md)與 [Road 起步模型](docs/tuning/aego-road-launch-v3.md)。 |
 | EV | 支援單速／多速量測、證據保存重播與終傳比預覽；最佳換檔點、實際極速預測及部分實車驗收仍待完成。[EV 模型](docs/calibration/ev-foundation.md) · [證據生命週期](docs/tuning/issue-435-ev-completeness.md)。 |
 | CVT | 已有能力選擇、採集與重播契約；尚未提供可套用推薦、終傳求解與 ratio preview。[CVT 說明](docs/tuning/cvt-foundation.md)。 |
+| 遙測分析 | Full 版提供賽事錄製器、可用檢查點比較的單圈分析，以及可選時間範圍的全段分析。[操作指南](docs/guides/race-analysis.md)。 |
 | MoTeC 匯出 | 提供 CSV、i2 XML 範本及實驗性 `.ld`／`.ldx` ZIP；原生格式的 MoTeC i2 實機相容性仍待驗收。[賽事分析指南](docs/guides/race-analysis.md)。 |
 | Android Companion | 原生連線、調校與遙測頁面；橫向單卡滑動、可旋轉詳細頁與由 PC 提供清單、首次下載並快取的多款主儀表。PC 不需停留 Tuning 即可儲存車輛參數及目標；實機體驗仍待驗收。[實作邊界](docs/architecture/companion-implementation-boundary.md)。 |
 

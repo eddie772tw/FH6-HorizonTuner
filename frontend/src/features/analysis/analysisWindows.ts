@@ -30,14 +30,16 @@ function nearestPosition(points: AnalysisDataPoint[], target: Position): number 
 
 /** Accept cumulative distance or a distance channel already zero-based within the lap. */
 export function lapDistances(points: AnalysisDataPoint[]): number[] | null {
-  const origin = points[0]?.lap_distance;
+  const distanceOf = (point: AnalysisDataPoint | undefined) => point?.lap_distance ?? point?.DistanceTraveled;
+  const origin = distanceOf(points[0]);
   if (!finite(origin)) return null;
   const distances: number[] = [];
   let previous = origin;
-  for (const { lap_distance } of points) {
-    if (!finite(lap_distance) || lap_distance < previous) return null;
-    distances.push(lap_distance - origin);
-    previous = lap_distance;
+  for (const point of points) {
+    const distance = distanceOf(point);
+    if (!finite(distance) || distance < previous) return null;
+    distances.push(distance - origin);
+    previous = distance;
   }
   return previous > origin ? distances : null;
 }
@@ -94,4 +96,23 @@ export function nearestRatioIndex(ratios: number[], target: number): number {
     else upper = middle;
   }
   return lower > 0 && target - ratios[lower - 1] < ratios[lower] - target ? lower - 1 : lower;
+}
+
+export type TimeWindow = readonly [start: number, end: number];
+
+export function recordingTimeBounds(points: AnalysisDataPoint[]): TimeWindow | null {
+  let start = Infinity;
+  let end = -Infinity;
+  for (const point of points) {
+    if (!finite(point.time)) continue;
+    start = Math.min(start, point.time);
+    end = Math.max(end, point.time);
+  }
+  return start < end ? [start, end] : null;
+}
+
+export function pointsWithinTime(points: AnalysisDataPoint[], bounds: TimeWindow | null): AnalysisDataPoint[] {
+  if (!bounds) return points;
+  const [start, end] = bounds;
+  return points.filter(({ time }) => finite(time) && time >= start && time <= end);
 }
