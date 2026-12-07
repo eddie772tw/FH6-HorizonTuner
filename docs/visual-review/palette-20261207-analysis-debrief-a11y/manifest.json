@@ -1,0 +1,169 @@
+{
+  "date": "2026-12-07",
+  "browser": "151.0.7922.34",
+  "viewport": "1280x720 and 320x800",
+  "reducedMotion": "reduce",
+  "dpr": 1,
+  "source": "frontend/dist via vite preview + synthetic /api/analysis/* telemetry points + real lang/*.json dictionaries",
+  "cases": [
+    {
+      "core": "default",
+      "mode": "light",
+      "language": "en-us",
+      "width": 1280,
+      "height": 720,
+      "state": "active",
+      "file": "default-light-en-us-1280-debrief.png",
+      "checks": {
+        "cardHeadingsOk": true,
+        "dlCount": 3,
+        "dtCount": 8,
+        "ddCount": 8,
+        "primaryEmphasisCount": 2,
+        "legacyPrimaryInline": false,
+        "dangerEmphasis": "2",
+        "legendDots": 2,
+        "noBarTransition": true,
+        "heatmapHeadingOk": true,
+        "metricLabelBound": true,
+        "docOverflowX": false
+      },
+      "errors": []
+    },
+    {
+      "core": "default",
+      "mode": "dark",
+      "language": "zh-tw",
+      "width": 320,
+      "height": 800,
+      "state": "active",
+      "file": "default-dark-zh-tw-320-debrief.png",
+      "checks": {
+        "cardHeadingsOk": true,
+        "dlCount": 3,
+        "dtCount": 8,
+        "ddCount": 8,
+        "primaryEmphasisCount": 2,
+        "legacyPrimaryInline": false,
+        "dangerEmphasis": "2",
+        "legendDots": 2,
+        "noBarTransition": true,
+        "heatmapHeadingOk": true,
+        "metricLabelBound": true,
+        "docOverflowX": false
+      },
+      "errors": []
+    },
+    {
+      "core": "swiss",
+      "mode": "light",
+      "language": "zh-tw",
+      "width": 1280,
+      "height": 720,
+      "state": "active",
+      "file": "swiss-light-zh-tw-1280-debrief.png",
+      "checks": {
+        "cardHeadingsOk": true,
+        "dlCount": 3,
+        "dtCount": 8,
+        "ddCount": 8,
+        "primaryEmphasisCount": 2,
+        "legacyPrimaryInline": false,
+        "dangerEmphasis": "2",
+        "legendDots": 2,
+        "noBarTransition": true,
+        "heatmapHeadingOk": true,
+        "metricLabelBound": true,
+        "docOverflowX": false
+      },
+      "errors": []
+    },
+    {
+      "core": "swiss",
+      "mode": "dark",
+      "language": "ja-jp",
+      "width": 1280,
+      "height": 720,
+      "state": "active",
+      "file": "swiss-dark-ja-jp-1280-debrief.png",
+      "checks": {
+        "cardHeadingsOk": true,
+        "dlCount": 3,
+        "dtCount": 8,
+        "ddCount": 8,
+        "primaryEmphasisCount": 2,
+        "legacyPrimaryInline": false,
+        "dangerEmphasis": "2",
+        "legendDots": 2,
+        "noBarTransition": true,
+        "heatmapHeadingOk": true,
+        "metricLabelBound": true,
+        "docOverflowX": false
+      },
+      "errors": []
+    },
+    {
+      "core": "rhine-lab",
+      "mode": "light",
+      "language": "ja-jp",
+      "width": 1280,
+      "height": 720,
+      "state": "active",
+      "file": "rhine-lab-light-ja-jp-1280-debrief.png",
+      "checks": {
+        "cardHeadingsOk": true,
+        "dlCount": 3,
+        "dtCount": 8,
+        "ddCount": 8,
+        "primaryEmphasisCount": 2,
+        "legacyPrimaryInline": false,
+        "dangerEmphasis": "2",
+        "legendDots": 2,
+        "noBarTransition": true,
+        "heatmapHeadingOk": true,
+        "metricLabelBound": true,
+        "docOverflowX": false
+      },
+      "errors": []
+    },
+    {
+      "core": "rhine-lab",
+      "mode": "dark",
+      "language": "en-us",
+      "width": 1280,
+      "height": 720,
+      "state": "active",
+      "file": "rhine-lab-dark-en-us-1280-debrief.png",
+      "checks": {
+        "cardHeadingsOk": true,
+        "dlCount": 3,
+        "dtCount": 8,
+        "ddCount": 8,
+        "primaryEmphasisCount": 2,
+        "legacyPrimaryInline": false,
+        "dangerEmphasis": "2",
+        "legendDots": 2,
+        "noBarTransition": true,
+        "heatmapHeadingOk": true,
+        "metricLabelBound": true,
+        "docOverflowX": false
+      },
+      "errors": []
+    },
+    {
+      "core": "default",
+      "mode": "light",
+      "language": "en-us",
+      "width": 1280,
+      "height": 720,
+      "state": "empty",
+      "file": "default-light-en-us-1280-empty.png",
+      "checks": {
+        "emptyRole": "status",
+        "emptyLive": "polite",
+        "docOverflowX": false
+      },
+      "errors": []
+    }
+  ]
+}
