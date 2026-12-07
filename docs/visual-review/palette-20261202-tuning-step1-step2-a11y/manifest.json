@@ -1,0 +1,214 @@
+{
+  "date": "2026-12-02",
+  "browser": "151.0.7922.34",
+  "viewport": "1280x720 and 320x800",
+  "reducedMotion": "reduce",
+  "dpr": 1,
+  "source": "frontend/dist via vite preview + mock /api/tuning/* & /api/car_params/* routes + real lang/*.json dictionaries",
+  "cases": [
+    {
+      "core": "default",
+      "mode": "light",
+      "language": "en-us",
+      "width": 1280,
+      "step1Goal": "Road",
+      "step2Goal": "Rally",
+      "step2Season": "Winter",
+      "step2Drivetrain": "AWD",
+      "step1File": "default-light-en-us-1280-step1.png",
+      "step2File": "default-light-en-us-1280-step2.png",
+      "step1Checks": {
+        "selectCountWithSvgArrow": 4,
+        "orphanLabels": 0,
+        "legendCount": 6,
+        "maxLegendFontSize": 14,
+        "h4Count": 3,
+        "unitsDialogAttr": "dialog",
+        "docOverflowX": false
+      },
+      "step2Checks": {
+        "h4Count": 3,
+        "badgeCount": 22,
+        "hasRawYellow": false,
+        "hasNeonCyanOnLight": false,
+        "sampleBadgeColors": [
+          "rgb(15, 23, 42)",
+          "rgb(37, 116, 70)",
+          "rgb(123, 103, 4)"
+        ],
+        "docOverflowX": false
+      },
+      "errors": []
+    },
+    {
+      "core": "default",
+      "mode": "dark",
+      "language": "zh-tw",
+      "width": 320,
+      "step1Goal": "Drift",
+      "step2Goal": "Rally",
+      "step2Season": "Winter",
+      "step2Drivetrain": "AWD",
+      "step1File": "default-dark-zh-tw-320-step1.png",
+      "step2File": "default-dark-zh-tw-320-step2.png",
+      "step1Checks": {
+        "selectCountWithSvgArrow": 4,
+        "orphanLabels": 0,
+        "legendCount": 6,
+        "maxLegendFontSize": 14,
+        "h4Count": 3,
+        "unitsDialogAttr": "dialog",
+        "docOverflowX": false
+      },
+      "step2Checks": {
+        "h4Count": 3,
+        "badgeCount": 22,
+        "hasRawYellow": false,
+        "hasNeonCyanOnLight": false,
+        "sampleBadgeColors": [
+          "rgb(215, 216, 219)",
+          "rgb(100, 206, 144)",
+          "rgb(248, 216, 58)"
+        ],
+        "docOverflowX": false
+      },
+      "errors": []
+    },
+    {
+      "core": "swiss",
+      "mode": "light",
+      "language": "zh-tw",
+      "width": 1280,
+      "step1Goal": "Road",
+      "step2Goal": "Road",
+      "step2Season": "Summer",
+      "step2Drivetrain": "AWD",
+      "step1File": "swiss-light-zh-tw-1280-step1.png",
+      "step2File": "swiss-light-zh-tw-1280-step2.png",
+      "step1Checks": {
+        "selectCountWithSvgArrow": 4,
+        "orphanLabels": 0,
+        "legendCount": 6,
+        "maxLegendFontSize": 14,
+        "h4Count": 3,
+        "unitsDialogAttr": "dialog",
+        "docOverflowX": false
+      },
+      "step2Checks": {
+        "h4Count": 3,
+        "badgeCount": 22,
+        "hasRawYellow": false,
+        "hasNeonCyanOnLight": false,
+        "sampleBadgeColors": [
+          "rgb(9, 13, 22)",
+          "rgb(37, 116, 70)",
+          "rgb(123, 103, 4)"
+        ],
+        "docOverflowX": false
+      },
+      "errors": []
+    },
+    {
+      "core": "swiss",
+      "mode": "dark",
+      "language": "ja-jp",
+      "width": 1280,
+      "step1Goal": "Drift",
+      "step2Goal": "Rally",
+      "step2Season": "Winter",
+      "step2Drivetrain": "AWD",
+      "step1File": "swiss-dark-ja-jp-1280-step1.png",
+      "step2File": "swiss-dark-ja-jp-1280-step2.png",
+      "step1Checks": {
+        "selectCountWithSvgArrow": 4,
+        "orphanLabels": 0,
+        "legendCount": 6,
+        "maxLegendFontSize": 14,
+        "h4Count": 3,
+        "unitsDialogAttr": "dialog",
+        "docOverflowX": false
+      },
+      "step2Checks": {
+        "h4Count": 3,
+        "badgeCount": 22,
+        "hasRawYellow": false,
+        "hasNeonCyanOnLight": false,
+        "sampleBadgeColors": [
+          "rgb(248, 250, 252)",
+          "rgb(100, 206, 144)",
+          "rgb(248, 216, 58)"
+        ],
+        "docOverflowX": false
+      },
+      "errors": []
+    },
+    {
+      "core": "rhine-lab",
+      "mode": "light",
+      "language": "ja-jp",
+      "width": 1280,
+      "step1Goal": "Road",
+      "step2Goal": "Drift",
+      "step2Season": "Autumn",
+      "step2Drivetrain": "RWD",
+      "step1File": "rhine-lab-light-ja-jp-1280-step1.png",
+      "step2File": "rhine-lab-light-ja-jp-1280-step2.png",
+      "step1Checks": {
+        "selectCountWithSvgArrow": 4,
+        "orphanLabels": 0,
+        "legendCount": 6,
+        "maxLegendFontSize": 14,
+        "h4Count": 3,
+        "unitsDialogAttr": "dialog",
+        "docOverflowX": false
+      },
+      "step2Checks": {
+        "h4Count": 3,
+        "badgeCount": 19,
+        "hasRawYellow": false,
+        "hasNeonCyanOnLight": false,
+        "sampleBadgeColors": [
+          "rgb(8, 10, 8)",
+          "rgb(37, 116, 70)",
+          "rgb(123, 103, 4)"
+        ],
+        "docOverflowX": false
+      },
+      "errors": []
+    },
+    {
+      "core": "rhine-lab",
+      "mode": "dark",
+      "language": "en-us",
+      "width": 1280,
+      "step1Goal": "Drift",
+      "step2Goal": "Road",
+      "step2Season": "Summer",
+      "step2Drivetrain": "AWD",
+      "step1File": "rhine-lab-dark-en-us-1280-step1.png",
+      "step2File": "rhine-lab-dark-en-us-1280-step2.png",
+      "step1Checks": {
+        "selectCountWithSvgArrow": 4,
+        "orphanLabels": 0,
+        "legendCount": 6,
+        "maxLegendFontSize": 14,
+        "h4Count": 3,
+        "unitsDialogAttr": "dialog",
+        "docOverflowX": false
+      },
+      "step2Checks": {
+        "h4Count": 3,
+        "badgeCount": 22,
+        "hasRawYellow": false,
+        "hasNeonCyanOnLight": false,
+        "sampleBadgeColors": [
+          "rgb(224, 227, 220)",
+          "rgb(100, 206, 144)",
+          "rgb(248, 216, 58)"
+        ],
+        "docOverflowX": false
+      },
+      "errors": []
+    }
+  ]
+}

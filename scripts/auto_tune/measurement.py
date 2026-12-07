@@ -2,6 +2,7 @@
 
 import math
 import time
+from collections import deque
 
 from .measurement_api import baseline, identify, request, solve, telemetry
 from .measurement_route import (
@@ -164,7 +165,137 @@ def _fresh_launch(device, receive, profile, gear):
     raise RuntimeError("起跑遙測時間未前進")
 
 
-def _sweep(device, receive, profile, gear=3):
+def _prepare_launch(device, receive, profile, gear, frames):
+    """Hold e-brake + throttle until fresh telemetry shows a stationary RPM plateau.
+
+    FH6's Difficulty > Launch Control help specifies this freeroam sequence.
+    A plateau is observable evidence, not a telemetry Launch-Control-enabled flag.
+    The caller owns release/stop cleanup, including cancellation and timeouts.
+    """
+    device.log(f"{gear} 檔起跑預備：按住手剎車，確認後拉轉")
+    device.hold("SPACE")
+    began = time.monotonic()
+    throttle_at = None
+    window = deque()
+    previous = None
+    launch_gear = gear
+    while time.monotonic() - began < 6:
+        f = _frame(device, receive, profile)
+        frames.append(f)
+        if (
+            not _launch_pose(f)
+            or f["SpeedMetersPerSecond"] > 0.65
+            or f["BrakeInput"]
+            or f.get("ClutchInput", 0)
+        ):
+            raise RuntimeError("起跑預備的位置、檔位或踏板狀態改變；已取消起跑")
+        if f["Gear"] != launch_gear:
+            # FH6 can force and lock first gear while Launch Control is armed.
+            # Accept that transition once; shifting must wait for e-brake release.
+            if (
+                throttle_at is None
+                or launch_gear == 1
+                or f["Gear"] != 1
+                or f.get("HandBrakeInput", 0) < 250
+            ):
+                raise RuntimeError("起跑預備檔位意外改變；已取消起跑")
+            launch_gear = 1
+            device.log(f"發射控制鎖定一檔，釋放手剎車後再切入 {gear} 檔量測")
+            window.clear()
+            continue
+        now = time.monotonic()
+        if throttle_at is None:
+            if f.get("HandBrakeInput", 0) >= 250:
+                device.hold("W")
+                throttle_at = now
+            elif now - began > 1.5:
+                raise RuntimeError("未收到手剎車輸入，請核對 Space 綁定；未送出油門")
+            continue
+        if f.get("HandBrakeInput", 0) < 250:
+            raise RuntimeError("起跑預備期間手剎車提前放開")
+        if f["AccelInput"] < 250:
+            if now - throttle_at > 1:
+                raise RuntimeError("起跑預備未收到全油門輸入")
+            continue
+        timestamp = f["TimestampMS"]
+        if timestamp == previous:
+            continue
+        previous = timestamp
+        rpm = f["CurrentEngineRpm"]
+        if not f["EngineIdleRpm"] + 300 < rpm < f["EngineMaxRpm"] * 0.85:
+            window.clear()
+            continue
+        window.append((timestamp, rpm))
+        while window and ((timestamp - window[0][0]) & 0xFFFFFFFF) > 800:
+            window.popleft()
+        if len(window) < 8 or ((timestamp - window[0][0]) & 0xFFFFFFFF) < 600:
+            continue
+        rpms = [item[1] for item in window]
+        if max(rpms) - min(rpms) <= max(80, rpm * 0.02):
+            device.log(f"起跑轉速已穩定於 {rpm:.0f} rpm，釋放手剎車")
+            device.release("SPACE")
+            return f
+    raise RuntimeError("起跑轉速未穩定；請確認遊戲已開啟發射控制，已取消起跑")
+
+
+def _launch_gear(device, receive, profile, gear, start, prepared, frames):
+    """Confirm release, then upshift out of LC's first-gear lock before sampling."""
+    target = prepared["Gear"]
+    deadline = time.monotonic() + 0.7
+    released_at = None
+    shift_at = None
+    retried = False
+    while True:
+        f = _frame(device, receive, profile)
+        frames.append(f)
+        yaw_delta = math.remainder(f["Yaw"] - start["Yaw"], math.tau)
+        if (
+            abs(f["PositionX"] - start["PositionX"]) > 11
+            or abs(yaw_delta) > 0.24
+            or abs(f["PositionZ"] - start["PositionZ"]) > 40
+            or f["BrakeInput"]
+            or f.get("ClutchInput", 0)
+        ):
+            raise RuntimeError("起跑入檔期間車輛偏離走廊或踏板狀態改變")
+        if f["HandBrakeInput"]:
+            if time.monotonic() >= deadline:
+                raise RuntimeError("起跑後手剎車未釋放")
+            continue
+        if released_at is None:
+            released_at = time.monotonic()
+            deadline = released_at + 2.5
+        # FH6 reports N=11 briefly during a manual upshift.
+        allowed_gears = (target,) if shift_at is None else (target - 1, 11, target)
+        if f["Gear"] not in allowed_gears:
+            raise RuntimeError("起跑入檔期間檔位意外改變")
+        if f["Gear"] == target:
+            if target == gear:
+                device.log(f"已確認 {gear} 檔，開始正式量測")
+                return
+            # An upshift immediately on e-brake release can be ignored by LC.
+            # Wait for actual motion, not a fixed launch delay.
+            if target == 1 and f["SpeedMetersPerSecond"] < 3:
+                if time.monotonic() >= deadline:
+                    raise RuntimeError("發射控制釋放後車輛未開始移動")
+                continue
+            target += 1
+            device.tap("E")
+            shift_at = time.monotonic()
+            deadline = shift_at + 1.6
+            retried = False
+        elif time.monotonic() >= deadline:
+            raise RuntimeError(f"釋放手剎車後無法切入 {target} 檔")
+        elif (
+            f["Gear"] == target - 1
+            and not retried
+            and time.monotonic() - shift_at >= 0.45
+        ):
+            # Only resend while fresh telemetry still confirms the previous gear.
+            retried = True
+            device.tap("E")
+
+
+def _sweep(device, receive, profile, gear=3, attempt=1):
     start = _fresh_launch(device, receive, profile, gear)
     began = time.monotonic()
     last_steer = began
@@ -172,10 +303,20 @@ def _sweep(device, receive, profile, gear=3):
     redline_since = None
     reason = "timeout"
     distance = 0
+    launch_frames, driving_frames = [], []
+    failure = None
     try:
-        device.hold("W")
+        prepared = _prepare_launch(device, receive, profile, gear, launch_frames)
+        _launch_gear(device, receive, profile, gear, start, prepared, launch_frames)
+        began = last_steer = time.monotonic()
         while time.monotonic() - began < 45:
             f = _frame(device, receive, profile)
+            driving_frames.append(f)
+            # Do not qualify pre-release packets buffered by the telemetry stream.
+            if f["HandBrakeInput"]:
+                if time.monotonic() - began > 0.7:
+                    raise RuntimeError("起跑後手剎車未釋放")
+                continue
             samples.append({dst: f[src] for dst, src in CHANNELS.items()})
             if f["Gear"] != gear:
                 raise RuntimeError("量測期間檔位改變")
@@ -184,7 +325,10 @@ def _sweep(device, receive, profile, gear=3):
             x_error = start["PositionX"] - f["PositionX"]
             yaw_delta = math.remainder(f["Yaw"] - start["Yaw"], math.tau)
             if abs(x_error) > 11 or abs(yaw_delta) > 0.24:
-                raise RuntimeError("車輛偏離直線測試走廊")
+                raise RuntimeError(
+                    f"車輛偏離直線測試走廊：橫向 {x_error:.2f} m / 11 m，"
+                    f"朝向 {math.degrees(yaw_delta):.1f}° / 13.8°"
+                )
             distance = abs(f["PositionZ"] - start["PositionZ"])
             if distance > 540:
                 reason = "distance"
@@ -208,9 +352,59 @@ def _sweep(device, receive, profile, gear=3):
                     finally:
                         device.release(key)
                     last_steer = time.monotonic()
+    except (Exception, KeyboardInterrupt) as exc:
+        failure = str(exc) or type(exc).__name__
+        raise
     finally:
-        device.release("W")
-        _stop_car(device, receive, profile)
+        cleanup_failure = None
+        for key in ("W", "SPACE"):
+            try:
+                device.release(key)
+            except (Exception, KeyboardInterrupt) as exc:
+                if cleanup_failure is None:
+                    cleanup_failure = exc
+                try:
+                    device.release(key)
+                except (Exception, KeyboardInterrupt):
+                    pass  # Still attempt the remaining cleanup steps.
+        stop_failure = None
+        try:
+            _stop_car(device, receive, profile)
+        except (Exception, KeyboardInterrupt) as exc:
+            stop_failure = str(exc) or type(exc).__name__
+            if cleanup_failure is None:
+                cleanup_failure = exc
+        cleanup_error = (
+            str(cleanup_failure) or type(cleanup_failure).__name__
+            if cleanup_failure is not None
+            else None
+        )
+        try:
+            # Persist only after releasing driving inputs; no disk I/O in the loop.
+            device.state.artifact(
+                f"driving-{attempt}.json",
+                dict(
+                    gear=gear,
+                    launch=launch_frames,
+                    driving=driving_frames,
+                    samples=samples,
+                    stopReason="error" if failure or cleanup_error else reason,
+                    distanceMeters=distance,
+                    error=failure or cleanup_error,
+                    cleanupError=cleanup_error,
+                    stopError=stop_failure,
+                ),
+            )
+            if failure or cleanup_error:
+                try:
+                    device.capture("measurement-failed")
+                except Exception:
+                    pass  # Loss of foreground must not replace the original error.
+        except Exception:
+            if failure is None and cleanup_failure is None:
+                raise
+        if failure is None and cleanup_failure is not None:
+            raise cleanup_failure
     return samples, {"gear": gear, "stopReason": reason, "distanceMeters": distance}
 
 
@@ -249,7 +443,7 @@ def measure_and_return(device, profile):
         device.capture(f"{gear}檔起跑位置")
         device.log(f"{gear} 檔已確認，開始直線量測")
         with telemetry(device.port) as receive:
-            samples, report = _sweep(device, receive, profile, gear)
+            samples, report = _sweep(device, receive, profile, gear, attempt)
         device.state.artifact(f"sweep-{attempt}.json", {**report, "samples": samples})
         result = request(
             device,

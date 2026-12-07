@@ -205,10 +205,12 @@ def selected_tile(im, shop=True):
 
 
 def identity(raw):
-    match = re.search(r"\b(?:19|20)\d\d\s+.+", raw)
+    # OCR may merge the year and manufacturer (2003HondaS2000). Preserve
+    # every identity character; callers compare names without whitespace.
+    match = re.search(r"\b((?:19|20)\d\d)\s*((?=[^\W\d_]).+)", raw)
     if not match:
         raise ValueError(f"Vehicle name unreadable: {raw!r}")
-    return " ".join(match.group().strip().split())
+    return " ".join(f"{match[1]} {match[2]}".strip().split())
 
 
 def _number(raw):

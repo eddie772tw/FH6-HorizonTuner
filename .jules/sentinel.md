@@ -135,8 +135,26 @@
 **預防 (Prevention):** 在 `RaceRecorder` 定義 `MAX_SAMPLES`（200,000）並於初始化／`update_settings` 對 `max_samples` 及換算後之 `downsample_interval_ms` 強制鉗制；同步於 `should_skip` 分支與 `append` 入口實施雙重上限及降採樣檢查。於 `DragRecorder` 要求有限非負 `TimestampMS` 與車速、追蹤 `last_timestamp` 阻擋重複／倒退時間戳，並以 `MAX_SAMPLES`（7,200，相當於 30 秒 240 Hz）確保每個錄製回合必定收斂結束。
 **署名:** Sentinel as Antigravity
 
+## 2026-12-02 - 未認證 UDP CarOrdinal 洪泛導致快取與磁碟檔案無限增長
+**漏洞/脆弱點 (Vulnerability):** UDP 遙測埠（8000）依遊戲協議設計為未認證接收，但 `App::process` 與 `DynoQualityGateRegistry::observe` 過去對每個未見 `CarOrdinal` 無上限插入 `profiles` 快取與 `gates` Map，甚至在 `IsRaceOn == 0` 時也自動建立設定檔並於 `shutdown` 無條件寫入 `car_params/*.json`，形成記憶體與磁碟 DoS 攻擊面。
+**學習 (Learning):** 防護不能只限制 `ProfileIo` 背景載入佇列；若記憶體熱快取與關機寫回階段缺乏配額與「實際有效 dyno 變更」閘門，大量偽造 `CarOrdinal` 仍可繞過 `Lookup::Missing` 耗盡記憶體並寫入大量無效預設設定檔，同時應維持 `DynoQualityGateRegistry::observe` 既有條目熱路徑零堆配置。
+**預防 (Prevention):** 凡由未認證 UDP 封包動態觸發建立的記憶體狀態與磁碟自動建檔，皆須強制設上界（`MAX_CACHED_PROFILES`、`DynoQualityGateRegistry::MAX_GATES`、`MAX_UDP_AUTO_CREATED_PROFILES`），並僅於 `IsRaceOn == 1` 且實際觀測到有效 dyno 變更後才標記待存與持久化；顯式 HTTP API 建立與編輯路徑維持不受此 UDP 自動建檔配額限制。
+**署名:** Sentinel as Antigravity
+
+## 2026-12-03 - 未認證 UDP RoadService 無界錄製與時間戳重放 DoS 防禦 (CWE-400 / CWE-770 / CWE-20)
+**漏洞/脆弱點 (Vulnerability):** 後端 UDP 8000 預設綁定本機與所有區網介面且無協定層身分認證，封包會驅動 `backend-rust/src/road/service.rs::RoadService::observe`。在既有實作中，一旦啟用 Road run 錄製，單一工作階段完全沒有樣本數上限（雖然 `comparison.rs` 已定義 `"sample-limit"`），也沒有 `pending` 記憶體批次大小自動沖洗閾值（若背景 `maintain()` 執行間隔間遇高速封包洪泛會直接累積於記憶體），且錄製期間僅檢查 `TimestampMS != latest_timestamp` 而未驗證 32-bit 整數範圍與單調遞增（允許兩個時間戳交替重放或倒退），同時未先過濾無效/過時封包便進入車輛身份比對，讓偽造過時封包能誤觸 `"identity-changed"` 提前終止合法錄製。
+**學習 (Learning):** 與 `RaceRecorder`／`DragRecorder` 相較，`RoadService` 是最後一個直接接收未認證 UDP 遙測並寫入記憶體與 SQLite 的錄製管線；僅靠 `Persistence` 的 64 佇列上限無法防止 `RoadService.pending` 單批次記憶體暴漲或透過長期合法寫入撐爆單次 run 儲存空間。此外，將「時間戳有效性與單調性檢查」置於「身份切換檢查」之前，才能確保重放或畸形封包不會變成合法 run 的遠端中斷開關（Availability DoS）。
+**預防 (Prevention):** 於 `RoadService` 定義 `MAX_RUN_SAMPLES`（200,000）與 `MAX_PENDING_SAMPLES`（512），透過 `set_max_run_samples` 鉗制上限，在 `observe` 驗證 32-bit 整數 `TimestampMS`（`0..=u32::MAX`）、於錄製期間強制 wrapping 單調遞增並先於身份切換檢查擋下無效／過時封包，達 `MAX_PENDING_SAMPLES` 自動非阻塞沖洗、達上限即以 `finish_active("sample-limit")` 安全收尾，並以 `road_service_bounds_security.rs` 補齊回歸驗證。
+**署名:** Sentinel as Antigravity
+
 ## 2026-12-04 - WebSocket Inbound Frame/Concurrency Bounds & Fail-Closed Duplicate Host/Origin Defense (CWE-400 / CWE-770 / CWE-346)
-**漏洞/脆弱點 (Vulnerability):** `backend-rust/src/network.rs` 中所有 WebSocket 端點（`base_router`、LAN `lan_router` 與 USB `usb_companion_router`）皆為單向推播（`socket_loop` 不處理應用程式入站訊息），卻直接接受 `WebSocketUpgrade` 預設值（最高 64 MiB 訊息／16 MiB 單幀）且未限制並發連線數量，LAN 已配對工作階段或本機頁面可發起大量並發連線或超大幀耗盡記憶體與廣播槽（DoS）；同時 `origin_security`、`lan_host_and_origin_allowed` 與 `request_origin_allowed` 使用 `headers.get("host")` / `headers.get("origin")` 僅讀取首個標頭並靜默忽略重複標頭或非 UTF-8 值，在存在重複標頭或代理差異時形成 Host/Origin 驗證盲點。
+**漏洞/脆弱點 (Vulnerability):** `backend-rust/src/network.rs` 中所有 WebSocket 端點（`base_router`、LAN `lan_router` 與 USB `usb_companion_router`）皆為單向推播（`socket_loop` 不處理應用程式入站訊息），卻直接接受 `WebSocketUpgrade` 預設值（最高 64 MiB 訊息／16 MiB 單幀）且未限制並發連線數量，LAN 已配對工作階段或本機頁面可發起大量並發連線或超大幀耗盡記憶體與廣播槽（DoS）；同時，桌面 `origin_security` 的 Host 檢查及 LAN `lan_host_and_origin_allowed` 的 Host／Origin 檢查未拒絕重複標頭。本次也將既有已拒絕重複與無效 Origin 的 `request_origin_allowed` 收斂至共用的標頭驗證函式。
 **學習 (Learning):** Axum／`http::HeaderMap::get` 在存在多個同名標頭時僅回傳第一個值而非拒絕歧義請求；而預設 `WebSocketUpgrade` 會為單向推播連線保留過大的入站緩衝上限，若無由升級階段取得並由 `socket_loop` 生命週期持有的 RAII 並發許可證（`OwnedSemaphorePermit`），被限制端點仍可能在異常斷線或慢速關閉下產生容量枯竭。
 **預防 (Prevention):** 在 `network.rs` 引入 fail-closed 單一標頭輔助函式 `single_header`（遍歷 `headers.get_all`，要求恰為 1 個且為合法 UTF-8 字串）保護所有 `Host`／`Origin` 檢查；並以 `upgrade_ws` 統一包裝全部 WS 路由，配置 `MAX_WS_INCOMING_BYTES`（4 KiB）入站訊息與幀上限及 `tokio::sync::Semaphore`（LAN 與 USB 各 `MAX_LAN_WS_CONNECTIONS = 16`、本機桌面 `MAX_LOCAL_WS_CONNECTIONS = 32`，超額立即回傳 HTTP 429 並於連線結束自動釋放 permit）。
+**署名:** Sentinel as Antigravity
+
+## 2026-12-07 - Auto-Tune 子程序參數注入、NTFS Junction 逃逸與無界產物讀取防禦 (CWE-88 / CWE-59 / CWE-400)
+**漏洞/脆弱點 (Vulnerability):** 在後端自動調校服務 `backend-rust/src/auto_tune.rs`（同時暴露於桌面 `/api/auto-tune/*` 與 MCP `*_auto_tuning` 工具，且賦予子程序 `AllowSetForegroundWindow` 與遊戲操控權限）中存在四重防線缺口：（1）`AutoTune::start` 僅於 MCP 路徑檢查長度與非空，桌面路徑完全未驗證 `expected_car_name` 與 `request_id`，雙入口均未阻擋控制字元與前導 `-`，且以雙參數 `.arg("--expected-car-name").arg(name)` 傳入 Python `argparse` 存在 CLI 旗標注入風險；（2）`enabled()`、`set_enabled()`、`start()`、`request_stop()` 與 `poll()` 直接拼接路徑執行讀寫刪，且 `storage::safe_path(dir, name)` 會先執行 `dir.canonicalize()`，無法攔截目錄本體（`<root>/auto-tune`）遭預置 NTFS Junction 或符號連結（Windows 無需管理員權限即可 `mklink /J`）的目錄逃逸；（3）`poll()` 無上限讀取 `state.json` 與 `worker.stderr`，而 `image()` 先 `metadata` 再 `read` 具 TOCTOU 放大風險；（4）多處直接回傳 OS 錯誤字串外洩主機路徑。
+**學習 (Learning):** `storage::safe_path(base, relative)` 的包含性檢驗（`starts_with(&canonical_base)`）假設 `base` 本身是受信任的真實目錄；若 `base`（例如 Portable 模式 `<root>/auto-tune`）可預先被取代為 Junction 或 Symlink，`canonicalize()` 反而會將目標導向外部目錄並通過 `starts_with` 檢查。此外，傳遞自由字串給子程序 CLI 解析器時，輸入層過濾與 `--opt=value` 單參數綁定必須同時並用。
+**預防 (Prevention):** 在 `auto_tune.rs` 先檢查 `fs::symlink_metadata(dir)` 拒絕任何符號連結／Junction 與非預期檔案類型再調用 `storage::safe_path`，對所有產物讀取統一使用 `.take(max + 1)` 的 `read_bounded`（`latest.png` 16 MiB、`state.json` 2 MiB、`worker.stderr` 64 KiB）消除 TOCTOU 與 OOM，對雙路徑請求統一拒收控制字元與前導 `-` 並以 `--expected-car-name={trimmed}` 傳參，所有新增錯誤回傳靜態通用訊息並以 `auto_tune_security.rs` 補齊回歸驗證。
 **署名:** Sentinel as Antigravity
