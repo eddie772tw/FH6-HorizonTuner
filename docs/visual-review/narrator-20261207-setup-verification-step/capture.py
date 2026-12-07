@@ -340,7 +340,10 @@ def main() -> int:
                                 data = [OBSERVATION]
                             elif path == "/api/tuning/engine-archive":
                                 data = body if isinstance(body, list) else [OBSERVATION]
-                            elif path == "/api/road/engine-observations/obs-compat/capture":
+                            elif (
+                                path
+                                == "/api/road/engine-observations/obs-compat/capture"
+                            ):
                                 data = {
                                     "schemaVersion": "tuning-capture/v1",
                                     "metadata": {"carId": "42"},
@@ -355,7 +358,11 @@ def main() -> int:
                             elif path == "/api/tunings":
                                 data = {"tunings": ["42-rally-legacy"]}
                             elif path == "/api/tunings/42/rally-legacy":
-                                data = {"carId": "42", "discipline": "Rally", "springFront": 78}
+                                data = {
+                                    "carId": "42",
+                                    "discipline": "Rally",
+                                    "springFront": 78,
+                                }
                             elif path == "/api/tuning/engine-analysis":
                                 data = {
                                     "analysisVersion": "engine-loaded-sweep/v4",
@@ -380,7 +387,11 @@ def main() -> int:
                                         "powerbandStartRpm": 4400,
                                         "powerbandEndRpm": 6900,
                                         "maxObservedNormalizedSlip": 0.42,
-                                        "identity": {"ordinal": 42, "performanceIndex": 700, "carClass": 3},
+                                        "identity": {
+                                            "ordinal": 42,
+                                            "performanceIndex": 700,
+                                            "carClass": 3,
+                                        },
                                     },
                                     "readiness": {
                                         "ready": True,
@@ -474,7 +485,9 @@ def main() -> int:
                         raise
 
                     if case["scenario"] == "step4-snapshots":
-                        step4_tab = page.locator("nav.tuning-workflow__steps button").nth(3)
+                        step4_tab = page.locator(
+                            "nav.tuning-workflow__steps button"
+                        ).nth(3)
                         step4_tab.wait_for()
                         for _ in range(20):
                             if not step4_tab.is_disabled():
