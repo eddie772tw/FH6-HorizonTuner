@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fs;
+use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{
@@ -63,26 +64,59 @@ pub struct View {
     season: String,
 }
 
+// Security: reject symlinks/junctions, non-regular files, oversized reads, and CLI flag args.
+fn safe_path(d: &Path, name: &str) -> Result<PathBuf> {
+    match (fs::symlink_metadata(d), name.is_empty()) {
+        (Ok(m), true) if !m.file_type().is_symlink() && m.is_dir() => return Ok(d.into()),
+        (Err(e), true) if e.kind() == ErrorKind::NotFound => return Ok(d.into()),
+        (Ok(m), false) if !m.file_type().is_symlink() && m.is_dir() => {}
+        _ => return Err("Unsafe path.".into()),
+    }
+    let p = crate::storage::safe_path(d, name).map_err(|_| "Unsafe path.")?;
+    match fs::symlink_metadata(d.join(name)) {
+        Ok(m) if m.file_type().is_symlink() || !m.is_file() => Err("Unsafe path.".into()),
+        Err(e) if e.kind() != ErrorKind::NotFound => Err("Unsafe path.".into()),
+        _ => Ok(p),
+    }
+}
+pub fn read_bounded(d: &Path, name: &str, m: u64) -> Result<Option<Vec<u8>>> {
+    let mut b = Vec::new();
+    match fs::File::open(safe_path(d, name)?).and_then(|f| f.take(m + 1).read_to_end(&mut b)) {
+        Ok(n) if (n as u64) <= m => Ok(Some(b)),
+        Ok(_) => Err("Too large.".into()),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+        Err(_) => Err("Read failed.".into()),
+    }
+}
+fn bad(v: &Option<String>, m: usize, d: bool) -> bool {
+    let Some(s) = v else { return false };
+    let t = s.trim();
+    t.is_empty() || s.len() > m || s.chars().any(char::is_control) || d && t.starts_with('-')
+}
+
 fn request_stop(run: &mut Run) -> Result<()> {
     if run.child.try_wait().map_err(|e| e.to_string())?.is_none() {
-        fs::write(run.dir.join("STOP"), []).map_err(|e| e.to_string())?;
+        fs::write(safe_path(&run.dir, "STOP")?, []).map_err(|_| "Auto-tune stop failed.")?;
     }
     Ok(())
 }
 
 fn set_enabled(base: &Path, value: bool, run: Option<&mut Run>) -> Result<()> {
-    let path = base.join("developer-options");
+    safe_path(base, "")?;
     if value {
-        fs::create_dir_all(base).map_err(|e| e.to_string())?;
-        fs::write(path, []).map_err(|e| e.to_string())
+        fs::create_dir_all(base).map_err(|_| "Options update failed.")?;
+        fs::write(safe_path(base, "developer-options")?, []).map_err(|_| "Update failed.".into())
     } else {
         if let Some(run) = run {
             request_stop(run)?;
         }
-        match fs::remove_file(path) {
+        if !base.exists() {
+            return Ok(());
+        }
+        match fs::remove_file(safe_path(base, "developer-options")?) {
             Ok(()) => Ok(()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(e) => Err(e.to_string()),
+            Err(_) => Err("Options update failed.".into()),
         }
     }
 }
@@ -130,8 +164,8 @@ fn validate_goal(goal: &str, season: &str) -> Result<()> {
     Ok(())
 }
 
-fn revision(path: &Path) -> Option<String> {
-    let meta = fs::metadata(path).ok()?;
+fn revision(dir: &Path) -> Option<String> {
+    let meta = fs::metadata(safe_path(dir, "latest.png").ok()?).ok()?;
     Some(format!(
         "{}-{}",
         meta.modified()
@@ -168,7 +202,7 @@ impl AutoTune {
         self.port.store(port, Ordering::Relaxed);
     }
     pub fn enabled(&self) -> bool {
-        cfg!(windows) && self.root.join("developer-options").is_file()
+        cfg!(windows) && safe_path(&self.root, "developer-options").is_ok_and(|p| p.is_file())
     }
     pub fn set_enabled(&self, value: bool) -> Result<()> {
         if !cfg!(windows) {
@@ -189,16 +223,11 @@ impl AutoTune {
     }
     pub fn start(&self, request: StartRequest, agent: bool) -> Result<String> {
         validate_goal(&request.goal, &request.season)?;
+        if bad(&request.expected_car_name, 160, true) || bad(&request.request_id, 80, false) {
+            return Err("Invalid expectedCarName or requestId.".into());
+        }
         if agent {
-            if request
-                .expected_car_name
-                .as_ref()
-                .is_none_or(|s| s.trim().is_empty() || s.len() > 160)
-                || request
-                    .request_id
-                    .as_ref()
-                    .is_none_or(|s| s.trim().is_empty() || s.len() > 80)
-            {
+            if request.expected_car_name.is_none() || request.request_id.is_none() {
                 return Err("MCP start requires expectedCarName and a unique requestId.".into());
             }
         } else if !self.enabled() {
@@ -226,7 +255,8 @@ impl AutoTune {
         let bundle = self.runtime.as_ref().unwrap();
         let started = Instant::now();
         let started_at = SystemTime::now();
-        fs::create_dir_all(&self.root).map_err(|e| e.to_string())?;
+        safe_path(&self.root, "")?;
+        fs::create_dir_all(&self.root).map_err(|_| "Auto-tune start failed.")?;
         let dir = create_run_dir(&self.root)?;
         let start_ms = started_at
             .duration_since(UNIX_EPOCH)
@@ -253,7 +283,7 @@ impl AutoTune {
             .stdout(Stdio::null())
             .stderr(fs::File::create(dir.join("worker.stderr")).map_err(|e| e.to_string())?);
         if let Some(name) = &request.expected_car_name {
-            command.arg("--expected-car-name").arg(name);
+            command.arg(format!("--expected-car-name={}", name.trim()));
         }
         let child = quiet(&mut command).spawn().map_err(|e| e.to_string())?;
         #[cfg(windows)]
@@ -291,11 +321,7 @@ impl AutoTune {
         if run.dir.file_name().and_then(|s| s.to_str()) != Some(run_id) {
             return Err("Tuning run changed.".into());
         }
-        let path = crate::storage::safe_path(&run.dir, "latest.png").map_err(|e| e.to_string())?;
-        if fs::metadata(&path).map_err(|e| e.to_string())?.len() > 16 * 1024 * 1024 {
-            return Err("Screenshot is too large.".into());
-        }
-        fs::read(path).map_err(|e| e.to_string())
+        read_bounded(&run.dir, "latest.png", 16 << 20)?.ok_or_else(|| "No screenshot.".into())
     }
     pub fn status(&self) -> Result<Value> {
         Ok(
@@ -314,16 +340,15 @@ impl AutoTune {
         } else {
             elapsed
         };
-        let path = run.dir.join("state.json");
-        let mut view: Snapshot = match fs::read(&path) {
-            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| e.to_string())?,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Snapshot::default(),
-            Err(e) => return Err(e.to_string()),
+        let mut view: Snapshot = match read_bounded(&run.dir, "state.json", 2 << 20)? {
+            Some(bytes) => serde_json::from_slice(&bytes).map_err(|_| "Invalid state.")?,
+            None => Snapshot::default(),
         };
         let terminal = matches!(view.status.as_str(), "failed" | "stopped" | "completed");
         if let Some(exit) = exit {
             if !terminal || (view.status == "completed" && !exit.success()) {
-                let text = fs::read_to_string(run.dir.join("worker.stderr")).unwrap_or_default();
+                let raw = read_bounded(&run.dir, "worker.stderr", 65_536).unwrap_or(None);
+                let text = String::from_utf8_lossy(raw.as_deref().unwrap_or_default());
                 let reason = text
                     .lines()
                     .rev()
@@ -336,7 +361,7 @@ impl AutoTune {
                 });
             }
         } else if !terminal {
-            view.status = if run.dir.join("STOP").exists() {
+            view.status = if safe_path(&run.dir, "STOP").is_ok_and(|p| p.is_file()) {
                 "stopping"
             } else {
                 "running"
@@ -346,8 +371,10 @@ impl AutoTune {
         // Terminal state is atomically written by the worker. Its timestamp includes
         // desktop startup overhead even if the tab was closed halfway through.
         view.elapsed_ms = if terminal {
-            fs::metadata(&path)
+            safe_path(&run.dir, "state.json")
                 .ok()
+                .and_then(|path| fs::symlink_metadata(path).ok())
+                .filter(|meta| meta.is_file())
                 .and_then(|m| m.modified().ok())
                 .and_then(|t| t.duration_since(run.started_at).ok())
                 .map(|duration| duration.as_millis() as u64)
@@ -357,8 +384,8 @@ impl AutoTune {
         };
         if exit.is_some() && !run.timing_written {
             let timing = serde_json::json!({ "elapsedMs": view.elapsed_ms, "status": view.status });
-            fs::write(run.dir.join("desktop-timing.json"), timing.to_string())
-                .map_err(|e| e.to_string())?;
+            let dst = safe_path(&run.dir, "desktop-timing.json")?;
+            fs::write(dst, timing.to_string()).map_err(|_| "Timing write failed.")?;
             run.timing_written = true;
         }
         Ok(Some(View {
@@ -368,7 +395,7 @@ impl AutoTune {
             goal: run.goal.clone(),
             season: run.season.clone(),
             run_id: run.dir.file_name().unwrap().to_string_lossy().into_owned(),
-            image_revision: revision(&run.dir.join("latest.png")),
+            image_revision: revision(&run.dir),
         }))
     }
 }
