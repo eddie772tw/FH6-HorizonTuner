@@ -92,11 +92,23 @@ pub(crate) fn confirmed_ratios_decreasing(ratios: impl IntoIterator<Item = f64>)
     true
 }
 fn stable(s: &EvMoments) -> bool {
-    s.count >= 30
-        && positive(s.mean)
-        && s.m2.is_finite()
-        && s.m2 >= 0.0
-        && (s.m2 / s.count as f64).sqrt() / s.mean <= 0.02
+    if s.count < 30 || !positive(s.mean) || !s.m2.is_finite() || s.m2 < 0.0 {
+        return false;
+    }
+    let variance = s.m2 / s.count as f64;
+    let cv = if variance.is_normal() || s.m2 == 0.0 {
+        variance.sqrt() / s.mean
+    } else {
+        (s.m2.sqrt() / s.mean) / (s.count as f64).sqrt()
+    };
+    cv.is_finite() && cv <= 0.02
+}
+fn valid_cutoff(g: &EvGearMeasurement) -> bool {
+    let (c, max) = (&g.cutoff, g.reported_max_rpm);
+    c.mean.is_finite()
+        && c.m2.is_finite()
+        && c.m2 >= 0.0
+        && (c.count == 0 || positive(c.mean) && c.mean >= max * 0.85 && c.mean <= max * 1.03)
 }
 pub fn ready(g: &EvGearMeasurement) -> bool {
     qualification_reasons(g).is_empty()
@@ -115,14 +127,19 @@ pub fn qualification_reasons(g: &EvGearMeasurement) -> Vec<&'static str> {
         && positive(g.highest_rpm)
         && g.lowest_rpm <= g.reported_max_rpm * 0.4
         && g.highest_rpm >= g.reported_max_rpm * 0.85
-        && g.highest_rpm <= g.reported_max_rpm * 1.03)
+        && g.highest_rpm <= g.reported_max_rpm * 1.03
+        && valid_cutoff(g))
     {
         reasons.push("EV needs low and high RPM coverage");
     }
     if !(g.curve.iter().filter(|b| b.count >= 3).count() >= 8
         && g.curve.len() <= 207
         && g.curve.iter().all(|b| {
-            b.count > 0 && positive(b.rpm) && positive(b.power_watts) && positive(b.torque_newtons)
+            b.count > 0
+                && positive(b.rpm)
+                && positive(b.power_watts)
+                && positive(b.torque_newtons)
+                && (g.lowest_rpm - 1e-9..=g.highest_rpm + 1e-9).contains(&b.rpm)
         }))
     {
         reasons.push("EV needs a valid observed power curve");

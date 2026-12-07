@@ -119,3 +119,45 @@ fn ev_enforces_sparse_monotonicity_order_invariant_power_band_and_finite_closure
     speed_overflow.measurements[0].rpm_per_kmh.m2 = 0.0;
     assert!(calculate_ev_gearing(&speed_overflow).is_none());
 }
+
+#[test]
+fn ev_rejects_subnormal_cv_underflow_and_unphysical_cutoff_or_curve_rpm() {
+    use fh6_backend::tuning::ev::{ready, EvGearMeasurement};
+    let cases: Vec<Value> =
+        serde_json::from_str(include_str!("../../tests/fixtures/ev_golden_fixtures.json")).unwrap();
+    let baseline: EvGearingInput = serde_json::from_value(cases[0]["input"].clone()).unwrap();
+    let valid: EvGearMeasurement = baseline.measurements[0].clone();
+    // 1. Subnormal variance m2/count underflows to 0 despite CV = 1000%; valid subnormal passes.
+    for front in [false, true] {
+        let mut bad = baseline.clone();
+        let m = &mut bad.measurements[0];
+        let mom = if front {
+            &mut m.front_ratio
+        } else {
+            &mut m.rpm_per_kmh
+        };
+        (mom.count, mom.mean, mom.m2) = (100, 1e-163, 1e-322);
+        assert!(!ready(m) && calculate_ev_gearing(&bad).is_none());
+    }
+    let mut sub_ok = valid.clone();
+    let ok_mom = &mut sub_ok.rpm_per_kmh;
+    (ok_mom.count, ok_mom.mean, ok_mom.m2) = (100, 1e-159, 1e-322);
+    assert!(ready(&sub_ok));
+    // 2. Non-physical cutoff moments and out-of-range curve bin RPM must fail qualification.
+    for (c, mean, m2) in [
+        (3, 1e300, 0.0),
+        (3, 10.0, 0.0),
+        (3, 16500.0, -1.0),
+        (3, 16500.0, f64::NAN),
+        (0, 0.0, -1.0),
+    ] {
+        let mut bad_cut = valid.clone();
+        (bad_cut.cutoff.count, bad_cut.cutoff.mean, bad_cut.cutoff.m2) = (c, mean, m2);
+        assert!(!ready(&bad_cut), "cutoff ({c}, {mean}, {m2})");
+    }
+    for bad_rpm in [1e308, valid.lowest_rpm - 100.0] {
+        let mut bad_curve = baseline.clone();
+        bad_curve.measurements[0].curve[0].rpm = bad_rpm;
+        assert!(!ready(&bad_curve.measurements[0]) && calculate_ev_gearing(&bad_curve).is_none());
+    }
+}
