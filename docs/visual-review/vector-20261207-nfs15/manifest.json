@@ -1,0 +1,101 @@
+{
+  "target": "hud_overlay/nfs15/index.html",
+  "renderer": "hud_overlay/nfs15/index.html -> HUDCore.handleMessage",
+  "capturedAt": "2026-12-06T21:20:15.318Z",
+  "baseCommit": "d312e5c1",
+  "browser": "Chrome/158.0.8127.108",
+  "platform": "win32",
+  "background": "#0b111b (neutral dark composite backdrop for transparent HUD canvas)",
+  "telemetrySource": "Synthetic canonical frames dispatched via HUDCore.handleMessage",
+  "scopeNote": "Element clip of #nfs15Canvas with 20px margin in 1280x720 fixture viewport; live game & native Windows overlay not tested here.",
+  "captures": [
+    {
+      "file": "nfs15-dpr1-highspeed.png",
+      "description": "DPR 1 · 331×320 基準縮放（5600/8000 RPM 指針、214 km/h 藍色視窗置中、Gear 4）",
+      "viewport": "1280x720",
+      "dpr": 1,
+      "scaleSetting": 1,
+      "glowIntensity": 1,
+      "hudScale": 0.8624999999999999,
+      "canvas": {
+        "width": 331,
+        "height": 320,
+        "hudScale": 0.8624999999999999,
+        "cssRect": {
+          "x": 964.515625,
+          "y": 414,
+          "width": 285.484375,
+          "height": 276
+        }
+      },
+      "pngSize": "326x316",
+      "clipPaddingPx": 20
+    },
+    {
+      "file": "nfs15-dpr2-redline-gear10.png",
+      "description": "DPR 2 · 662×640 HiDPI 紅線發光與雙位數檔位（7920/8000 RPM、318 km/h、Gear 10）",
+      "viewport": "1280x720",
+      "dpr": 2,
+      "scaleSetting": 1,
+      "glowIntensity": 1,
+      "hudScale": 0.8624999999999999,
+      "canvas": {
+        "width": 662,
+        "height": 640,
+        "hudScale": 0.8624999999999999,
+        "cssRect": {
+          "x": 964.515625,
+          "y": 414,
+          "width": 285.484375,
+          "height": 276
+        }
+      },
+      "pngSize": "652x632",
+      "clipPaddingPx": 20
+    },
+    {
+      "file": "nfs15-dpr2-mph-neutral.png",
+      "description": "DPR 2 · 662×640 HiDPI MPH 單位、零速與空檔（1050/8000 RPM、0 MPH、Gear N）",
+      "viewport": "1280x720",
+      "dpr": 2,
+      "scaleSetting": 1,
+      "glowIntensity": 1,
+      "hudScale": 0.8624999999999999,
+      "canvas": {
+        "width": 662,
+        "height": 640,
+        "hudScale": 0.8624999999999999,
+        "cssRect": {
+          "x": 964.515625,
+          "y": 414,
+          "width": 285.484375,
+          "height": 276
+        }
+      },
+      "pngSize": "652x632",
+      "clipPaddingPx": 20
+    },
+    {
+      "file": "nfs15-dpr2-scale15-noglow.png",
+      "description": "DPR 2 · scale=1.5 聯合縮放（856×828 · 2.5875×）+ glowIntensity=0 無發光對照（7920/8000 RPM 紅線閃燈、46 km/h、Gear R）",
+      "viewport": "1280x720",
+      "dpr": 2,
+      "scaleSetting": 1.5,
+      "glowIntensity": 0,
+      "hudScale": 1.29375,
+      "canvas": {
+        "width": 856,
+        "height": 828,
+        "hudScale": 1.29375,
+        "cssRect": {
+          "x": 821.78125,
+          "y": 276,
+          "width": 428.21875,
+          "height": 414
+        }
+      },
+      "pngSize": "938x908",
+      "clipPaddingPx": 20
+    }
+  ]
+}
