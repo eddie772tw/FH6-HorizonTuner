@@ -69,13 +69,11 @@ function RoadWorkflowContent({ recommendation, carId, onBusyChange }: Props) {
       {!work && <p id={`${id}-steps-lock`} className="visually-hidden">{stepLockHint}</p>}
       <div className="small mt-2" role="status" style={{ minHeight: '1.5em' }}>{t(verificationState(state.documents.map(document => document.kind)))} · {state.error ? t(state.error) : operationStatus === 'pending' ? t('Saving changes…') : operationStatus === 'failed' ? t('The last change could not be saved. Review the current values and retry.') : state.live?.error ? t(state.live.error) : validation.choiceSaved ? t('Choice saved. Game values must be confirmed again before another run.') : t('Saved observations and drafts are available after disconnecting.')}</div>
     </header>
-    {!recommendation && <p>{t('Saved reports are available for review. Complete the current engine measurement to prepare a new validation run.')}</p>}
     {validation.step === 'prepare' && <RoadPrepare live={state.live} busy={busy}
       blockedReason={!recommendation ? t('Saved reports are available for review. Complete the current engine measurement to prepare a new validation run.') : state.live?.identity?.ordinal !== Number(carId) ? t('Connect fresh telemetry from this car to begin a new run. Saved results remain available.') : undefined}
       draft={validation.prepareDraft} onDraftChange={validation.setPrepareDraft}
       onCreate={body => perform<RoadWorkflow>('/workflows', { ...(body as object), recommendation })}
       onCreated={validation.markWorkflowCreated} />}
-    {validation.step === 'prepare' && state.live?.identity?.ordinal !== Number(carId) && <p>{t('Connect fresh telemetry from this car to begin a new run. Saved results remain available.')}</p>}
     {validation.step === 'drive' && work && <RoadRunPanel workflow={work} setups={setups} selectedSetupId={selectedSetupId} selectSetup={validation.setSetupId} live={state.live} busy={busy}
       start={body => perform(prefix + '/runs', { ...(body as object), inputSnapshot: recommendation?.inputSnapshot })}
       readOnly={!recommendation} currentInputSnapshot={recommendation?.inputSnapshot || {}}

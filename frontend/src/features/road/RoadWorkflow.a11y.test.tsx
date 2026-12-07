@@ -40,6 +40,8 @@ it('exposes disabled step lock hints and responsive select in RoadWorkflowView',
   }
   const idleSubmit = host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
   expect([idleSubmit.disabled, idleSubmit.getAttribute('aria-busy'), Boolean(idleSubmit.querySelector('.spinner-border'))]).toEqual([true, 'false', false]);
+  const blockedCopy = 'Saved reports are available for review. Complete the current engine measurement to prepare a new validation run.';
+  expect(host.textContent?.split(blockedCopy).length).toBe(2);
 });
 
 it('exposes required field cues, disabled reasons, and busy spinner in RoadPrepare', async () => {

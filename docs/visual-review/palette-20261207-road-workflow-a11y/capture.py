@@ -176,15 +176,20 @@ def make_api_handler(lang: str, tcfg: dict):
 def verify_and_capture(
     browser, core: str, mode: str, language: str, width: int, view_step: str
 ) -> dict:
-    palette = (
-        RHINE_PALETTES[mode]
-        if core == "rhine-lab"
-        else {
+    if core == "rhine-lab":
+        palette = RHINE_PALETTES[mode]
+    elif core.startswith("swiss"):
+        palette = {
+            "primaryColor": "#e30613",
+            "secondaryColor": "#f59e0b",
+            "accentColor": "#2563eb",
+        }
+    else:
+        palette = {
             "primaryColor": "#00f0ff",
             "secondaryColor": "#ff003c",
             "accentColor": "#7000ff",
         }
-    )
     theme = {"halfmoonCore": core, "mode": mode, **palette, "customCSS": ""}
     height = 800 if width == 320 else 720
     context = browser.new_context(
