@@ -1,0 +1,305 @@
+{
+  "captureDate": "2026-12-07",
+  "components": [
+    "frontend/src/features/tuning/components/TuningMeasurementStep.tsx",
+    "frontend/src/features/tuning/components/EngineObservationHistory.tsx",
+    "frontend/src/features/tuning/components/EngineCalculationStatus.tsx"
+  ],
+  "mockedBackend": true,
+  "cases": [
+    {
+      "name": "default-light-en-us-1280-measurement.png",
+      "core": "default",
+      "mode": "light",
+      "language": "en-us",
+      "width": 1280,
+      "height": 720,
+      "scenario": "measurement",
+      "innerWidth": 1280,
+      "scrollWidth": 1280,
+      "horizontalOverflow": false,
+      "heading": "Engine data & gearing",
+      "summary": "Saved engine observations (2)",
+      "selectAriaLabel": "Saved engine observations",
+      "optionTexts": [
+        "12/7/2025, 9:13:20 AM · 7000 RPM · Review only",
+        "12/7/2025, 11:00:00 AM · 7200 RPM · Inputs compatible"
+      ],
+      "listItems": [
+        "Engine limit received: 7200 RPM · Effective limit: 7050 RPM",
+        "Clean acceleration data: 3.6 / 6 seconds",
+        "Low rev range: Collected",
+        "High rev range: Still needed",
+        "Rev range coverage: 5 / 8 required sample bands",
+        "Observed powerband: 4400 - 6900 RPM"
+      ],
+      "statusBlocks": [
+        "Following Data Out · Vehicle profile loaded",
+        "Mechanical estimates are available. Engine data and gearing still require measurement.",
+        "Loading archived recommendations…",
+        "Save engine data & calculate stays in this step.",
+        "Keep accelerating smoothly in one gear.",
+        "Changes saved"
+      ],
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4194/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4194/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8538:65)"
+      ]
+    },
+    {
+      "name": "default-dark-zh-tw-1280-measurement.png",
+      "core": "default",
+      "mode": "dark",
+      "language": "zh-tw",
+      "width": 1280,
+      "height": 720,
+      "scenario": "measurement",
+      "innerWidth": 1280,
+      "scrollWidth": 1280,
+      "horizontalOverflow": false,
+      "heading": "動力與傳動",
+      "summary": "已保存引擎觀測（2）",
+      "selectAriaLabel": "已保存引擎觀測",
+      "optionTexts": [
+        "2025/12/7 上午9:13:20 · 7000 RPM · 僅供查閱",
+        "2025/12/7 上午11:00:00 · 7200 RPM · 輸入相容"
+      ],
+      "listItems": [
+        "已讀取引擎轉速上限: 7200 RPM · 觀測有效上限: 7050 RPM",
+        "有效加速資料: 3.6 / 6 秒",
+        "低轉速區: 已取得",
+        "高轉速區: 尚缺",
+        "轉速區間覆蓋: 5 / 8 個必要取樣區間",
+        "觀測動力帶: 4400 - 6900 RPM"
+      ],
+      "statusBlocks": [
+        "正在跟隨 Data Out · 車輛設定檔已載入",
+        "底盤推估已可使用；引擎資料與齒比仍需要量測。",
+        "正在載入封存推薦…",
+        "「儲存引擎資料並計算」完成後會留在此步驟。",
+        "保持同一檔平順加速。",
+        "已儲存變更"
+      ],
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4194/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4194/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8538:65)"
+      ]
+    },
+    {
+      "name": "swiss-light-ja-jp-1280-measurement.png",
+      "core": "swiss",
+      "mode": "light",
+      "language": "ja-jp",
+      "width": 1280,
+      "height": 720,
+      "scenario": "measurement",
+      "innerWidth": 1280,
+      "scrollWidth": 1280,
+      "horizontalOverflow": false,
+      "heading": "エンジンデータとギア比",
+      "summary": "保存済みエンジン観測（2）",
+      "selectAriaLabel": "保存済みエンジン観測",
+      "optionTexts": [
+        "2025/12/7 9:13:20 · 7000 RPM · 閲覧専用",
+        "2025/12/7 11:00:00 · 7200 RPM · 入力互換"
+      ],
+      "listItems": [
+        "取得したエンジン上限回転数: 7200 RPM · 実測上限: 7050 RPM",
+        "有効な加速データ: 3.6 / 6 秒",
+        "低回転域: 取得済み",
+        "高回転域: 未取得",
+        "回転域カバレッジ: 5 / 8 必要サンプル帯",
+        "観測したパワーバンド: 4400 - 6900 RPM"
+      ],
+      "statusBlocks": [
+        "Data Out に追従中 · 車両プロファイルを読み込みました",
+        "Mechanical estimates are available. Engine data and gearing still require measurement.",
+        "アーカイブを読み込み中…",
+        "エンジンデータの保存と計算後もこのステップに留まります。",
+        "1 つのギアで滑らかに加速し続けてください。",
+        "変更が保存されました"
+      ],
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4194/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4194/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8538:65)"
+      ]
+    },
+    {
+      "name": "swiss-dark-ja-jp-1280-measured-ready.png",
+      "core": "swiss",
+      "mode": "dark",
+      "language": "ja-jp",
+      "width": 1280,
+      "height": 720,
+      "scenario": "measured-ready",
+      "innerWidth": 1280,
+      "scrollWidth": 1280,
+      "horizontalOverflow": false,
+      "heading": "エンジンデータとギア比",
+      "summary": "保存済みエンジン観測（2）",
+      "selectAriaLabel": "保存済みエンジン観測",
+      "optionTexts": [
+        "2025/12/7 9:13:20 · 7000 RPM · 閲覧専用",
+        "2025/12/7 11:00:00 · 7200 RPM · 入力互換"
+      ],
+      "listItems": [],
+      "statusBlocks": [
+        "Data Out に追従中 · 車両プロファイルを読み込みました",
+        "Engine measurement is ready. Confirm game settings before recording a validation run.",
+        "アーカイブを読み込み中…",
+        "計算には発進時の瞬間ピークではなく、隣接サンプルに裏付けられた走行スイープのビン平均値を使用します。 最高出力 6000 RPM / 最大トルク 4500 RPM",
+        "ギア比グラフにはバックエンドで解決したタイヤと回転数の入力が必要です。",
+        "推奨設定を保存する前にギア比を再検証します。",
+        "エンジンデータを保存しました。計算後もこのステップに留まります。準備ができたらセットアップ検証へ進んでください。",
+        "変更が保存されました"
+      ],
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4194/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4194/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8538:65)"
+      ]
+    },
+    {
+      "name": "rhine-lab-light-zh-tw-1280-measured-ready.png",
+      "core": "rhine-lab",
+      "mode": "light",
+      "language": "zh-tw",
+      "width": 1280,
+      "height": 720,
+      "scenario": "measured-ready",
+      "innerWidth": 1280,
+      "scrollWidth": 1280,
+      "horizontalOverflow": false,
+      "heading": "動力與傳動",
+      "summary": "已保存引擎觀測（2）",
+      "selectAriaLabel": "已保存引擎觀測",
+      "optionTexts": [
+        "2025/12/7 上午9:13:20 · 7000 RPM · 僅供查閱",
+        "2025/12/7 上午11:00:00 · 7200 RPM · 輸入相容"
+      ],
+      "listItems": [],
+      "statusBlocks": [
+        "正在跟隨 Data Out · 車輛設定檔已載入",
+        "引擎量測已就緒。錄製驗證賽事前，請確認遊戲設定。",
+        "正在載入封存推薦…",
+        "計算採用有相鄰樣本支持的行進加速分箱平均值，不使用起步瞬時峰值。 峰值馬力 6000 RPM／峰值扭力 4500 RPM",
+        "齒比圖需要後端解析的輪胎與轉速資料。",
+        "保存推薦前會重新驗證齒比。",
+        "引擎資料已儲存。計算後會留在此步驟；準備完成時，請選擇「前往設定驗證」。",
+        "已儲存變更"
+      ],
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4194/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4194/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8538:65)"
+      ]
+    },
+    {
+      "name": "rhine-lab-dark-ja-jp-1280-history-open.png",
+      "core": "rhine-lab",
+      "mode": "dark",
+      "language": "ja-jp",
+      "width": 1280,
+      "height": 720,
+      "scenario": "history-open",
+      "innerWidth": 1280,
+      "scrollWidth": 1280,
+      "horizontalOverflow": false,
+      "heading": "エンジンデータとギア比",
+      "summary": "保存済みエンジン観測（2）",
+      "selectAriaLabel": "保存済みエンジン観測",
+      "optionTexts": [
+        "2025/12/7 9:13:20 · 7000 RPM · 閲覧専用",
+        "2025/12/7 11:00:00 · 7200 RPM · 入力互換"
+      ],
+      "listItems": [
+        "取得したエンジン上限回転数: 7200 RPM · 実測上限: 7050 RPM",
+        "有効な加速データ: 3.6 / 6 秒",
+        "低回転域: 取得済み",
+        "高回転域: 未取得",
+        "回転域カバレッジ: 5 / 8 必要サンプル帯",
+        "観測したパワーバンド: 4400 - 6900 RPM"
+      ],
+      "statusBlocks": [
+        "Data Out に追従中 · 車両プロファイルを読み込みました",
+        "Mechanical estimates are available. Engine data and gearing still require measurement.",
+        "アーカイブを読み込み中…",
+        "エンジンデータの保存と計算後もこのステップに留まります。",
+        "1 つのギアで滑らかに加速し続けてください。",
+        "変更が保存されました"
+      ],
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4194/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4194/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8538:65)"
+      ]
+    },
+    {
+      "name": "default-dark-zh-tw-320-narrow.png",
+      "core": "default",
+      "mode": "dark",
+      "language": "zh-tw",
+      "width": 320,
+      "height": 800,
+      "scenario": "measurement",
+      "innerWidth": 320,
+      "scrollWidth": 320,
+      "horizontalOverflow": false,
+      "heading": "動力與傳動",
+      "summary": "已保存引擎觀測（2）",
+      "selectAriaLabel": "已保存引擎觀測",
+      "optionTexts": [
+        "2025/12/7 上午9:13:20 · 7000 RPM · 僅供查閱",
+        "2025/12/7 上午11:00:00 · 7200 RPM · 輸入相容"
+      ],
+      "listItems": [
+        "已讀取引擎轉速上限: 7200 RPM · 觀測有效上限: 7050 RPM",
+        "有效加速資料: 3.6 / 6 秒",
+        "低轉速區: 已取得",
+        "高轉速區: 尚缺",
+        "轉速區間覆蓋: 5 / 8 個必要取樣區間",
+        "觀測動力帶: 4400 - 6900 RPM"
+      ],
+      "statusBlocks": [
+        "正在跟隨 Data Out · 車輛設定檔已載入",
+        "底盤推估已可使用；引擎資料與齒比仍需要量測。",
+        "正在載入封存推薦…",
+        "「儲存引擎資料並計算」完成後會留在此步驟。",
+        "保持同一檔平順加速。",
+        "已儲存變更"
+      ],
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4194/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4194/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8538:65)"
+      ]
+    },
+    {
+      "name": "default-dark-ja-jp-320-narrow.png",
+      "core": "default",
+      "mode": "dark",
+      "language": "ja-jp",
+      "width": 320,
+      "height": 800,
+      "scenario": "history-open",
+      "innerWidth": 320,
+      "scrollWidth": 320,
+      "horizontalOverflow": false,
+      "heading": "エンジンデータとギア比",
+      "summary": "保存済みエンジン観測（2）",
+      "selectAriaLabel": "保存済みエンジン観測",
+      "optionTexts": [
+        "2025/12/7 9:13:20 · 7000 RPM · 閲覧専用",
+        "2025/12/7 11:00:00 · 7200 RPM · 入力互換"
+      ],
+      "listItems": [
+        "取得したエンジン上限回転数: 7200 RPM · 実測上限: 7050 RPM",
+        "有効な加速データ: 3.6 / 6 秒",
+        "低回転域: 取得済み",
+        "高回転域: 未取得",
+        "回転域カバレッジ: 5 / 8 必要サンプル帯",
+        "観測したパワーバンド: 4400 - 6900 RPM"
+      ],
+      "statusBlocks": [
+        "Data Out に追従中 · 車両プロファイルを読み込みました",
+        "Mechanical estimates are available. Engine data and gearing still require measurement.",
+        "アーカイブを読み込み中…",
+        "エンジンデータの保存と計算後もこのステップに留まります。",
+        "1 つのギアで滑らかに加速し続けてください。",
+        "変更が保存されました"
+      ],
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4194/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4194/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4194/node_modules/.vite/deps/react-dom_client.js?v=1eddeb2b:8538:65)"
+      ]
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useId } from "react";
 import { SessionDebriefData } from "./sessionDebriefMath";
 import { useSettings } from "../../context/SettingsContext";
 
@@ -27,6 +27,7 @@ type DisplaySessionDebriefData = Omit<SessionDebriefData, "tire_thermals" | "sus
 
 const SessionHealthDebrief: React.FC<SessionHealthDebriefProps> = ({ debrief, isLoading = false }) => {
   const { t } = useSettings();
+  const id = useId();
 
   const formatMetric = (value: number | null | undefined, suffix = "") =>
     value == null ? t("Unknown") : `${value.toFixed(1)}${suffix}`;
@@ -41,16 +42,20 @@ const SessionHealthDebrief: React.FC<SessionHealthDebriefProps> = ({ debrief, is
         className="glass-panel"
         role="status"
         aria-live="polite"
+        aria-busy="true"
         style={{
           padding: "1.5rem",
           display: "flex",
           justifyContent: "center",
           alignItems: "center",
+          flexWrap: "wrap",
+          gap: "0.5rem",
           color: "var(--text-secondary)",
           minHeight: "220px",
         }}
       >
-        {t("Analyzing Session Dynamics...")}
+        <span className="spinner-border spinner-border-sm" aria-hidden="true" />
+        <span>{t("Analyzing Session Dynamics...")}</span>
       </div>
     );
   }
@@ -83,8 +88,10 @@ const SessionHealthDebrief: React.FC<SessionHealthDebriefProps> = ({ debrief, is
       ? "badge text-bg-secondary"
       : "badge text-bg-warning";
 
-  const understeerWidth = handling_balance.understeer_pct ?? 0;
-  const oversteerWidth = handling_balance.oversteer_pct ?? 0;
+  const clampPct = (v: number | null | undefined) => Math.max(0, Math.min(100, Number.isFinite(v) ? (v as number) : 0));
+  const [rawUnder, rawOver] = [clampPct(handling_balance.understeer_pct), clampPct(handling_balance.oversteer_pct)];
+  const pctScale = rawUnder + rawOver > 100 ? 100 / (rawUnder + rawOver) : 1;
+  const [understeerWidth, oversteerWidth] = [rawUnder * pctScale, rawOver * pctScale];
   const tireCorners = [
     { key: "Front Left", avg: tire_thermals.fl_avg },
     { key: "Front Right", avg: tire_thermals.fr_avg },
@@ -97,116 +104,114 @@ const SessionHealthDebrief: React.FC<SessionHealthDebriefProps> = ({ debrief, is
       {/* Cards 2x2 Grid */}
       <div className="analysis-summary-grid">
         {/* Card 1: Tire Thermal Balance */}
-        <div className="glass-panel analysis-summary-card">
+        <section className="glass-panel analysis-summary-card" aria-labelledby={`${id}-thermals`}>
           <div className="analysis-summary-card__header workspace-panel-header">
-            <span className="workspace-panel-title" style={{ fontWeight: "bold", color: "var(--text-primary)", fontSize: "0.95rem" }}>
+            <span id={`${id}-thermals`} role="heading" aria-level={3} className="workspace-panel-title" style={{ fontWeight: "bold", color: "var(--text-primary)", fontSize: "0.95rem" }}>
               {t("Tire Thermal Balance")}
             </span>
-            <span className={thermalBadgeClass} style={{ fontSize: "0.75rem", padding: "0.3rem 0.6rem" }}>
+            <span className={`${thermalBadgeClass} text-wrap text-start`} style={{ fontSize: "0.75rem", padding: "0.3rem 0.6rem" }}>
               {formatDebriefStatus(tire_thermals.status)}
             </span>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem", background: "var(--surface-1)", padding: "0.75rem", borderRadius: "var(--panel-radius)" }}>
+          <dl className="m-0" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "0.6rem", backgroundColor: "var(--surface-1)", padding: "0.75rem", borderRadius: "var(--panel-radius)" }}>
             {tireCorners.map(({ key, avg }) => (
-              <div key={key} style={{ textAlign: "center" }}>
-                <div style={{ fontSize: "0.7rem", color: "var(--text-secondary)" }}>{t(key)}</div>
-                <div style={{ fontSize: "1.1rem", fontWeight: "bold", color: "var(--text-primary)" }}>
+              <div key={key} style={{ textAlign: "center", minWidth: 0 }}>
+                <dt className="fw-normal" style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>{t(key)}</dt>
+                <dd className="m-0" style={{ fontSize: "1.1rem", fontWeight: "bold", color: "var(--text-primary)" }}>
                   {formatMetric(avg, "°C")}
-                </div>
+                </dd>
               </div>
             ))}
-          </div>
-        </div>
+          </dl>
+        </section>
 
         {/* Card 2: Suspension & Bottom-out */}
-        <div className="glass-panel analysis-summary-card">
+        <section className="glass-panel analysis-summary-card" aria-labelledby={`${id}-suspension`}>
           <div className="analysis-summary-card__header workspace-panel-header">
-            <span className="workspace-panel-title" style={{ fontWeight: "bold", color: "var(--text-primary)", fontSize: "0.95rem" }}>
+            <span id={`${id}-suspension`} role="heading" aria-level={3} className="workspace-panel-title" style={{ fontWeight: "bold", color: "var(--text-primary)", fontSize: "0.95rem" }}>
               {t("Suspension Utilization")}
             </span>
-            <span className={suspBadgeClass} style={{ fontSize: "0.75rem", padding: "0.3rem 0.6rem" }}>
+            <span className={`${suspBadgeClass} text-wrap text-start`} style={{ fontSize: "0.75rem", padding: "0.3rem 0.6rem" }}>
               {formatDebriefStatus(suspension.status)}
             </span>
           </div>
 
-          <div style={{ display: "flex", justifyContent: "space-around", alignItems: "center", background: "var(--surface-1)", padding: "0.75rem", borderRadius: "var(--panel-radius)", flex: 1 }}>
+          <dl className="m-0" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", alignItems: "center", gap: "0.75rem", backgroundColor: "var(--surface-1)", padding: "0.75rem", borderRadius: "var(--panel-radius)", flex: 1 }}>
             <div style={{ textAlign: "center" }}>
-              <div style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>{t("Peak Travel")}</div>
-              <div style={{ fontSize: "1.25rem", fontWeight: "bold", color: "var(--primary)" }}>
+              <dt className="fw-normal" style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>{t("Peak Travel")}</dt>
+              <dd className="m-0 text-primary-emphasis" style={{ fontSize: "1.25rem", fontWeight: "bold" }}>
                 {formatMetric(suspension.peak_travel_pct, "%")}
-              </div>
+              </dd>
             </div>
-            <div style={{ width: "1px", height: "30px", background: "var(--divider)" }} />
-            <div style={{ textAlign: "center" }}>
-              <div style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>{t("Bottom-out Count")}</div>
-              <div
+            <div style={{ textAlign: "center", borderLeft: "1px solid var(--divider)", paddingLeft: "0.75rem" }}>
+              <dt className="fw-normal" style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>{t("Bottom-out Count")}</dt>
+              <dd
                 className={
                   suspension.bottom_out_count == null
-                    ? "text-secondary"
+                    ? "m-0 text-body-secondary"
                     : suspension.bottom_out_count > 0
-                    ? "text-danger"
-                    : "text-success"
+                    ? "m-0 text-danger-emphasis"
+                    : "m-0 text-success-emphasis"
                 }
                 style={{ fontSize: "1.25rem", fontWeight: "bold" }}
               >
                 {formatCount(suspension.bottom_out_count)}
-              </div>
+              </dd>
             </div>
-          </div>
-        </div>
+          </dl>
+        </section>
 
         {/* Card 3: Handling Dynamics & Tendency */}
-        <div className="glass-panel analysis-summary-card">
+        <section className="glass-panel analysis-summary-card" aria-labelledby={`${id}-handling`}>
           <div className="analysis-summary-card__header workspace-panel-header">
-            <span className="workspace-panel-title" style={{ fontWeight: "bold", color: "var(--text-primary)", fontSize: "0.95rem" }}>
+            <span id={`${id}-handling`} role="heading" aria-level={3} className="workspace-panel-title" style={{ fontWeight: "bold", color: "var(--text-primary)", fontSize: "0.95rem" }}>
               {t("Cornering Balance")}
             </span>
-            <span className={handlingBadgeClass} style={{ fontSize: "0.75rem", padding: "0.3rem 0.6rem" }}>
+            <span className={`${handlingBadgeClass} text-wrap text-start`} style={{ fontSize: "0.75rem", padding: "0.3rem 0.6rem" }}>
               {formatDebriefStatus(handling_balance.tendency)}
             </span>
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem", background: "var(--surface-1)", padding: "0.75rem", borderRadius: "var(--panel-radius)", flex: 1, justifyContent: "center" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.75rem", color: "var(--text-secondary)" }}>
-              <span>{t("Understeer")}: {formatMetric(handling_balance.understeer_pct, "%")}</span>
-              <span>{t("Oversteer")}: {formatMetric(handling_balance.oversteer_pct, "%")}</span>
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem", backgroundColor: "var(--surface-1)", padding: "0.75rem", borderRadius: "var(--panel-radius)", flex: 1, justifyContent: "center" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.35rem 0.75rem", fontSize: "0.75rem", color: "var(--text-secondary)" }}>
+              <span className="d-inline-flex align-items-center gap-1"><span aria-hidden="true" style={{ width: "8px", height: "8px", borderRadius: "50%", flexShrink: 0, backgroundColor: "var(--bs-info)" }} />{t("Understeer")}: {formatMetric(handling_balance.understeer_pct, "%")}</span>
+              <span className="d-inline-flex align-items-center gap-1"><span aria-hidden="true" style={{ width: "8px", height: "8px", borderRadius: "50%", flexShrink: 0, backgroundColor: "var(--bs-warning)" }} />{t("Oversteer")}: {formatMetric(handling_balance.oversteer_pct, "%")}</span>
             </div>
             {/* Dual Color Progress Bar */}
-            <div aria-hidden="true" style={{ width: "100%", height: "8px", background: "var(--divider)", borderRadius: "4px", overflow: "hidden", display: "flex" }}>
-              <div style={{ width: `${understeerWidth}%`, background: "var(--bs-info)", transition: "width 0.3s" }} />
-              <div style={{ width: `${oversteerWidth}%`, background: "var(--bs-warning)", transition: "width 0.3s" }} />
+            <div aria-hidden="true" style={{ width: "100%", height: "8px", backgroundColor: "var(--divider)", borderRadius: "4px", overflow: "hidden", display: "flex" }}>
+              <div style={{ width: `${understeerWidth}%`, backgroundColor: "var(--bs-info)" }} />
+              <div style={{ width: `${oversteerWidth}%`, backgroundColor: "var(--bs-warning)" }} />
             </div>
           </div>
-        </div>
+        </section>
 
         {/* Card 4: Telemetry Sample Health */}
-        <div className="glass-panel analysis-summary-card">
+        <section className="glass-panel analysis-summary-card" aria-labelledby={`${id}-signal`}>
           <div className="analysis-summary-card__header workspace-panel-header">
-            <span className="workspace-panel-title" style={{ fontWeight: "bold", color: "var(--text-primary)", fontSize: "0.95rem" }}>
+            <span id={`${id}-signal`} role="heading" aria-level={3} className="workspace-panel-title" style={{ fontWeight: "bold", color: "var(--text-primary)", fontSize: "0.95rem" }}>
               {t("Signal Integrity")}
             </span>
-            <span className="badge text-bg-success" style={{ fontSize: "0.75rem", padding: "0.3rem 0.6rem" }}>
+            <span className="badge text-bg-success text-wrap text-start" style={{ fontSize: "0.75rem", padding: "0.3rem 0.6rem" }}>
               60 Hz {t("Active")}
             </span>
           </div>
 
-          <div style={{ display: "flex", justifyContent: "space-around", alignItems: "center", background: "var(--surface-1)", padding: "0.75rem", borderRadius: "var(--panel-radius)", flex: 1 }}>
+          <dl className="m-0" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", alignItems: "center", gap: "0.75rem", backgroundColor: "var(--surface-1)", padding: "0.75rem", borderRadius: "var(--panel-radius)", flex: 1 }}>
             <div style={{ textAlign: "center" }}>
-              <div style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>{t("Valid Laps")}</div>
-              <div style={{ fontSize: "1.25rem", fontWeight: "bold", color: "var(--primary)" }}>
+              <dt className="fw-normal" style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>{t("Valid Laps")}</dt>
+              <dd className="m-0 text-primary-emphasis" style={{ fontSize: "1.25rem", fontWeight: "bold" }}>
                 {formatCount(valid_laps)}
-              </div>
+              </dd>
             </div>
-            <div style={{ width: "1px", height: "30px", background: "var(--divider)" }} />
-            <div style={{ textAlign: "center" }}>
-              <div style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>{t("Total Samples")}</div>
-              <div style={{ fontSize: "1.25rem", fontWeight: "bold", color: "var(--text-primary)" }}>
+            <div style={{ textAlign: "center", borderLeft: "1px solid var(--divider)", paddingLeft: "0.75rem" }}>
+              <dt className="fw-normal" style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>{t("Total Samples")}</dt>
+              <dd className="m-0" style={{ fontSize: "1.25rem", fontWeight: "bold", color: "var(--text-primary)" }}>
                 {formatCount(total_samples)}
-              </div>
+              </dd>
             </div>
-          </div>
-        </div>
+          </dl>
+        </section>
 
       </div>
     </div>
