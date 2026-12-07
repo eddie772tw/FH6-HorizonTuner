@@ -37,11 +37,10 @@
             var images = {}, speedImgs = new Array(10), gearImgs = new Array(10), container = null;
             var isReady = false, sweepPending = false, sweepActive = false, destroyed = false;
             var isMetricUnit = true, hudScale = 1, pixelRatio = 1, scaleX = 1, scaleY = 1;
-            var lastGear = null, flashUntil = 0, sweepRafId = null, liveData = null, lastData = null;
+            var liveGear = 'N', lastGear = null, flashUntil = 0, sweepRafId = null, liveData = null, lastData = null;
             function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
             function finiteOr(v, fb) { var n = (v === null || v === undefined || v === '') ? NaN : Number(v); return Number.isFinite(n) ? n : fb; }
             function resolveGlowRadius(base) { var g = clamp(finiteOr(window._currentGlowIntensity, 1), 0, 2); return g > 0 ? base * pixelRatio * g : 0; }
-            function formatGear(g) { if (g === undefined) return '1'; if (g === 0 || g === '0' || g === 'r' || g === 'R') return 'r'; if (g === 11 || g === '11' || g === 'n' || g === 'N' || g === null) return 'n'; var n = Number(g); return Number.isInteger(n) && n >= 1 && n <= 10 ? String(n) : 'n'; }
             function syncUnit(d, p) { isMetricUnit = d && d.displayUnits && d.displayUnits.speed ? d.displayUnits.speed !== 'mph' : (p && typeof p.isMetric === 'boolean' ? p.isMetric : (p && p.unit ? p.unit !== 'mph' : isMetricUnit)); }
             function resolveSpeed(d) {
                 var sk = finiteOr(d.speed_kmh, NaN), sp = finiteOr(d.speed, NaN), sm = finiteOr(d.speed_mph, NaN), mps = finiteOr(d.SpeedMetersPerSecond, 0);
@@ -63,7 +62,7 @@
             }
             function drawGear(label) {
                 if (label === '10') { if (gearImgs[1]) ctx.drawImage(gearImgs[1], 139, 181.2, 22, 44); if (gearImgs[0]) ctx.drawImage(gearImgs[0], 159.5, 181.2, 19.5, 44); return; }
-                var img = label === 'r' ? images.gear_r : (label === 'n' ? images.gear_n : gearImgs[Number(label)]);
+                var img = label === 'R' ? images.gear_r : (label === 'N' || label === '—' ? images.gear_n : gearImgs[Number(label)]);
                 if (img) ctx.drawImage(img, SPEED_CX - 28.75 * 0.5, 180.4, 28.75, 46);
             }
             function drawFlash() { if (!images.flash) return; ctx.shadowColor = 'rgba(255, 45, 45, 0.72)'; ctx.shadowBlur = resolveGlowRadius(6); ctx.drawImage(images.flash, 0, 0, W, H); ctx.shadowBlur = 0; ctx.shadowColor = 'transparent'; }
@@ -71,7 +70,9 @@
                 if (!ctx || !isReady || destroyed) return;
                 syncBackingStore(); data = data || {}; lastData = data;
                 var rawMax = finiteOr(data.maxRpm, NaN); if (!(rawMax > 0)) rawMax = finiteOr(data.max_rpm, 8000);
-                var maxRpm = rawMax > 0 ? rawMax : 8000, rpm = Math.max(0, finiteOr(data.rpm, 0)), gearLabel = formatGear(data.gear);
+                var isLive = data === liveData;
+                var maxRpm = rawMax > 0 ? rawMax : 8000, rpm = Math.max(0, finiteOr(data.rpm, 0));
+                var gearLabel = isLive ? liveGear : HUDCore.gearLabel(data, 'N');
                 var rpmRatio = rpm / maxRpm, nowSec = finiteOr(time, performance.now() / 1000);
                 ctx.save();
                 try {
@@ -86,10 +87,12 @@
                     drawGear(gearLabel); drawSpeed(resolveSpeed(data));
                     var unitImg = isMetricUnit ? images.unit_k : images.unit_m;
                     if (unitImg) ctx.drawImage(unitImg, SPEED_CX - 60.48 * 0.5, 291.2, 60.48, 16.2);
-                    if (nowSec + 0.2 < flashUntil) flashUntil = 0;
-                    if (lastGear !== null && lastGear !== gearLabel) flashUntil = nowSec + 0.1;
-                    lastGear = gearLabel;
-                    if (nowSec < flashUntil) drawFlash();
+                    if (isLive) {
+                        if (nowSec + 0.2 < flashUntil) flashUntil = 0;
+                        if (lastGear !== null && lastGear !== gearLabel) flashUntil = nowSec + 0.1;
+                        lastGear = gearLabel;
+                        if (nowSec < flashUntil) drawFlash();
+                    }
                 } finally { ctx.restore(); }
             }
             function redrawLatest() { if (!destroyed && isReady && !sweepActive) renderNFS15(lastData || liveData || STANDBY_DATA); }
@@ -112,7 +115,14 @@
                 containerId: 'nfs15Container', scaleMultiplier: 1.15,
                 onScale: function (s) { if (destroyed) return; var n = finiteOr(s, 1); hudScale = n > 0 ? n : 1; syncBackingStore(); redrawLatest(); }, onInit: function (p) { if (destroyed) return; syncUnit(null, p); syncBackingStore(); redrawLatest(); },
                 onElementsChange: function (el) { var c = !destroyed && (container || (container = document.getElementById('nfs15Container'))); if (c) c.style.display = el && el.showGauge === false ? 'none' : 'block'; },
-                onFrame: function (d, p) { if (destroyed) return; liveData = d || {}; syncUnit(liveData, p); if (!sweepActive) renderNFS15(liveData); }, onAnimate: function () { if (!destroyed) { if (isReady) triggerSweep(); else sweepPending = true; } }, onDestroy: destroy
+                onFrame: function (d, p) {
+                    if (destroyed) return;
+                    liveData = d || {};
+                    liveGear = !liveData.sourceTelemetry && liveData.gear === 'r' ? 'R' : HUDCore.gearLabel(liveData, liveGear);
+                    syncUnit(liveData, p);
+                    if (!sweepActive) renderNFS15(liveData);
+                },
+                onAnimate: function () { if (!destroyed) { if (isReady) triggerSweep(); else sweepPending = true; } }, onDestroy: destroy
             });
             var baseRoot = './assets/skins/NFS15SPD/images/', staticSprites = { background: 'background.png', flash: 'flash.png', needle: 'rev/rev_181.png', gear_n: 'chars/nfs15gear/n.png', gear_r: 'chars/nfs15gear/R.png', unit_k: 'chars/nfs15uom/K.png', unit_m: 'chars/nfs15uom/M.png' }, staticKeys = Object.keys(staticSprites), totalAssets = staticKeys.length + 20, loaded = 0;
             function loadImg(src, assign) { var img = new Image(), done = false; function settle(ok) { if (done) return; done = true; if (ok && img.naturalWidth > 0) assign(img); if (++loaded >= totalAssets && !destroyed) { isReady = true; if (sweepPending) { sweepPending = false; triggerSweep(); } else renderNFS15(liveData || STANDBY_DATA); } } img.onload = function () { settle(true); }; img.onerror = function () { settle(false); }; img.src = src; }

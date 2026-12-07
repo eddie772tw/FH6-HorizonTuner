@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 const scriptCode = [...readFileSync(resolve(process.cwd(), '../hud_overlay/nfs15/index.html'), 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/gi)]
   .map((m) => m[1]).find((s) => s.includes("HUDCore.registerStyle('nfs15'"))!;
+const coreCode = readFileSync(resolve(process.cwd(), '../hud_overlay/shared/hud-core.js'), 'utf8');
 
 function mountNfs15(initialDpr = 1, glowIntensity?: number, brokenAsset?: string) {
   let w = 331, h = 320, widthWrites = 0, rafId = 0, now = 1000, hooks: any;
@@ -21,10 +22,13 @@ function mountNfs15(initialDpr = 1, glowIntensity?: number, brokenAsset?: string
   const canvas: Record<string, any> = { style: {}, get width() { return w; }, set width(v: number) { widthWrites += 1; w = v; }, get height() { return h; }, set height(v: number) { h = v; }, getContext: () => ctx };
   const doc = { getElementById: (id: string) => (id === 'nfs15Canvas' ? canvas : id === 'nfs15Container' ? { style: {} } : null) };
   const win: Record<string, any> = {
-    devicePixelRatio: initialDpr, _currentGlowIntensity: glowIntensity, HUDCore: { registerStyle: (_: string, d: any) => { hooks = d; }, init: noop },
+    devicePixelRatio: initialDpr, _currentGlowIntensity: glowIntensity,
     addEventListener: (t: string, fn: Function) => { if (!listeners.has(t)) listeners.set(t, new Set()); listeners.get(t)!.add(fn); },
     removeEventListener: (t: string, fn: Function) => listeners.get(t)?.delete(fn),
   };
+  new Function('window', coreCode)(win);
+  win.HUDCore.registerStyle = (_: string, style: any) => { hooks = style; };
+  win.HUDCore.init = noop;
   class MockImage {
     complete = true; naturalWidth = 0; _src = ''; onload: (() => void) | null = null; onerror: (() => void) | null = null;
     get src() { return this._src; }
@@ -37,6 +41,21 @@ function mountNfs15(initialDpr = 1, glowIntensity?: number, brokenAsset?: string
 }
 
 describe('NFS15 HUD HiDPI backing, sprite deduplication, LCD alignment, and lifecycle', () => {
+  it('preserves the last reported gear for partial updates without flashing on the first frame', () => {
+    const f = mountNfs15();
+    f.draws.length = 0;
+    f.hooks.onFrame({ rpm: 2400, sourceTelemetry: { Gear: 4 } });
+    expect(f.draws.some(({ src }) => src.endsWith('gear/4.png'))).toBe(true);
+    expect(f.draws.some(({ src }) => src.endsWith('flash.png'))).toBe(false);
+    f.draws.length = 0;
+    f.hooks.onFrame({ rpm: 2500 });
+    expect(f.draws.some(({ src }) => src.endsWith('gear/4.png'))).toBe(true);
+    expect(f.draws.some(({ src }) => src.endsWith('flash.png'))).toBe(false);
+    f.draws.length = 0;
+    f.hooks.onFrame({ rpm: 2600, Gear: 5 });
+    expect(f.draws.some(({ src }) => src.endsWith('gear/5.png'))).toBe(true);
+    expect(f.draws.some(({ src }) => src.endsWith('flash.png'))).toBe(true);
+  });
   it('clamps HiDPI + zoom backing to [1, 3], avoids steady-state reallocs, and cleans up on destroy', () => {
     const f = mountNfs15(2), writesAfterInit = f.metrics().widthWrites;
     for (let i = 0; i < 4; i++) f.hooks.onFrame({ rpm: 2500 + i * 750, max_rpm: 8000, speed_kmh: 90 + i * 10, gear: 3 });
@@ -66,7 +85,7 @@ describe('NFS15 HUD HiDPI backing, sprite deduplication, LCD alignment, and life
   });
   it('scales shadowBlur by DPR and glowIntensity, honors persisted pagehide, and guards ctx on fault', () => {
     const f1 = mountNfs15(1, 1), f2 = mountNfs15(2, 1), f0 = mountNfs15(2, 0);
-    for (const f of [f1, f2, f0]) { f.blurs.length = 0; f.hooks.onFrame({ rpm: 7920, max_rpm: 8000, speed_kmh: 245, gear: 5 }); }
+    for (const f of [f1, f2, f0]) { f.blurs.length = 0; f.hooks.onFrame({ rpm: 8000, max_rpm: 8000, speed_kmh: 245, gear: 5 }); }
     expect([Math.max(...f2.blurs) / Math.max(...f1.blurs), f0.blurs.length]).toEqual([2, 0]);
     f1.listeners.get('pagehide')?.forEach((fn) => fn({ persisted: true })); f1.draws.length = 0; f1.hooks.onFrame({ rpm: 3200, speed_kmh: 112, gear: 4 });
     expect(f1.draws.some((d) => d.src.includes('gear/4.png'))).toBe(true);
