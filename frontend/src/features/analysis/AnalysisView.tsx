@@ -1,71 +1,42 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useTelemetryRecorder, AnalysisDataPoint } from "../../context/TelemetryRecorderContext";
 import { useSettings } from "../../context/SettingsContext";
-import { useCustomRoutes } from "./useCustomRoutes";
 import { useAnalysisSessionData } from "./useAnalysisSessionData";
-import { useTelemetry } from "../../hooks/useTelemetry";
 import AnalysisSessionToolbar from "./AnalysisSessionToolbar";
 import AnalysisSessionVisuals from "./AnalysisSessionVisuals";
-import ManualRecordingToolbar from "./ManualRecordingToolbar";
-import AnalysisRouteSection from "./AnalysisRouteSection";
 import SessionTrimSummaryCard from "./SessionTrimSummaryCard";
 import MotecFieldMappingModal from "./MotecFieldMappingModal";
 import { useSessionsState } from "../sessions/SessionsStateProvider";
 import { createSessionsIo } from "../sessions/sessionsIo";
-import { selectedRouteForMode } from "./routeTriggerMath";
 
-import type { AnalysisPanel } from "../sessions/sessionSelection";
-
-const AnalysisView: React.FC<{ panel: AnalysisPanel; onLatestAnalysis: () => void }> = ({ panel, onLatestAnalysis }) => {
+const AnalysisView: React.FC<{ onLatestAnalysis: () => void }> = ({ onLatestAnalysis }) => {
   const {
-    isRecording, recordingCount, manualMode, recordingMode, armed, armedRouteId,
+    isRecording, recordingCount,
     currentSessionId, currentSession, loadedSession, savedSessions,
     fetchSavedSessionsList, loadSessionLaps, exportMoTecCsv, isExporting,
     openInMoTec, downloadMoTecTemplate, fetchSessionDebrief,
-    startManualRecording, stopManualRecording, armRoute, disarmRoute,
-    clearCurrentSession, saveCurrentSessionToBackend,
   } = useTelemetryRecorder();
   const {
     state: sessionsState, selectedFilename, selectedSessionId, isSavedSelection,
     selectCurrent, selectSaved, setPrimaryLap, setCompareLap, setMetric,
     beginSelectionOperation, setImportedSession, loadPrimaryLap, cancelPrimaryLoad, refreshCurrent,
   } = useSessionsState();
-  const { data: liveTelemetry } = useTelemetry();
   const { settings, t } = useSettings();
-  const {
-    routes, selectedRouteId, setSelectedRouteId,
-    saveRoute, deleteRoute, importRoutes, exportRoute,
-  } = useCustomRoutes();
-
-  const [activeMode, setActiveMode] = useState<"circuit" | "time_trial" | "roaming">("circuit");
   const [showRawData, setShowRawData] = useState(false);
   const [exportRawData, setExportRawData] = useState(false);
   const [isChannelMappingOpen, setIsChannelMappingOpen] = useState(false);
   const [motecActionMsg, setMotecActionMsg] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { selection, primaryLap, compareLap, metric: selectedMetric, isLoading } = sessionsState;
-  const selectedRoute = selectedRouteForMode(routes, selectedRouteId, activeMode);
-
   useEffect(() => {
-    if (selectedRouteId && !selectedRoute) setSelectedRouteId(null);
-  }, [selectedRouteId, selectedRoute, setSelectedRouteId]);
-
-  useEffect(() => {
-    if (recordingMode === "circuit" || recordingMode === "time_trial" || recordingMode === "roaming") {
-      setActiveMode(recordingMode);
-    }
-  }, [recordingMode]);
-
-  useEffect(() => {
-    if (panel !== "recorder" && selection.kind !== "local") void loadPrimaryLap();
+    if (selection.kind !== "local") void loadPrimaryLap();
     return cancelPrimaryLoad;
-  }, [cancelPrimaryLoad, loadPrimaryLap, panel, primaryLap, selection]);
+  }, [cancelPrimaryLoad, loadPrimaryLap, primaryLap, selection]);
 
   const {
     activeSession, lapsList, compareSessionData, fullSessionTrackData,
     sessionMetadata, fallbackDebrief,
   } = useAnalysisSessionData({
-    enabled: panel !== "recorder",
     selection, selectedSessionId, loadedSession, currentSession,
     primaryLap, compareLap, showRawData, isRecording, currentSessionId,
     loadSessionLaps, fetchSessionDebrief, refreshCurrent,
@@ -83,19 +54,6 @@ const AnalysisView: React.FC<{ panel: AnalysisPanel; onLatestAnalysis: () => voi
       }
     }
     if (fileInputRef.current) fileInputRef.current.value = "";
-  };
-
-  const handleStartManual = async () => {
-    if (activeMode !== "circuit") {
-      if (selectedRoute) await armRoute(selectedRoute.route_id, activeMode);
-      return;
-    }
-    const car = liveTelemetry ? {
-      ordinal: liveTelemetry.CarOrdinal,
-      carClass: liveTelemetry.CarClass,
-      pi: liveTelemetry.CarPerformanceIndex,
-    } : undefined;
-    await startManualRecording(car, activeMode, selectedRoute?.route_id);
   };
 
   const formatTrackCanvasData = useCallback((points: AnalysisDataPoint[]) => {
@@ -118,42 +76,6 @@ const AnalysisView: React.FC<{ panel: AnalysisPanel; onLatestAnalysis: () => voi
 
   const activeCanvasData = useMemo(() => formatTrackCanvasData(activeSession), [activeSession, formatTrackCanvasData]);
   const baseCanvasData = useMemo(() => formatTrackCanvasData(fullSessionTrackData), [fullSessionTrackData, formatTrackCanvasData]);
-
-  if (panel === "recorder") return (
-    <div className="analysis-view">
-      <ManualRecordingToolbar
-        mode={activeMode}
-        onModeChange={setActiveMode}
-        isRecording={isRecording}
-        recordingCount={recordingCount}
-        manualMode={manualMode}
-        armed={armed}
-        onStartManual={handleStartManual}
-        canStart={activeMode === "circuit" || Boolean(selectedRoute)}
-        onStopManual={() => void stopManualRecording()}
-        onClear={() => void clearCurrentSession()}
-        onSave={() => void saveCurrentSessionToBackend()}
-        t={t}
-      />
-      <AnalysisRouteSection
-        activeMode={activeMode}
-        routes={routes}
-        selectedRouteId={selectedRouteId}
-        isArmed={armed}
-        isRecording={isRecording}
-        armedRouteId={armedRouteId}
-        liveTelemetry={liveTelemetry ?? null}
-        onSelectRoute={setSelectedRouteId}
-        onSaveRoute={saveRoute}
-        onDeleteRoute={deleteRoute}
-        onArmRoute={armRoute}
-        onDisarmRoute={disarmRoute}
-        onImportRoutes={importRoutes}
-        onExportRoute={exportRoute}
-        t={t}
-      />
-    </div>
-  );
 
   return (
     <div className="analysis-view">

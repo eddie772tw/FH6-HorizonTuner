@@ -118,7 +118,6 @@ export const SettingsSurface: React.FC<{ developer?: DeveloperOptions; variant?:
               <input id="settings-forward-port" type="number" min={1} max={65535} inputMode="numeric" aria-describedby="settings-forward-port-description" value={settings.forward_telemetry_port ?? 5300} onChange={event => void updateSettings({ forward_telemetry_port: parseInt(event.target.value) || 5300 })} className="form-control form-control-sm" />
             </SettingsItem>
           </>}
-          <SettingsSwitch id="chk-race-rec" label={t('Automatically record races')} description={t('Record suspension and grip data during races or driving for post-race analysis.')} checked={settings.race_recording} onChange={event => void updateSettings({ race_recording: event.target.checked })} />
         </SettingsSection>}
 
         {has('integrations', 'discord') && <DiscordPresenceStatusCard />}
