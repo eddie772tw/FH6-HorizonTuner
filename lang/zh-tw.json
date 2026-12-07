@@ -1474,7 +1474,7 @@
   "Wheel alignment": "輪胎定位",
   "Engine data & gearing": "動力與傳動",
   "Setup verification": "實際設定確認與驗證",
-  "A usable result is retained. Continue driving to add data, or finish additional collection before calculating.": "已保留可用結果。可以繼續駕駛補充資料，或先結束追加收集，再進行算牌。",
+  "A usable result is retained. Continue driving to add data, or finish additional collection before calculating.": "已保留可用結果。可以繼續駕駛補充資料，或先結束追加收集，再進行計算。",
   "Gear change detected. Hold the gear briefly while engine output settles.": "偵測到換檔，請短暫保持目前檔位，等待引擎輸出穩定。",
   "Collect driving data again": "重新收集駕駛資料",
   "Drive one or more smooth full-throttle runs on a clear straight, starting low in the rev range and holding the gear toward the engine limit. The app reads the numbers for you; no target speed or RPM entry is needed.": "在空曠直線進行一次或多次平順全油門加速，從較低轉速開始，保持同一檔直到接近引擎上限。程式會讀取數值，不需要輸入目標速度或 RPM。",
@@ -1494,7 +1494,7 @@
   "Restart collection": "重新開始收集",
   "Next: calculate from collected data": "下一步：使用收集資料算牌",
   "Keep accelerating smoothly in one gear.": "保持同一檔平順加速。",
-  "Driving data is complete. You can stop the run and calculate when ready.": "已達到可計算的採樣條件。可以點下一步算牌，或保留資料繼續收集。",
+  "Driving data is complete. You can stop the run and calculate when ready.": "駕駛資料已收集完成。準備好時可停止收集並進行計算。",
   "Collect more without restarting": "保留資料，繼續收集",
   "Finish additional collection": "結束追加收集",
   "Meeting the collection requirements allows calculation; it does not prove that engine peaks are stable. You can keep the collected data and add another run.": "達到採樣條件代表可以開始計算，並不代表引擎峰值已穩定。你可以保留目前資料，再跑一趟補充採樣。",
@@ -2742,5 +2742,9 @@
   "Toe F/R": "前束角 (前/後)",
   "Final drive": "終傳比",
   "Gear {index}": "第 {index} 檔",
-  "Complete a valid engine measurement to calculate gear ratios. Current phase: {measurementPhase}.": "請先完成有效的引擎測量以計算齒輪比。目前階段：{measurementPhase}。"
+  "Complete a valid engine measurement to calculate gear ratios. Current phase: {measurementPhase}.": "請先完成有效的引擎測量以計算齒輪比。目前階段：{measurementPhase}。",
+  "{collected} / {required} seconds": "{collected} / {required} 秒",
+  "{count} / {required} required sample bands": "{count} / {required} 個必要取樣區間",
+  "Saved engine observations ({count})": "已保存引擎觀測（{count}）",
+  "Peak power {powerRpm} RPM / Peak torque {torqueRpm} RPM": "峰值馬力 {powerRpm} RPM／峰值扭力 {torqueRpm} RPM"
 }
