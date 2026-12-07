@@ -7,19 +7,23 @@ import AnalysisSessionVisuals from "./AnalysisSessionVisuals";
 import SessionTrimSummaryCard from "./SessionTrimSummaryCard";
 import MotecFieldMappingModal from "./MotecFieldMappingModal";
 import { useSessionsState } from "../sessions/SessionsStateProvider";
+import { LapCheckpoints } from "./LapCheckpoints";
+import { finite, matchLapCheckpoints, type SampleWindow } from "./analysisWindows";
+import { calculateFrontendDebrief } from "./sessionDebriefMath";
+import type { AnalysisSelection } from "../sessions/sessionSelection";
 import { createSessionsIo } from "../sessions/sessionsIo";
 
 const AnalysisView: React.FC<{ onLatestAnalysis: () => void }> = ({ onLatestAnalysis }) => {
   const {
     isRecording, recordingCount,
-    currentSessionId, currentSession, loadedSession, savedSessions,
+    currentSessionId, loadedSession, savedSessions,
     fetchSavedSessionsList, loadSessionLaps, exportMoTecCsv, isExporting,
-    openInMoTec, downloadMoTecTemplate, fetchSessionDebrief,
+    openInMoTec, downloadMoTecTemplate,
   } = useTelemetryRecorder();
   const {
     state: sessionsState, selectedFilename, selectedSessionId, isSavedSelection,
     selectCurrent, selectSaved, setPrimaryLap, setCompareLap, setMetric,
-    beginSelectionOperation, setImportedSession, loadPrimaryLap, cancelPrimaryLoad, refreshCurrent,
+    beginSelectionOperation, setImportedSession, loadSelectedSession, cancelSessionLoad, refreshCurrent,
   } = useSessionsState();
   const { settings, t } = useSettings();
   const [showRawData, setShowRawData] = useState(false);
@@ -27,20 +31,63 @@ const AnalysisView: React.FC<{ onLatestAnalysis: () => void }> = ({ onLatestAnal
   const [isChannelMappingOpen, setIsChannelMappingOpen] = useState(false);
   const [motecActionMsg, setMotecActionMsg] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const { selection, primaryLap, compareLap, metric: selectedMetric, isLoading } = sessionsState;
-  useEffect(() => {
-    if (selection.kind !== "local") void loadPrimaryLap();
-    return cancelPrimaryLoad;
-  }, [cancelPrimaryLoad, loadPrimaryLap, primaryLap, selection]);
+  const { selection, panel, primaryLap, compareLap, metric: selectedMetric, isLoading } = sessionsState;
+  const lapOnly = panel === "lap";
+  const [checkpoint, setCheckpoint] = useState<{ selection: AnalysisSelection; lap: number; bounds: SampleWindow } | null>(null);
+  const library = useMemo(() => savedSessions.filter(session =>
+    !lapOnly || (session.session_id !== currentSessionId
+      && session.recording_mode !== "roaming" && (session.total_laps ?? 0) > 0),
+  ), [savedSessions, currentSessionId, lapOnly]);
+  const eligible = !lapOnly || selection.kind === "local" || library.some(session => session.filename === selectedFilename);
 
-  const {
-    activeSession, lapsList, compareSessionData, fullSessionTrackData,
-    sessionMetadata, fallbackDebrief,
-  } = useAnalysisSessionData({
-    selection, selectedSessionId, loadedSession, currentSession,
-    primaryLap, compareLap, showRawData, isRecording, currentSessionId,
-    loadSessionLaps, fetchSessionDebrief, refreshCurrent,
-  });
+  useEffect(() => {
+    if (eligible && selection.kind !== "local") void loadSelectedSession();
+    return cancelSessionLoad;
+  }, [cancelSessionLoad, eligible, loadSelectedSession, selection]);
+
+  useEffect(() => {
+    if (!isRecording) void fetchSavedSessionsList();
+  }, [fetchSavedSessionsList, isRecording]);
+
+  useEffect(() => {
+    if (lapOnly || selection.kind !== "current") return;
+    if (!isRecording) { void refreshCurrent(true); return; }
+    const interval = window.setInterval(() => void refreshCurrent(), 4000);
+    return () => window.clearInterval(interval);
+  }, [isRecording, lapOnly, refreshCurrent, selection.kind]);
+
+  const { sessionPoints, lapsList, sessionMetadata } = useAnalysisSessionData(
+    selection, eligible ? selectedSessionId : null, eligible ? loadedSession : null, showRawData, loadSessionLaps,
+  );
+  const selectableLaps = useMemo(() => lapOnly
+    ? lapsList.filter(lap => lap.complete === true || Number(lap.complete) === 1) : lapsList,
+  [lapOnly, lapsList]);
+  const primary = lapOnly && !selectableLaps.some(lap => lap.lap_number === primaryLap)
+    ? selectableLaps[0]?.lap_number ?? 0 : primaryLap;
+  const comparison = lapOnly && (compareLap === primary || !selectableLaps.some(lap => lap.lap_number === compareLap))
+    ? -1 : compareLap;
+
+  const primaryPoints = useMemo(() => {
+    if (lapOnly && (!eligible || !selectableLaps.length)) return [];
+    return lapOnly || primary > 0 ? sessionPoints.filter(point => point.LapNumber === primary) : sessionPoints;
+  }, [eligible, lapOnly, primary, selectableLaps.length, sessionPoints]);
+  const comparePoints = useMemo(() => comparison >= 0
+    ? sessionPoints.filter(point => point.LapNumber === comparison) : [], [comparison, sessionPoints]);
+  const bounds: SampleWindow = lapOnly && checkpoint?.selection === selection && checkpoint.lap === primary
+    && checkpoint.bounds[1] < primaryPoints.length ? checkpoint.bounds : [0, primaryPoints.length - 1];
+  const [start, end] = bounds;
+  const restricted = start > 0 || end < primaryPoints.length - 1;
+  const match = useMemo(() => restricted ? matchLapCheckpoints(primaryPoints, comparePoints, [start, end]) : null,
+    [restricted, primaryPoints, comparePoints, start, end]);
+  const activeSession = useMemo(() => restricted ? primaryPoints.slice(start, end + 1) : primaryPoints,
+    [restricted, primaryPoints, start, end]);
+  const compareSessionData = useMemo(() => !restricted ? comparePoints
+    : match ? comparePoints.slice(match.bounds[0], match.bounds[1] + 1) : [],
+  [comparePoints, match, restricted]);
+  const fallbackDebrief = useMemo(() => ({
+    ...calculateFrontendDebrief(activeSession),
+    valid_laps: lapOnly ? null : lapsList.filter(lap => lap.complete === true || Number(lap.complete) === 1).length,
+  }), [activeSession, lapOnly, lapsList]);
 
   const handleDropdownChange = (f: string) => { if (f === "current") selectCurrent(); else selectSaved(f); };
 
@@ -57,7 +104,6 @@ const AnalysisView: React.FC<{ onLatestAnalysis: () => void }> = ({ onLatestAnal
   };
 
   const formatTrackCanvasData = useCallback((points: AnalysisDataPoint[]) => {
-    const finite = (v: number | null | undefined): v is number => typeof v === "number" && Number.isFinite(v);
     const candidates = points.flatMap((p) => {
       if (!finite(p.time) || !finite(p.PositionX) || !finite(p.PositionZ) || !finite(p.SpeedMetersPerSecond)) return [];
       let val: number | null = p.SpeedMetersPerSecond;
@@ -75,7 +121,7 @@ const AnalysisView: React.FC<{ onLatestAnalysis: () => void }> = ({ onLatestAnal
   }, [selectedMetric]);
 
   const activeCanvasData = useMemo(() => formatTrackCanvasData(activeSession), [activeSession, formatTrackCanvasData]);
-  const baseCanvasData = useMemo(() => formatTrackCanvasData(fullSessionTrackData), [fullSessionTrackData, formatTrackCanvasData]);
+  const baseCanvasData = useMemo(() => formatTrackCanvasData(lapOnly ? primaryPoints : sessionPoints), [lapOnly, primaryPoints, sessionPoints, formatTrackCanvasData]);
 
   return (
     <div className="analysis-view">
@@ -88,18 +134,19 @@ const AnalysisView: React.FC<{ onLatestAnalysis: () => void }> = ({ onLatestAnal
         t={t}
       />
       <AnalysisSessionToolbar
+        lapOnly={lapOnly}
         nativeMotecEnabled={settings?.motec_native_enabled}
         onLatestAnalysis={onLatestAnalysis}
         t={t}
-        isRecording={isRecording}
+        isRecording={!lapOnly && isRecording}
         recordingCount={recordingCount}
         activeSessionLength={activeSession.length}
-        selectedFilename={selectedFilename}
-        savedSessions={savedSessions}
-        lapsList={lapsList}
-        primaryLap={primaryLap}
-        compareLap={compareLap}
-        isSavedSelection={isSavedSelection}
+        selectedFilename={eligible ? selectedFilename : ""}
+        savedSessions={library}
+        lapsList={selectableLaps}
+        primaryLap={primary}
+        compareLap={comparison}
+        isSavedSelection={eligible && isSavedSelection}
         motecActionMsg={motecActionMsg}
         isExporting={isExporting}
         fileInputRef={fileInputRef}
@@ -107,13 +154,13 @@ const AnalysisView: React.FC<{ onLatestAnalysis: () => void }> = ({ onLatestAnal
         onSelectPrimaryLap={setPrimaryLap}
         onSelectCompareLap={setCompareLap}
         onOpenInMoTec={async (format = "ld") => {
-          if (selection.kind === "local") return;
+          if (!eligible || selection.kind === "local") return;
           const sid = selectedSessionId === "current" ? (currentSessionId || (savedSessions[0]?.session_id ?? "current")) : (selectedSessionId || "current");
           const res = await openInMoTec(sid, format);
           setMotecActionMsg(res.message);
           setTimeout(() => setMotecActionMsg(null), 4000);
         }}
-        onExportMoTec={(format = "ld") => { if (selection.kind !== "local") exportMoTecCsv(selectedFilename, exportRawData, format); }}
+        onExportMoTec={(format = "ld") => { if (eligible && selection.kind !== "local") exportMoTecCsv(selectedFilename, exportRawData, format); }}
         onImportFile={handleFileUpload}
         onOpenImport={() => fileInputRef.current?.click()}
         onDownloadTemplate={downloadMoTecTemplate}
@@ -127,17 +174,25 @@ const AnalysisView: React.FC<{ onLatestAnalysis: () => void }> = ({ onLatestAnal
         }}
         onCloseMessage={() => setMotecActionMsg(null)}
       />
+      {lapOnly && primaryPoints.length > 1 && (
+        <LapCheckpoints t={t} points={primaryPoints} bounds={bounds} primary={activeSession}
+          comparison={compareSessionData} method={match?.method ?? null} comparing={comparison >= 0}
+          restricted={restricted}
+          onChange={value => setCheckpoint(value && { selection, lap: primary, bounds: value })} />
+      )}
       <AnalysisSessionVisuals
+        lapOnly={lapOnly}
+        emptyMessage={lapOnly ? t("Select a recording with completed laps.") : undefined}
         t={t}
-        isLoading={isLoading}
+        isLoading={eligible && isLoading}
         activeSession={activeSession}
         activeCanvasData={activeCanvasData}
         baseCanvasData={baseCanvasData}
         compareSessionData={compareSessionData}
         fallbackDebrief={fallbackDebrief}
         selectedMetric={selectedMetric}
-        primaryLap={primaryLap}
-        compareLap={compareLap}
+        primaryLap={primary}
+        compareLap={comparison}
         isRecording={isRecording}
         isSavedSession={selection.kind === "saved" || selection.kind === "latest"}
         onSelectMetric={setMetric}
