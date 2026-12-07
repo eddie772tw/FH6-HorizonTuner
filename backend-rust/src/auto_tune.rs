@@ -340,7 +340,6 @@ impl AutoTune {
         } else {
             elapsed
         };
-        let path = run.dir.join("state.json");
         let mut view: Snapshot = match read_bounded(&run.dir, "state.json", 2 << 20)? {
             Some(bytes) => serde_json::from_slice(&bytes).map_err(|_| "Invalid state.")?,
             None => Snapshot::default(),
@@ -372,8 +371,10 @@ impl AutoTune {
         // Terminal state is atomically written by the worker. Its timestamp includes
         // desktop startup overhead even if the tab was closed halfway through.
         view.elapsed_ms = if terminal {
-            fs::metadata(&path)
+            safe_path(&run.dir, "state.json")
                 .ok()
+                .and_then(|path| fs::symlink_metadata(path).ok())
+                .filter(|meta| meta.is_file())
                 .and_then(|m| m.modified().ok())
                 .and_then(|t| t.duration_since(run.started_at).ok())
                 .map(|duration| duration.as_millis() as u64)
