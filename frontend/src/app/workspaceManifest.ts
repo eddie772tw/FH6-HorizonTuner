@@ -21,7 +21,7 @@ export const WORKSPACES: readonly WorkspaceDefinition[] = [
   { id: 'live', label: 'Live' },
   { id: 'tune', label: 'Tune', capability: 'tuning' },
   { id: 'auto-tune', label: 'Automated tuning', capability: 'tuning' },
-  { id: 'sessions', label: 'Sessions', capability: 'sessions' },
+  { id: 'sessions', label: 'Telemetry Analysis', capability: 'sessions' },
   { id: 'hud', label: 'HUD', capability: 'hudOverlay' },
 ];
 

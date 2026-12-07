@@ -7,6 +7,7 @@ import { analysisDataPath, analysisSelectionKey } from "../sessions/sessionSelec
 import type { AnalysisSelection } from "../sessions/sessionSelection";
 
 export interface UseAnalysisSessionDataParams {
+  enabled: boolean;
   selection: AnalysisSelection;
   selectedSessionId: string | null;
   loadedSession: AnalysisDataPoint[] | null;
@@ -22,7 +23,7 @@ export interface UseAnalysisSessionDataParams {
 }
 
 export function useAnalysisSessionData({
-  selection,
+  enabled, selection,
   selectedSessionId,
   loadedSession,
   currentSession,
@@ -42,6 +43,7 @@ export function useAnalysisSessionData({
   const [sessionMetadata, setSessionMetadata] = useState<Record<string, unknown> | null>(null);
 
   useEffect(() => {
+    if (!enabled) return;
     if (!selectedSessionId || selection.kind === "local") {
       setSessionMetadata(null);
       return;
@@ -53,9 +55,10 @@ export function useAnalysisSessionData({
       .then((meta) => { if (active) setSessionMetadata(meta ?? null); })
       .catch(() => { if (active) setSessionMetadata(null); });
     return () => { active = false; };
-  }, [selectedSessionId, selection.kind, isRecording, currentSessionId]);
+  }, [enabled,selectedSessionId, selection.kind, isRecording, currentSessionId]);
 
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
     const controller = new AbortController();
     const selectedKey = analysisSelectionKey(selection);
@@ -81,19 +84,21 @@ export function useAnalysisSessionData({
     };
     void loadSupportingData();
     return () => { active = false; controller.abort(); };
-  }, [fetchSessionDebrief, loadSessionLaps, loadedSession, selectedSessionId, selection, isRecording, currentSessionId]);
+  }, [enabled,fetchSessionDebrief, loadSessionLaps, loadedSession, selectedSessionId, selection, isRecording, currentSessionId]);
 
   useEffect(() => {
+    if (!enabled) return;
     if (!isRecording && selection.kind === "current") void refreshCurrent(true);
-  }, [isRecording, currentSessionId, refreshCurrent, selection.kind]);
+  }, [enabled,isRecording, currentSessionId, refreshCurrent, selection.kind]);
 
   useEffect(() => {
+    if (!enabled) return;
     if (!isRecording || selection.kind !== "current") return;
     const interval = window.setInterval(() => {
       void refreshCurrent().then((d) => { if (d && d.length > 0) setDebriefData(calculateFrontendDebrief(d)); });
     }, 4000);
     return () => window.clearInterval(interval);
-  }, [isRecording, refreshCurrent, selection.kind]);
+  }, [enabled,isRecording, refreshCurrent, selection.kind]);
 
   const rawActiveSession = loadedSession || currentSession;
   const activeSession = useMemo(() => {
@@ -108,17 +113,19 @@ export function useAnalysisSessionData({
       }
     }
     return pts;
-  }, [rawActiveSession, selection.kind, primaryLap, showRawData, sessionMetadata]);
+  }, [enabled,rawActiveSession, selection.kind, primaryLap, showRawData, sessionMetadata]);
 
   useEffect(() => {
+    if (!enabled) return;
     const summary = calculateFrontendDebrief(activeSession);
     if (selection.kind === "local" || sessionMetadata?.recording_mode === "time_trial" || sessionMetadata?.recording_mode === "roaming") {
       summary.valid_laps = lapsList.filter((lap) => lap.complete === true || Number(lap.complete) === 1).length;
     }
     setDebriefData(summary);
-  }, [activeSession, lapsList, sessionMetadata, selection.kind]);
+  }, [enabled,activeSession, lapsList, sessionMetadata, selection.kind]);
 
   useEffect(() => {
+    if (!enabled) return;
     if (selection.kind === "local") {
       if (compareLap > 0 && loadedSession) {
         setCompareSessionData(loadedSession.filter((p) => (p.LapNumber ?? 1) === compareLap));
@@ -140,7 +147,7 @@ export function useAnalysisSessionData({
     };
     void fetchCompare();
     return () => { active = false; controller.abort(); };
-  }, [compareLap, loadedSession, selection]);
+  }, [enabled,compareLap, loadedSession, selection]);
 
   const fallbackDebrief: SessionDebriefData = debriefData || {
     total_samples: activeSession.length, valid_laps: null,
