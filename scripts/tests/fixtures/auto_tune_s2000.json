@@ -1,0 +1,20 @@
+{
+  "cases": [
+    {
+      "kind": "tuning",
+      "file": "0044-springs.png",
+      "sha256": "c5bef8d3f69b6f56673c230e6b08ffc9293e4ec5b0a621116a021c92d9972cd7",
+      "expected": {
+        "page": "tuning.springs",
+        "car": "2003 HondaS2000",
+        "values": {
+          "spring.front": [980.2, "lb/in"],
+          "spring.rear": [1058.5, "lb/in"],
+          "height.front": [6.1, "in"],
+          "height.rear": [7.1, "in"]
+        },
+        "locked": []
+      }
+    }
+  ]
+}

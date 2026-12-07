@@ -1,6 +1,8 @@
 """Guard road selection with real captured runway scale evidence."""
 
+import hashlib
 import json
+import os
 from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
@@ -8,6 +10,41 @@ from types import SimpleNamespace
 import pytest
 
 from scripts.auto_tune import measurement_route as route
+from scripts.auto_tune.vision import ocr
+
+
+@pytest.mark.skipif(
+    not os.environ.get("FH6_R8_ZOOM_CAPTURE_DIR"),
+    reason="Set FH6_R8_ZOOM_CAPTURE_DIR for real maximum-zoom map replay",
+)
+def test_maximum_zoom_starting_tree_remains_unique_and_bounds_road():
+    root = Path(os.environ["FH6_R8_ZOOM_CAPTURE_DIR"])
+    path = root / "0067-______.png"
+    fixture = Path(__file__).with_name("fixtures") / "auto_tune_r8_zoom.json"
+    case = json.loads(fixture.read_text(encoding="utf-8"))
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == case["sha256"]
+    points = route._near_lights(path, case["expected"], radius=100)
+    assert len(points) == 1
+    px, py = points[0]
+    assert route._road_scale_valid(path, (px - 1, py + 96))
+
+
+@pytest.mark.skipif(
+    not (
+        os.environ.get("FH6_R8_MAP_CAPTURE_DIR") and os.environ.get("FH6_OCR_RUNTIME")
+    ),
+    reason="Set FH6_R8_MAP_CAPTURE_DIR and FH6_OCR_RUNTIME for real map replay",
+)
+def test_burgundy_starting_lights_require_matching_activity_title():
+    root = Path(os.environ["FH6_R8_MAP_CAPTURE_DIR"])
+    fixture = Path(__file__).with_name("fixtures") / "auto_tune_r8_map.json"
+    device = SimpleNamespace(ocr=ocr)
+    for case in json.loads(fixture.read_text(encoding="utf-8")):
+        path = root / case["file"]
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == case["sha256"]
+        assert route._is_strip(device, path) == case["isStrip"]
+        if case["isStrip"]:
+            assert len(route._near_lights(path, (510, 185))) == 1
 
 
 @pytest.mark.parametrize(

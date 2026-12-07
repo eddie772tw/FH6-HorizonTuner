@@ -1,0 +1,823 @@
+{
+  "runId": "run-1795972245365658-58496-0",
+  "status": "completed",
+  "goal": "Road",
+  "season": "Spring",
+  "carId": "1654",
+  "carName": "2013 Ford Mustang Shelby GT500",
+  "executableSha256": "94e367fe85e100c1b5666819bddc93143a56a078552fd6c465ea2c1ff9606d62",
+  "elapsedMs": 242630,
+  "attempts": [
+    {
+      "gear": 3,
+      "stopReason": "distance",
+      "error": null,
+      "distanceMeters": 540.33349609375,
+      "launchFrames": 101,
+      "drivingFrames": 902,
+      "launchRpm": 2955.324462890625,
+      "launchDurationMs": 1687,
+      "maxYawDegrees": 0.06412181592807971,
+      "maxLateralMeters": 0.4267578125,
+      "first3sMaxRearSlip": 4.679957866668701,
+      "submittedSamplesContainHandbrake": false,
+      "readiness": {
+        "ready": false,
+        "status": "collecting",
+        "guidance": "rpm-coverage-high",
+        "acceptedMs": 14766.0,
+        "binCount": 9,
+        "lowRpmCoverage": true,
+        "highRpmCoverage": false,
+        "powerDropoffDetected": false,
+        "cutoffDetected": false,
+        "powerbandStartRpm": 4067.1886345358457,
+        "powerbandEndRpm": 6560.692057291667,
+        "minimumAcceptedMs": 6000,
+        "minimumBins": 8
+      }
+    },
+    {
+      "gear": 2,
+      "stopReason": "distance",
+      "error": null,
+      "distanceMeters": 540.5812377929688,
+      "launchFrames": 94,
+      "drivingFrames": 882,
+      "launchRpm": 2956.897216796875,
+      "launchDurationMs": 1578,
+      "maxYawDegrees": 0.02862213508802439,
+      "maxLateralMeters": 0.11865234375,
+      "first3sMaxRearSlip": 6.641962051391602,
+      "submittedSamplesContainHandbrake": false,
+      "readiness": {
+        "ready": true,
+        "status": "ready",
+        "guidance": "ready",
+        "acceptedMs": 10343.0,
+        "binCount": 16,
+        "lowRpmCoverage": true,
+        "highRpmCoverage": true,
+        "effectiveRedline": 7480.0,
+        "powerDropoffDetected": true,
+        "cutoffDetected": false,
+        "powerbandStartRpm": 4073.133585611979,
+        "powerbandEndRpm": 7480.0,
+        "minimumAcceptedMs": 6000,
+        "minimumBins": 6
+      }
+    }
+  ],
+  "logs": [
+    {
+      "elapsedMs": 121,
+      "message": "OCR 引擎：onnx"
+    },
+    {
+      "elapsedMs": 338,
+      "message": "讀取目前車輛及已安裝零件"
+    },
+    {
+      "elapsedMs": 5621,
+      "message": "已確認目前車輛 2013 Ford Mustang Shelby GT500 A700"
+    },
+    {
+      "elapsedMs": 31762,
+      "message": "進氣方式 Supercharger"
+    },
+    {
+      "elapsedMs": 76383,
+      "message": "採用即時遙測車輛編號 1654，不以資料庫車名限制執行"
+    },
+    {
+      "elapsedMs": 76386,
+      "message": "以 Rust 工作流計算底盤與輪胎建議"
+    },
+    {
+      "elapsedMs": 76448,
+      "message": "調整 tyres，核對 2 項"
+    },
+    {
+      "elapsedMs": 77290,
+      "message": "調整 alignment，核對 5 項"
+    },
+    {
+      "elapsedMs": 78234,
+      "message": "調整 arb，核對 2 項"
+    },
+    {
+      "elapsedMs": 79052,
+      "message": "調整 springs，核對 4 項"
+    },
+    {
+      "elapsedMs": 79954,
+      "message": "調整 damping，核對 4 項"
+    },
+    {
+      "elapsedMs": 80848,
+      "message": "調整 diff，核對 2 項"
+    },
+    {
+      "elapsedMs": 89996,
+      "message": "底盤已讀回，前往直線測試場"
+    },
+    {
+      "elapsedMs": 89997,
+      "message": "前往嘉年華一公里，第 1 趟使用 3 檔"
+    },
+    {
+      "elapsedMs": 126347,
+      "message": "已直接到達起跑道路，正在以遙測核對位置與朝向"
+    },
+    {
+      "elapsedMs": 126892,
+      "message": "3 檔已確認，開始直線量測"
+    },
+    {
+      "elapsedMs": 126937,
+      "message": "3 檔起跑預備：按住手剎車，確認後拉轉"
+    },
+    {
+      "elapsedMs": 126989,
+      "message": "發射控制鎖定一檔，釋放手剎車後再切入 3 檔量測"
+    },
+    {
+      "elapsedMs": 127973,
+      "message": "起跑轉速已穩定於 2955 rpm，釋放手剎車"
+    },
+    {
+      "elapsedMs": 128772,
+      "message": "已確認 3 檔，開始正式量測"
+    },
+    {
+      "elapsedMs": 146790,
+      "message": "rpm-coverage-high：distance，改用 2 檔重新量測"
+    },
+    {
+      "elapsedMs": 153920,
+      "message": "前往嘉年華一公里，第 2 趟使用 2 檔"
+    },
+    {
+      "elapsedMs": 190526,
+      "message": "已直接到達起跑道路，正在以遙測核對位置與朝向"
+    },
+    {
+      "elapsedMs": 190935,
+      "message": "2 檔已確認，開始直線量測"
+    },
+    {
+      "elapsedMs": 190962,
+      "message": "2 檔起跑預備：按住手剎車，確認後拉轉"
+    },
+    {
+      "elapsedMs": 191013,
+      "message": "發射控制鎖定一檔，釋放手剎車後再切入 2 檔量測"
+    },
+    {
+      "elapsedMs": 191996,
+      "message": "起跑轉速已穩定於 2957 rpm，釋放手剎車"
+    },
+    {
+      "elapsedMs": 192665,
+      "message": "已確認 2 檔，開始正式量測"
+    },
+    {
+      "elapsedMs": 209946,
+      "message": "2 檔量測完成，有效 10.343 秒，涵蓋 16 個轉速區間"
+    },
+    {
+      "elapsedMs": 218316,
+      "message": "調整 tyres，核對 2 項"
+    },
+    {
+      "elapsedMs": 219150,
+      "message": "調整 alignment，核對 5 項"
+    },
+    {
+      "elapsedMs": 220097,
+      "message": "調整 arb，核對 2 項"
+    },
+    {
+      "elapsedMs": 220899,
+      "message": "調整 springs，核對 4 項"
+    },
+    {
+      "elapsedMs": 221818,
+      "message": "調整 damping，核對 4 項"
+    },
+    {
+      "elapsedMs": 222724,
+      "message": "調整 diff，核對 2 項"
+    },
+    {
+      "elapsedMs": 223612,
+      "message": "調整 gears，核對 7 項"
+    },
+    {
+      "elapsedMs": 242473,
+      "message": "Step 1～3 完成，已重新開啟調校頁並核對套用值"
+    }
+  ],
+  "date": "2026-11-30",
+  "source": "mcp",
+  "developerOptions": false,
+  "manualInterventionDuringRun": false,
+  "frontendBackendBuildMetadata": "48a0a4b1; unchanged by Python controller fixes",
+  "startPreparation": "Festival upgrade menu; chassis already contains earlier verified Road/Spring values",
+  "controllerSourceSha256": {
+    "measurement.py": "e662ae9dbaef3bf88607efaff9e7ad254eb7c89de8c81e54a2018ea25fd27bb9",
+    "shop.py": "96201005793a591a11fe44c2eef6edb46de33bd415ececb349deede32411b793"
+  },
+  "verified": {
+    "pressure.front": {
+      "observed": 30.0,
+      "unit": "psi",
+      "recommended": {
+        "value": 30.0,
+        "unit": "psi"
+      },
+      "screenshot": "0162-tyres.png"
+    },
+    "pressure.rear": {
+      "observed": 28.5,
+      "unit": "psi",
+      "recommended": {
+        "value": 28.3,
+        "unit": "psi"
+      },
+      "screenshot": "0162-tyres.png"
+    },
+    "camber.front": {
+      "observed": -2.2,
+      "unit": "deg",
+      "recommended": {
+        "value": -2.2,
+        "unit": "deg"
+      },
+      "screenshot": "0163-alignment.png"
+    },
+    "toe.front": {
+      "observed": 0.1,
+      "unit": "deg",
+      "recommended": {
+        "value": 0.1,
+        "unit": "deg"
+      },
+      "screenshot": "0163-alignment.png"
+    },
+    "camber.rear": {
+      "observed": -1.3,
+      "unit": "deg",
+      "recommended": {
+        "value": -1.3,
+        "unit": "deg"
+      },
+      "screenshot": "0163-alignment.png"
+    },
+    "toe.rear": {
+      "observed": -0.1,
+      "unit": "deg",
+      "recommended": {
+        "value": -0.1,
+        "unit": "deg"
+      },
+      "screenshot": "0163-alignment.png"
+    },
+    "caster.front": {
+      "observed": 6.1,
+      "unit": "deg",
+      "recommended": {
+        "value": 6.1,
+        "unit": "deg"
+      },
+      "screenshot": "0163-alignment.png"
+    },
+    "arb.front": {
+      "observed": 37.5,
+      "unit": "slider",
+      "recommended": {
+        "value": 37.5,
+        "unit": "slider"
+      },
+      "screenshot": "0164-arb.png"
+    },
+    "arb.rear": {
+      "observed": 28.5,
+      "unit": "slider",
+      "recommended": {
+        "value": 28.5,
+        "unit": "slider"
+      },
+      "screenshot": "0164-arb.png"
+    },
+    "spring.front": {
+      "observed": 1556.6,
+      "unit": "lb/in",
+      "recommended": {
+        "value": 27.8,
+        "unit": "kgf/mm"
+      },
+      "screenshot": "0165-springs.png"
+    },
+    "height.front": {
+      "observed": 6.2,
+      "unit": "in",
+      "recommended": {
+        "value": 15.7,
+        "unit": "cm"
+      },
+      "screenshot": "0165-springs.png"
+    },
+    "spring.rear": {
+      "observed": 1455.9,
+      "unit": "lb/in",
+      "recommended": {
+        "value": 26.0,
+        "unit": "kgf/mm"
+      },
+      "screenshot": "0165-springs.png"
+    },
+    "height.rear": {
+      "observed": 6.2,
+      "unit": "in",
+      "recommended": {
+        "value": 15.7,
+        "unit": "cm"
+      },
+      "screenshot": "0165-springs.png"
+    },
+    "rebound.front": {
+      "observed": 12.9,
+      "unit": "slider",
+      "recommended": {
+        "value": 12.9,
+        "unit": "slider"
+      },
+      "screenshot": "0166-damping.png"
+    },
+    "bump.front": {
+      "observed": 7.7,
+      "unit": "slider",
+      "recommended": {
+        "value": 7.7,
+        "unit": "slider"
+      },
+      "screenshot": "0166-damping.png"
+    },
+    "rebound.rear": {
+      "observed": 10.6,
+      "unit": "slider",
+      "recommended": {
+        "value": 10.6,
+        "unit": "slider"
+      },
+      "screenshot": "0166-damping.png"
+    },
+    "bump.rear": {
+      "observed": 6.4,
+      "unit": "slider",
+      "recommended": {
+        "value": 6.4,
+        "unit": "slider"
+      },
+      "screenshot": "0166-damping.png"
+    },
+    "diff.rear.acceleration": {
+      "observed": 40.0,
+      "unit": "%",
+      "recommended": {
+        "value": 40.0,
+        "unit": "%"
+      },
+      "screenshot": "0167-diff.png"
+    },
+    "diff.rear.deceleration": {
+      "observed": 20.0,
+      "unit": "%",
+      "recommended": {
+        "value": 20.0,
+        "unit": "%"
+      },
+      "screenshot": "0167-diff.png"
+    },
+    "gearing.finalDrive": {
+      "observed": 3.55,
+      "unit": "ratio",
+      "recommended": {
+        "value": 3.55,
+        "unit": "ratio"
+      },
+      "screenshot": "0168-gears.png"
+    },
+    "gearing.gear1": {
+      "observed": 2.34,
+      "unit": "ratio",
+      "recommended": {
+        "value": 2.34,
+        "unit": "ratio"
+      },
+      "screenshot": "0168-gears.png"
+    },
+    "gearing.gear2": {
+      "observed": 1.71,
+      "unit": "ratio",
+      "recommended": {
+        "value": 1.71,
+        "unit": "ratio"
+      },
+      "screenshot": "0168-gears.png"
+    },
+    "gearing.gear3": {
+      "observed": 1.3,
+      "unit": "ratio",
+      "recommended": {
+        "value": 1.3,
+        "unit": "ratio"
+      },
+      "screenshot": "0168-gears.png"
+    },
+    "gearing.gear4": {
+      "observed": 1.03,
+      "unit": "ratio",
+      "recommended": {
+        "value": 1.03,
+        "unit": "ratio"
+      },
+      "screenshot": "0168-gears.png"
+    },
+    "gearing.gear5": {
+      "observed": 0.85,
+      "unit": "ratio",
+      "recommended": {
+        "value": 0.85,
+        "unit": "ratio"
+      },
+      "screenshot": "0168-gears.png"
+    },
+    "gearing.gear6": {
+      "observed": 0.72,
+      "unit": "ratio",
+      "recommended": {
+        "value": 0.72,
+        "unit": "ratio"
+      },
+      "screenshot": "0168-gears.png"
+    }
+  },
+  "initial": {
+    "gearingDiagnostics": {
+      "modelId": "aego-road-launch-envelope",
+      "modelVersion": "aego-road-launch-envelope/v3",
+      "status": "unavailable",
+      "reason": "Backend-qualified engine capture is required"
+    },
+    "schemaVersion": "tuning-workflow-result/v2",
+    "chassis": {
+      "arb": {
+        "front": 37.5,
+        "rear": 28.5
+      },
+      "springs": {
+        "front": 27.8,
+        "rear": 26.0,
+        "heightF": 15.7,
+        "heightR": 15.7
+      },
+      "damping": {
+        "reboundF": 12.9,
+        "reboundR": 10.6,
+        "bumpF": 7.7,
+        "bumpR": 6.4
+      },
+      "diff": {
+        "accelF": 0.0,
+        "decelF": 0.0,
+        "accelR": 40.0,
+        "decelR": 20.0,
+        "centerRear": 50.0
+      }
+    },
+    "chassisDiagnostics": {
+      "modelVersion": "rust/chassis-load-baseline/v1",
+      "available": true,
+      "reasons": [],
+      "aero": {
+        "source": "provided",
+        "front": 195.49831147,
+        "rear": 259.45483564,
+        "reason": null
+      },
+      "axles": [
+        {
+          "axle": "front",
+          "baseTarget": 23.24018009421869,
+          "baseline": 23.2,
+          "reference": 23.2,
+          "target": 27.781471961439244,
+          "baseLimited": false,
+          "aeroLimited": false,
+          "reboundTarget": 12.949802654600703,
+          "reboundLimited": false,
+          "bumpLimited": false
+        },
+        {
+          "axle": "rear",
+          "baseTarget": 19.27249691443899,
+          "baseline": 19.3,
+          "reference": 19.3,
+          "target": 26.00501132726378,
+          "baseLimited": false,
+          "aeroLimited": false,
+          "reboundTarget": 10.643325768747715,
+          "reboundLimited": false,
+          "bumpLimited": false
+        }
+      ]
+    },
+    "alignment": {
+      "pcF": 30.0,
+      "pcR": 28.3,
+      "targetPhot": 32.5,
+      "seasonBias": 0.5,
+      "camber": {
+        "front": -2.2,
+        "rear": -1.3
+      },
+      "toe": {
+        "front": "+0.1°",
+        "rear": "-0.1°"
+      },
+      "caster": 6.1,
+      "hwF": 99.8,
+      "hwR": 94.5
+    },
+    "gearing": null,
+    "readiness": {
+      "mechanical": true,
+      "engineInputs": true,
+      "measuredEngine": false,
+      "gearingAvailable": false
+    },
+    "recommendation": null,
+    "baselinePreview": {
+      "schemaVersion": "tuning-baseline-preview/v1",
+      "modelVersion": "rust/chassis-alignment-neutral/v2",
+      "goal": "Road",
+      "stiffness": "neutral",
+      "balance": "neutral",
+      "missingInputs": [],
+      "fields": [
+        {
+          "key": "pressure.front",
+          "unit": "psi",
+          "current": null,
+          "recommended": 30.0,
+          "delta": null,
+          "status": "available",
+          "reason": null
+        },
+        {
+          "key": "pressure.rear",
+          "unit": "psi",
+          "current": null,
+          "recommended": 28.3,
+          "delta": null,
+          "status": "available",
+          "reason": null
+        },
+        {
+          "key": "spring.front",
+          "unit": "kgf/mm",
+          "current": null,
+          "recommended": 27.8,
+          "delta": null,
+          "status": "available",
+          "reason": null
+        },
+        {
+          "key": "arb.front",
+          "unit": "slider",
+          "current": null,
+          "recommended": 37.5,
+          "delta": null,
+          "status": "available",
+          "reason": null
+        },
+        {
+          "key": "camber.front",
+          "unit": "deg",
+          "current": null,
+          "recommended": -2.2,
+          "delta": null,
+          "status": "available",
+          "reason": null
+        },
+        {
+          "key": "toe.front",
+          "unit": "deg",
+          "current": null,
+          "recommended": 0.1,
+          "delta": null,
+          "status": "available",
+          "reason": null
+        },
+        {
+          "key": "height.front",
+          "unit": "cm",
+          "current": null,
+          "recommended": 15.7,
+          "delta": null,
+          "status": "available",
+          "reason": null
+        },
+        {
+          "key": "rebound.front",
+          "unit": "slider",
+          "current": null,
+          "recommended": 12.9,
+          "delta": null,
+          "status": "available",
+          "reason": null
+        },
+        {
+          "key": "bump.front",
+          "unit": "slider",
+          "current": null,
+          "recommended": 7.7,
+          "delta": null,
+          "status": "available",
+          "reason": null
+        },
+        {
+          "key": "spring.rear",
+          "unit": "kgf/mm",
+          "current": null,
+          "recommended": 26.0,
+          "delta": null,
+          "status": "available",
+          "reason": null
+        },
+        {
+          "key": "arb.rear",
+          "unit": "slider",
+          "current": null,
+          "recommended": 28.5,
+          "delta": null,
+          "status": "available",
+          "reason": null
+        },
+        {
+          "key": "camber.rear",
+          "unit": "deg",
+          "current": null,
+          "recommended": -1.3,
+          "delta": null,
+          "status": "available",
+          "reason": null
+        },
+        {
+          "key": "toe.rear",
+          "unit": "deg",
+          "current": null,
+          "recommended": -0.1,
+          "delta": null,
+          "status": "available",
+          "reason": null
+        },
+        {
+          "key": "height.rear",
+          "unit": "cm",
+          "current": null,
+          "recommended": 15.7,
+          "delta": null,
+          "status": "available",
+          "reason": null
+        },
+        {
+          "key": "rebound.rear",
+          "unit": "slider",
+          "current": null,
+          "recommended": 10.6,
+          "delta": null,
+          "status": "available",
+          "reason": null
+        },
+        {
+          "key": "bump.rear",
+          "unit": "slider",
+          "current": null,
+          "recommended": 6.4,
+          "delta": null,
+          "status": "available",
+          "reason": null
+        },
+        {
+          "key": "caster.front",
+          "unit": "deg",
+          "current": null,
+          "recommended": 6.1,
+          "delta": null,
+          "status": "available",
+          "reason": null
+        },
+        {
+          "key": "diff.rear.acceleration",
+          "unit": "%",
+          "current": null,
+          "recommended": 40.0,
+          "delta": null,
+          "status": "available",
+          "reason": null
+        },
+        {
+          "key": "diff.rear.deceleration",
+          "unit": "%",
+          "current": null,
+          "recommended": 20.0,
+          "delta": null,
+          "status": "available",
+          "reason": null
+        }
+      ],
+      "affectedFields": [
+        "pressure.front",
+        "pressure.rear",
+        "spring.front",
+        "arb.front",
+        "camber.front",
+        "toe.front",
+        "height.front",
+        "rebound.front",
+        "bump.front",
+        "spring.rear",
+        "arb.rear",
+        "camber.rear",
+        "toe.rear",
+        "height.rear",
+        "rebound.rear",
+        "bump.rear",
+        "caster.front",
+        "diff.rear.acceleration",
+        "diff.rear.deceleration"
+      ],
+      "canApply": true
+    },
+    "evidenceProvenance": null,
+    "tireEvidence": null
+  },
+  "recommended": {
+    "pressure.front": "30 psi",
+    "pressure.rear": "28.3 psi",
+    "spring.front": "27.8 kgf/mm",
+    "arb.front": "37.5 slider",
+    "camber.front": "-2.2 deg",
+    "toe.front": "0.1 deg",
+    "height.front": "15.7 cm",
+    "rebound.front": "12.9 slider",
+    "bump.front": "7.7 slider",
+    "spring.rear": "26 kgf/mm",
+    "arb.rear": "28.5 slider",
+    "camber.rear": "-1.3 deg",
+    "toe.rear": "-0.1 deg",
+    "height.rear": "15.7 cm",
+    "rebound.rear": "10.6 slider",
+    "bump.rear": "6.4 slider",
+    "caster.front": "6.1 deg",
+    "diff.rear.acceleration": "40 %",
+    "diff.rear.deceleration": "20 %",
+    "gearing.finalDrive": "3.55 ratio",
+    "gearing.gear1": "2.34 ratio",
+    "gearing.gear2": "1.71 ratio",
+    "gearing.gear3": "1.3 ratio",
+    "gearing.gear4": "1.03 ratio",
+    "gearing.gear5": "0.85 ratio",
+    "gearing.gear6": "0.72 ratio"
+  },
+  "evidence": {
+    "baseline.json": "8c41a0013121d02fa2daa8d8200b7cbf3220c17b7defa376b2ff63df34f35a03",
+    "desktop-start.json": "530276d261a8dfdbac2fe8750015e73fb928a5b05c5e207b35829236101a1f7f",
+    "desktop-timing.json": "6d3c6525550c3ffd9625c28a86cf901df0fbc53a8f1233dcb6ebc65bf473565d",
+    "driving-1.json": "c2227bfd8170b5482f5a5aaa4c6b4a014eb73b1274759aad265862fa867725ad",
+    "driving-2.json": "b8834d6a3c2f763ac247132b9e77f8a2ae5a51750472be0129b18685993aa9cb",
+    "engine-batch-1.json": "baabf678f23cfcf6b0612fbbeefadbba9cd738070b7380891f6aa06363beb966",
+    "engine-batch-2.json": "f7093b3554ba181c857d50cf2f77bd623d2388d0324057441c6ebb9c4e8822a0",
+    "engine-batch.json": "f7093b3554ba181c857d50cf2f77bd623d2388d0324057441c6ebb9c4e8822a0",
+    "launch-pose.json": "b02c65a8963faf95af118a467ef57e7039b529607815118ec05f2a7b21bd12d9",
+    "profile.json": "5eef70c2d340cfbbf712a5eb3ea5cf31a645d0e97fb1a96aff93c279b5e37809",
+    "samples.json": "90c2473169739a526aadcc36d84d04ec4e2868faa2e1fc73038328ffd5751c99",
+    "state.json": "6ceb9d9aedc072284292cff6081b334c269e81aed1cdfab6a7cde5b773cb4757",
+    "step2-verified.json": "1a2ec41e9035405fde1d282e4f5bb2f0029f00f3231ec33a2b77978cc6e0712c",
+    "step3-verified.json": "d4b413499ab373c38e85737fd2886c8b8b07dd723d78b8bac79dcbb2b7a92429",
+    "sweep-1.json": "950e48159966cfa7c89fa899d0f633f348fa39962a60197831dd6388994eff0a",
+    "sweep-2.json": "7056612ee1a6eaca2bd9ebbbd3619e1d5f5ccd677f347822e68640bb4aaea3e7",
+    "travel-target.json": "d9c53718be7f7cfe484459e2c6b7ce0804ca6652c4b88582ba0550cd50b5c272",
+    "workflow.json": "8ec4a93661521c5678c2d74653cc5680f86d3875798ef1b4b2c1fae7ffd89be5",
+    "0162-tyres.png": "3bc15d4fbd1b4871049e43861169217a6bee8afffd582bc6131404221d35f403",
+    "0163-alignment.png": "8b128b240a0d2207e36f6b4ccc20fa5e2e6fe56efa4555648564e47c2df3a489",
+    "0164-arb.png": "3d82854e862e9d22eb94465d43cf17b88239d2f07483cb099df09d55bc3aeb8e",
+    "0165-springs.png": "076777e77fe36caa9aad9b191c6705a46a98f333fa457bf57171963d81d38e65",
+    "0166-damping.png": "08917ec381610b22e64c53e410d83cbde191406bfab038d9c2ff43eb07240595",
+    "0167-diff.png": "c24e307b10c990a9791a3957f04f62d53d518e48e6f65f9c89cb03d557deb597",
+    "0168-gears.png": "0412a39fe73cf681a3ff2b20d46f78a699fe699a7cdfb9ba2df8b909cecaf9f9"
+  }
+}

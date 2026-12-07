@@ -1,0 +1,12 @@
+[
+  {
+    "file": "0070-____.png",
+    "sha256": "c346762158ad2437d11f7c7bfab9228afd81d230fc5c314d22f41292afc1ac36",
+    "isStrip": false
+  },
+  {
+    "file": "0077-_______.png",
+    "sha256": "ccbfaab19a59128c407d31ad2fa3f71f8288107504153bd6bc892429fc8f1ae1",
+    "isStrip": true
+  }
+]
