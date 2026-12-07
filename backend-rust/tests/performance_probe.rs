@@ -185,4 +185,11 @@ fn backend_performance_probe() {
                 .unwrap(),
         );
     });
+    measure("road_capture_sample_10000", || {
+        let out: Vec<Value> = points
+            .iter()
+            .map(fh6_backend::road::capture_sample)
+            .collect();
+        black_box(out);
+    });
 }
