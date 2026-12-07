@@ -305,7 +305,6 @@ def _sweep(device, receive, profile, gear=3, attempt=1):
     distance = 0
     launch_frames, driving_frames = [], []
     failure = None
-    stop_failure = None
     try:
         prepared = _prepare_launch(device, receive, profile, gear, launch_frames)
         _launch_gear(device, receive, profile, gear, start, prepared, launch_frames)
@@ -357,15 +356,30 @@ def _sweep(device, receive, profile, gear=3, attempt=1):
         failure = str(exc) or type(exc).__name__
         raise
     finally:
-        device.release("W")
-        device.release("SPACE")
+        cleanup_failure = None
+        for key in ("W", "SPACE"):
+            try:
+                device.release(key)
+            except (Exception, KeyboardInterrupt) as exc:
+                if cleanup_failure is None:
+                    cleanup_failure = exc
+                try:
+                    device.release(key)
+                except (Exception, KeyboardInterrupt):
+                    pass  # Still attempt the remaining cleanup steps.
+        stop_failure = None
         try:
             _stop_car(device, receive, profile)
         except (Exception, KeyboardInterrupt) as exc:
             stop_failure = str(exc) or type(exc).__name__
-            if failure is None:
-                raise
-        finally:
+            if cleanup_failure is None:
+                cleanup_failure = exc
+        cleanup_error = (
+            str(cleanup_failure) or type(cleanup_failure).__name__
+            if cleanup_failure is not None
+            else None
+        )
+        try:
             # Persist only after releasing driving inputs; no disk I/O in the loop.
             device.state.artifact(
                 f"driving-{attempt}.json",
@@ -374,17 +388,23 @@ def _sweep(device, receive, profile, gear=3, attempt=1):
                     launch=launch_frames,
                     driving=driving_frames,
                     samples=samples,
-                    stopReason=reason if failure is None else "error",
+                    stopReason="error" if failure or cleanup_error else reason,
                     distanceMeters=distance,
-                    error=failure,
+                    error=failure or cleanup_error,
+                    cleanupError=cleanup_error,
                     stopError=stop_failure,
                 ),
             )
-            if failure or stop_failure:
+            if failure or cleanup_error:
                 try:
                     device.capture("measurement-failed")
                 except Exception:
                     pass  # Loss of foreground must not replace the original error.
+        except Exception:
+            if failure is None and cleanup_failure is None:
+                raise
+        if failure is None and cleanup_failure is not None:
+            raise cleanup_failure
     return samples, {"gear": gear, "stopReason": reason, "distanceMeters": distance}
 
 

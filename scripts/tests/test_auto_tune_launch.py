@@ -196,3 +196,28 @@ def test_failed_launch_or_sweep_releases_every_input_and_retains_evidence(
         assert (
             d.shifts == 1
         )  # Never resend an upshift while N reports a shift in progress.
+
+
+def test_cleanup_retries_key_release_and_keeps_original_launch_error(monkeypatch):
+    device = LaunchDevice(monkeypatch, "lost_stream")
+    release = device.release
+    released = []
+    stopped = []
+
+    def release_key(key):
+        released.append(key)
+        if released == ["W"]:
+            raise OSError("keyup failed")
+        release(key)
+
+    monkeypatch.setattr(device, "release", release_key)
+    monkeypatch.setattr(measurement, "_stop_car", lambda *args: stopped.append(True))
+    with pytest.raises(TimeoutError, match="stream lost"):
+        measurement._sweep(device, device.receive, {"carId": "1654"}, 2)
+
+    assert released == ["W", "W", "SPACE"]
+    assert not device.held and not device.launched
+    assert stopped
+    trace = device.artifacts["driving-1.json"]
+    assert trace["error"] == "stream lost"
+    assert trace["cleanupError"] == "keyup failed"
