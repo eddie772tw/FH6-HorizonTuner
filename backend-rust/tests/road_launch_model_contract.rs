@@ -477,3 +477,88 @@ fn road_envelope_preferred_fd_overflow_torque_fallback_and_adjusted_closure() {
         assert!(out["actualSpeedKmh"].is_null());
     }
 }
+
+#[test]
+fn road_scaling_overflow_and_hard_target_diagnostics_closure() {
+    use fh6_backend::tuning::{
+        aego_model::AegoModel,
+        gearing::{models, road},
+    };
+
+    // 1. Proportional large mass/torque preserves finite launch total ratio and solves cleanly.
+    let scaled_mass = TuningCarParams {
+        weight: Some(1e306),
+        weight_distribution: Some(50.0),
+        drivetrain: Some("RWD".into()),
+        max_hp: Some(450.0),
+        max_torque: Some(1e306),
+        max_hp_rpm: Some(6800.0),
+        max_torque_rpm: Some(4800.0),
+        ..synthetic()
+    };
+    let res_mass = models::solve(AegoModel::RoadLaunchV3, 6, &scaled_mass, 7800.0, None);
+    assert_eq!(res_mass.diagnostics["status"], "available");
+    assert!(res_mass.diagnostics["targetFirstTotalRatio"]
+        .as_f64()
+        .is_some_and(|v| v.is_finite() && v > 0.0));
+
+    // 2. Large maxHp torque derivation and preview cap scaling avoid intermediate +INF.
+    let mut big_hp = synthetic();
+    big_hp.max_hp = Some(1e306);
+    big_hp.max_torque = None;
+    let res_hp = models::solve(AegoModel::RoadLaunchV3, 6, &big_hp, 7800.0, None);
+    let diag_hp = road_launch_diagnostics(&big_hp, 7800.0, 7000.0, 5000.0, 0.0, &res_hp.gearing);
+    assert!(diag_hp["loadPriorTotalRatio"]
+        .as_f64()
+        .is_some_and(|v| v.is_finite() && v > 0.0));
+
+    let mut big_rpm = synthetic();
+    big_rpm.max_hp_rpm = Some(1e306);
+    let sc_cap = GearingSecondaryCorrection {
+        simulated_top_speed: Some(200.0),
+        soft_max_speed: None,
+        drag_finish_speed_kmh: None,
+        drag_finish_speed_provenance: None,
+    };
+    let res_cap = models::solve(AegoModel::RoadLaunchV3, 6, &big_rpm, 1e306, Some(&sc_cap));
+    assert_eq!(res_cap.diagnostics["targetSpeedKmh"], json!(200.0));
+    assert!(res_cap.diagnostics["targetTopTotalRatio"]
+        .as_f64()
+        .is_some_and(f64::is_finite));
+
+    // 3. respects_hard_targets and adjusted_diagnostics close modelVersion, status, ordering, and speed finiteness.
+    let base = models::solve(AegoModel::RoadLaunchV3, 6, &synthetic(), 8000.0, None);
+    for (patch_k, patch_v) in [
+        ("modelVersion", json!("aego-rally-joint/v1")),
+        ("status", json!("unavailable")),
+        ("targetFirstTotalRatio", json!(0.5)),
+    ] {
+        let mut bad = base.diagnostics.clone();
+        bad[patch_k] = patch_v;
+        assert!(
+            !road::respects_hard_targets(&base.gearing, &bad),
+            "{patch_k}"
+        );
+        assert_eq!(
+            road::adjusted_diagnostics(&base.gearing, &bad)["status"],
+            "unavailable"
+        );
+    }
+    let mut overflow_speed = base.diagnostics.clone();
+    overflow_speed["referenceRpm"] = json!(1e308);
+    overflow_speed["tireRadiusM"] = json!(100.0);
+    assert!(!road::respects_hard_targets(&base.gearing, &overflow_speed));
+    assert_eq!(
+        road::adjusted_diagnostics(&base.gearing, &overflow_speed)["status"],
+        "unavailable"
+    );
+    let non_obj = road::adjusted_diagnostics(&base.gearing, &Value::Null);
+    assert_eq!(non_obj["modelVersion"], "aego-road-launch-envelope/v3");
+    assert_eq!(non_obj["status"], "unavailable");
+
+    let mut stale_reason = base.diagnostics.clone();
+    stale_reason["reason"] = json!("stale");
+    let cleaned = road::adjusted_diagnostics(&base.gearing, &stale_reason);
+    assert_eq!(cleaned["status"], "available");
+    assert!(cleaned["reason"].is_null());
+}
