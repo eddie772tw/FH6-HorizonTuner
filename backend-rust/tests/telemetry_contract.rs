@@ -426,6 +426,20 @@ fn race_recorder_clock_injection_and_command_worker_boundary() {
     assert!(r.drain_commands().iter().any(|x|matches!(x,RecorderCommand::Finalize{metadata,..} if metadata["endReason"]=="race-stopped")));
 }
 #[test]
+fn recording_duration_tracks_session_telemetry_in_whole_seconds() {
+    let mut recorder = RaceRecorder::new(RaceRecorderConfig::default());
+    recorder.start_manual(42, "Test".into(), 0, 0, 0.0).unwrap();
+    let frame = |timestamp| json!({"TimestampMS":timestamp,"CarOrdinal":42});
+    recorder.record_at(&frame(100), 1.0);
+    recorder.record_at(&frame(1099), 2.0);
+    assert_eq!(recorder.recorded_seconds(), 0);
+    recorder.record_at(&frame(1100), 2.001);
+    assert_eq!(recorder.recorded_seconds(), 1);
+    recorder.save_latest_and_clear("manual-stop");
+    assert_eq!(recorder.recorded_seconds(), 0);
+}
+
+#[test]
 fn race_recorder_matches_generated_session_and_command_fixture() {
     let oracle = fixture("race.json");
     let mut r = RaceRecorder::new_with_context(

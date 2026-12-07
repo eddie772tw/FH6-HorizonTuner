@@ -1,6 +1,7 @@
 import { useId, useRef, type KeyboardEvent } from "react";
 import type { WorkspaceProps } from "../../app/AppShell";
 import { useSettings } from "../../context/SettingsContext";
+import { RaceRecorderView } from "../analysis/RaceRecorderView";
 import AnalysisView from "../analysis/AnalysisView";
 import { useSessionsState } from "./SessionsStateProvider";
 import type { AnalysisPanel } from "./sessionSelection";
@@ -34,7 +35,9 @@ export function SessionsWorkspace({
 
   const renderPanel = (value: AnalysisPanel) => (
     <>
-      <AnalysisView key={value} panel={value} onLatestAnalysis={() => onOpenSessions({ kind: "latest-analysis" })} />
+      {value === "recorder" ? <RaceRecorderView /> : (
+        <AnalysisView key={value} onLatestAnalysis={() => onOpenSessions({ kind: "latest-analysis" })} />
+      )}
       {value === "full" && reviewSlot && renderReviewSlot ? renderReviewSlot(reviewSlot) : null}
     </>
   );

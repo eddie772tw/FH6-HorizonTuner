@@ -418,7 +418,8 @@ impl App {
         let method = request.method.as_str();
         let value=match(method,parts.as_slice()) {
             ("GET",["api","analysis","status"])=>{
-                let s = lock(&self.engine).race.status();
+                let engine = lock(&self.engine);
+                let s = engine.race.status();
                 json!({
                     "isRecording": s.is_recording,
                     "manualMode": s.manual_mode,
@@ -426,6 +427,7 @@ impl App {
                     "armed": s.armed,
                     "armedRouteId": s.armed_route_id,
                     "recordingCount": s.total_count,
+                    "recordingSeconds": engine.race.recorded_seconds(),
                     "currentSessionId": s.current_session_id
                 })
             }

@@ -5,6 +5,7 @@ export interface ManualRecordingToolbarProps {
   readonly onModeChange: (mode: "circuit" | "time_trial" | "roaming") => void;
   readonly isRecording: boolean;
   readonly recordingCount: number;
+  readonly recordingSeconds?: number;
   readonly manualMode: boolean;
   readonly armed: boolean;
   readonly canStart?: boolean;
@@ -20,6 +21,7 @@ export const ManualRecordingToolbar: React.FC<ManualRecordingToolbarProps> = ({
   onModeChange,
   isRecording,
   recordingCount,
+  recordingSeconds = 0,
   manualMode,
   armed,
   canStart = true,
@@ -29,6 +31,8 @@ export const ManualRecordingToolbar: React.FC<ManualRecordingToolbarProps> = ({
   onSave,
   t,
 }) => {
+  const duration = [Math.floor(recordingSeconds / 3600), Math.floor(recordingSeconds / 60) % 60, recordingSeconds % 60]
+    .map(part => String(part).padStart(2, "0")).join(":");
   const confirmId = useId();
   const [confirmClear, setConfirmClear] = useState(false);
   const toolbarRef = useRef<HTMLDivElement>(null);
@@ -73,6 +77,7 @@ export const ManualRecordingToolbar: React.FC<ManualRecordingToolbarProps> = ({
             ) : (
               <span className="badge text-bg-secondary text-wrap text-start">{t("Idle")}</span>
             )}
+            {isRecording && <span className="text-body-secondary text-nowrap">{t("Recording time")} <time>{duration}</time></span>}
           </div>
         </div>
 
