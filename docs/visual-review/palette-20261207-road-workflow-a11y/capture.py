@@ -99,10 +99,19 @@ def make_api_handler(lang: str, tcfg: dict):
                     "localMotecLaunch": False,
                     "companion": False,
                 },
-                "telemetry": {"port": 8000, "listenAddresses": ["127.0.0.1"], "error": None},
+                "telemetry": {
+                    "port": 8000,
+                    "listenAddresses": ["127.0.0.1"],
+                    "error": None,
+                },
             }
         elif path == "/api/settings":
-            data = {"language": lang, "theme": tcfg, "auto_check_updates": False, "companion_enabled": False}
+            data = {
+                "language": lang,
+                "theme": tcfg,
+                "auto_check_updates": False,
+                "companion_enabled": False,
+            }
         elif path == "/api/languages":
             data = [{"code": c, "name": c} for c in DICTS]
         elif path.startswith("/api/languages/"):
@@ -130,7 +139,12 @@ def make_api_handler(lang: str, tcfg: dict):
                 "recommendation": None,
                 "tireEvidence": None,
                 "evidenceProvenance": None,
-                "readiness": {"mechanical": True, "engineInputs": True, "measuredEngine": False, "gearingAvailable": False},
+                "readiness": {
+                    "mechanical": True,
+                    "engineInputs": True,
+                    "measuredEngine": False,
+                    "gearingAvailable": False,
+                },
             }
         elif path == "/api/road/live":
             data = {
@@ -146,22 +160,36 @@ def make_api_handler(lang: str, tcfg: dict):
             data = [DEMO_WORKFLOW]
         elif path == "/api/road/workflows/wf-demo":
             data = [DEMO_WORKFLOW, DEMO_SETUP]
-        elif path in ("/api/road/engine-observations", "/api/road/archives", "/api/road/compatibility"):
+        elif path in (
+            "/api/road/engine-observations",
+            "/api/road/archives",
+            "/api/road/compatibility",
+        ):
             data = []
-        route.fulfill(status=200, content_type="application/json", body=json.dumps(data))
+        route.fulfill(
+            status=200, content_type="application/json", body=json.dumps(data)
+        )
 
     return handle_api
 
 
-def verify_and_capture(browser, core: str, mode: str, language: str, width: int, view_step: str) -> dict:
+def verify_and_capture(
+    browser, core: str, mode: str, language: str, width: int, view_step: str
+) -> dict:
     palette = (
         RHINE_PALETTES[mode]
         if core == "rhine-lab"
-        else {"primaryColor": "#00f0ff", "secondaryColor": "#ff003c", "accentColor": "#7000ff"}
+        else {
+            "primaryColor": "#00f0ff",
+            "secondaryColor": "#ff003c",
+            "accentColor": "#7000ff",
+        }
     )
     theme = {"halfmoonCore": core, "mode": mode, **palette, "customCSS": ""}
     height = 800 if width == 320 else 720
-    context = browser.new_context(viewport={"width": width, "height": height}, reduced_motion="reduce")
+    context = browser.new_context(
+        viewport={"width": width, "height": height}, reduced_motion="reduce"
+    )
     context.add_init_script(
         f"localStorage.setItem('themeSettings', {json.dumps(json.dumps(theme))});"
         "localStorage.setItem('fh6-data-out-guide/v1', 'skipped');"
@@ -176,12 +204,18 @@ def verify_and_capture(browser, core: str, mode: str, language: str, width: int,
     page.on("pageerror", lambda err: errors.append(str(err)))
 
     page.goto(PREVIEW_URL)
-    page.locator("nav.workspace-tabs--primary button", has_text=translate(language, "Tune")).click()
+    page.locator(
+        "nav.workspace-tabs--primary button", has_text=translate(language, "Tune")
+    ).click()
     page.locator("button", has_text=translate(language, "Review saved runs")).click()
-    page.locator("h1", has_text=translate(language, "Road comparison assistant")).wait_for()
+    page.locator(
+        "h1", has_text=translate(language, "Road comparison assistant")
+    ).wait_for()
 
     if view_step == "drive":
-        page.locator(f"select[aria-label='{translate(language, 'Saved Road workflow')}']").select_option("wf-demo")
+        page.locator(
+            f"select[aria-label='{translate(language, 'Saved Road workflow')}']"
+        ).select_option("wf-demo")
         steps_sel = f"nav[aria-label='{translate(language, 'Road workflow steps')}']"
         drive_btn = page.locator(f"{steps_sel} button").nth(1)
         drive_btn.wait_for()
@@ -190,7 +224,9 @@ def verify_and_capture(browser, core: str, mode: str, language: str, width: int,
             arg=f"{steps_sel} button",
         )
         drive_btn.click()
-        drive_heading = page.locator("h2", has_text=translate(language, "Drive one Road event"))
+        drive_heading = page.locator(
+            "h2", has_text=translate(language, "Drive one Road event")
+        )
         drive_heading.wait_for()
         page.evaluate(
             "(label) => { const el = Array.from(document.querySelectorAll('h2')).find(h => h.textContent?.includes(label))?.closest('section'); el?.scrollIntoView({ block: 'end' }); }",
@@ -198,10 +234,14 @@ def verify_and_capture(browser, core: str, mode: str, language: str, width: int,
         )
         page.wait_for_timeout(150)
     else:
-        page.locator(f"select[aria-label='{translate(language, 'Saved Road workflow')}']").select_option("")
+        page.locator(
+            f"select[aria-label='{translate(language, 'Saved Road workflow')}']"
+        ).select_option("")
         steps_sel = f"nav[aria-label='{translate(language, 'Road workflow steps')}']"
         page.locator(f"{steps_sel} button").first.click()
-        prepare_heading = page.locator("h2", has_text=translate(language, "Improve the current Road setup"))
+        prepare_heading = page.locator(
+            "h2", has_text=translate(language, "Improve the current Road setup")
+        )
         prepare_heading.wait_for()
         page.evaluate(
             "(label) => { const el = Array.from(document.querySelectorAll('h2')).find(h => h.textContent?.includes(label))?.closest('section'); el?.scrollIntoView({ block: 'end' }); }",
@@ -248,11 +288,28 @@ def verify_and_capture(browser, core: str, mode: str, language: str, width: int,
     if (
         not checks["allButtonsTyped"]
         or checks["docOverflowX"]
-        or (view_step == "prepare" and (not checks["lockedOk"] or checks["requiredAttr"] != "true" or not checks["submitDescribed"] or not checks["submitIdleNoSpinner"]))
-        or (view_step == "drive" and (checks["formCheckCount"] != 2 or not checks["startDescribed"] or checks["startPointerEvents"] != "none"))
+        or (
+            view_step == "prepare"
+            and (
+                not checks["lockedOk"]
+                or checks["requiredAttr"] != "true"
+                or not checks["submitDescribed"]
+                or not checks["submitIdleNoSpinner"]
+            )
+        )
+        or (
+            view_step == "drive"
+            and (
+                checks["formCheckCount"] != 2
+                or not checks["startDescribed"]
+                or checks["startPointerEvents"] != "none"
+            )
+        )
         or errors
     ):
-        raise RuntimeError(f"Visual checks failed for {core}-{mode}-{width}-{view_step}: {checks} errors={errors}")
+        raise RuntimeError(
+            f"Visual checks failed for {core}-{mode}-{width}-{view_step}: {checks} errors={errors}"
+        )
 
     fname = f"{core}-{mode}-{language}-{width}-{view_step}.png"
     page.screenshot(path=str(OUT / fname))
@@ -274,14 +331,19 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     results = []
     with sync_playwright() as pw:
-        launch_kwargs = {"headless": True, "args": ["--no-sandbox", "--disable-dev-shm-usage"]}
+        launch_kwargs = {
+            "headless": True,
+            "args": ["--no-sandbox", "--disable-dev-shm-usage"],
+        }
         if EXECUTABLE:
             launch_kwargs["executable_path"] = EXECUTABLE
         browser = pw.chromium.launch(**launch_kwargs)
         browser_version = browser.version
         try:
             for core, mode, language, width, view_step in CASES:
-                results.append(verify_and_capture(browser, core, mode, language, width, view_step))
+                results.append(
+                    verify_and_capture(browser, core, mode, language, width, view_step)
+                )
         finally:
             browser.close()
 
@@ -294,7 +356,9 @@ def main() -> None:
         "source": "frontend/dist via vite preview + synthetic /api/road/* & /api/tuning/* fixtures + real lang/*.json dictionaries",
         "cases": results,
     }
-    (OUT / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    (OUT / "manifest.json").write_text(
+        json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
+    )
     print(f"Captured {len(results)} screenshots successfully")
 
 
