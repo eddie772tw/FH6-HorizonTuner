@@ -16,7 +16,6 @@ const panels = [
 export function SessionsWorkspace({
   reviewSlot,
   renderReviewSlot,
-  onOpenSessions,
 }: WorkspaceProps & ValidationReviewSlotHostProps) {
   const { t } = useSettings();
   const { state: { panel }, setPanel } = useSessionsState();
@@ -36,7 +35,7 @@ export function SessionsWorkspace({
   const renderPanel = (value: AnalysisPanel) => (
     <>
       {value === "recorder" ? <RaceRecorderView /> : (
-        <AnalysisView key={value} onLatestAnalysis={() => onOpenSessions({ kind: "latest-analysis" })} />
+        <AnalysisView key={value} />
       )}
       {value === "full" && reviewSlot && renderReviewSlot ? renderReviewSlot(reviewSlot) : null}
     </>

@@ -3,11 +3,12 @@ import type { AnalysisDataPoint } from "../../context/TelemetryRecorderContext";
 export type AnalysisPanel = "recorder" | "lap" | "full";
 
 /**
- * Analysis data has four mutually exclusive origins.  Keeping this type local
+ * Analysis data has mutually exclusive origins.  Keeping this type local
  * to Sessions prevents a Road workflow id from accidentally becoming a file
  * name in an analysis request.
  */
 export type AnalysisSelection =
+  | { readonly kind: "none" }
   | { readonly kind: "current" }
   | { readonly kind: "latest"; readonly filename: string }
   | { readonly kind: "saved"; readonly filename: string }
@@ -15,6 +16,8 @@ export type AnalysisSelection =
 
 export function analysisSelectionKey(selection: AnalysisSelection): string {
   switch (selection.kind) {
+    case "none":
+      return "none";
     case "current":
       return "current";
     case "local":
@@ -33,6 +36,7 @@ export function analysisSessionId(selection: AnalysisSelection): string | null {
     case "latest":
     case "saved":
       return selection.filename;
+    case "none":
     case "local":
       return null;
   }
