@@ -613,6 +613,25 @@ impl TelemetryStore {
         let rows=st.query_map([],|r|Ok(serde_json::json!({"session_id":r.get::<_,String>(0)?,"car_ordinal":r.get::<_,i64>(1)?,"car_name":r.get::<_,String>(2)?,"car_class":r.get::<_,i64>(3)?,"car_pi":r.get::<_,i64>(4)?,"start_time":r.get::<_,f64>(5)?,"total_laps":r.get::<_,i64>(6)?,"best_lap_time":r.get::<_,f64>(7)?,"total_distance":r.get::<_,f64>(8)?}))).map_err(|e|e.to_string())?;
         rows.map(|x| x.map_err(|e| e.to_string())).collect()
     }
+    pub fn list_analysis_sessions(&self) -> Result<Vec<Value>, String> {
+        let conn = self.conn()?;
+        let mut query = conn.prepare(
+            "SELECT session_id, car_name, total_laps, best_lap_time, total_distance, start_time,
+                    CASE WHEN json_valid(metadata_json)
+                         THEN CAST(json_extract(metadata_json, '$.recording_mode') AS TEXT) END
+             FROM sessions ORDER BY start_time DESC"
+        ).map_err(|error| error.to_string())?;
+        let rows = query.query_map([], |row| {
+            let id: String = row.get(0)?;
+            Ok(serde_json::json!({
+                "filename": id, "session_id": id, "car_name": row.get::<_, String>(1)?,
+                "total_laps": row.get::<_, i64>(2)?, "best_lap_time": row.get::<_, f64>(3)?,
+                "total_distance": row.get::<_, f64>(4)?, "mtime": row.get::<_, f64>(5)?,
+                "recording_mode": row.get::<_, Option<String>>(6)?, "size": 0
+            }))
+        }).map_err(|error| error.to_string())?;
+        rows.map(|row| row.map_err(|error| error.to_string())).collect()
+    }
     pub fn list_sessions_page(&self, limit: i64, offset: i64) -> Result<Vec<Value>, String> {
         let c = self.conn()?;
         let mut st = c.prepare("SELECT session_id,car_ordinal,car_name,car_class,car_pi,start_time,total_laps,best_lap_time,total_distance FROM sessions ORDER BY start_time DESC LIMIT ? OFFSET ?").map_err(|e| e.to_string())?;

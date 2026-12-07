@@ -31,6 +31,7 @@ export interface SavedSessionHeader {
   session_id: string;
   car_name?: string;
   total_laps?: number;
+  recording_mode?: string | null;
   best_lap_time?: number;
   total_distance?: number;
   size: number;

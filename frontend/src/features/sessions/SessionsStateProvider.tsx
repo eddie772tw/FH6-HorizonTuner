@@ -42,8 +42,8 @@ interface SessionsStateContextValue {
   beginSelectionOperation(): SessionOperationGuard;
   setImportedSession(data: AnalysisDataPoint[], operation: SessionOperationGuard): boolean;
   applySessionIntent(intent: SessionIntent, isNavigationCurrent?: () => boolean): Promise<boolean>;
-  loadPrimaryLap(): Promise<AnalysisDataPoint[] | null>;
-  cancelPrimaryLoad(): void;
+  loadSelectedSession(): Promise<AnalysisDataPoint[] | null>;
+  cancelSessionLoad(): void;
   refreshCurrent(finalized?: boolean): Promise<AnalysisDataPoint[] | null>;
 }
 
@@ -118,10 +118,9 @@ export const SessionsStateProvider: React.FC<{ children: React.ReactNode }> = ({
   const setPrimaryLap = useCallback((lap: number) => {
     const normalized = normalizeLap(lap, 0);
     if (normalized < 0) return;
-    primaryGateRef.current.invalidate();
     setState(previous => previous.primaryLap === normalized
       ? previous
-      : { ...previous, primaryLap: normalized, isLoading: previous.selection.kind !== "local" });
+      : { ...previous, primaryLap: normalized, compareLap: previous.compareLap === normalized ? -1 : previous.compareLap });
   }, []);
 
   const setCompareLap = useCallback((lap: number) => {
@@ -149,14 +148,13 @@ export const SessionsStateProvider: React.FC<{ children: React.ReactNode }> = ({
     return true;
   }, [invalidateSelectionRequest, setLoadedSession]);
 
-  const loadPrimaryLap = useCallback(async (): Promise<AnalysisDataPoint[] | null> => {
+  const loadSelectedSession = useCallback(async (): Promise<AnalysisDataPoint[] | null> => {
     const snapshot = stateRef.current;
     if (snapshot.selection.kind === "local") return null;
     const selectionKey = analysisSelectionKey(snapshot.selection);
-    const requestedLap = snapshot.primaryLap;
     const guard = primaryGateRef.current.begin();
     primaryInFlightRef.current += 1;
-    setState(previous => analysisSelectionKey(previous.selection) === selectionKey && previous.primaryLap === requestedLap
+    setState(previous => analysisSelectionKey(previous.selection) === selectionKey
       ? { ...previous, isLoading: true }
       : previous);
     try {
@@ -168,11 +166,11 @@ export const SessionsStateProvider: React.FC<{ children: React.ReactNode }> = ({
           },
         },
         snapshot.selection,
-        requestedLap,
+        0,
         guard,
       );
       const current = stateRef.current;
-      if (!data || !guard.isCurrent() || analysisSelectionKey(current.selection) !== selectionKey || current.primaryLap !== requestedLap) {
+      if (!data || !guard.isCurrent() || analysisSelectionKey(current.selection) !== selectionKey) {
         return null;
       }
       setLoadedSession(data);
@@ -180,7 +178,7 @@ export const SessionsStateProvider: React.FC<{ children: React.ReactNode }> = ({
     } finally {
       primaryInFlightRef.current -= 1;
       if (guard.isCurrent()) {
-        setState(previous => analysisSelectionKey(previous.selection) === selectionKey && previous.primaryLap === requestedLap
+        setState(previous => analysisSelectionKey(previous.selection) === selectionKey
           ? { ...previous, isLoading: false }
           : previous);
       }
@@ -193,13 +191,13 @@ export const SessionsStateProvider: React.FC<{ children: React.ReactNode }> = ({
     }
     refreshInFlightRef.current = true;
     try {
-      return await loadPrimaryLap();
+      return await loadSelectedSession();
     } finally {
       refreshInFlightRef.current = false;
     }
-  }, [loadPrimaryLap]);
+  }, [loadSelectedSession]);
 
-  const cancelPrimaryLoad = useCallback(() => {
+  const cancelSessionLoad = useCallback(() => {
     primaryGateRef.current.invalidate();
   }, []);
 
@@ -260,11 +258,11 @@ export const SessionsStateProvider: React.FC<{ children: React.ReactNode }> = ({
       beginSelectionOperation,
       setImportedSession,
       applySessionIntent,
-      loadPrimaryLap,
-      cancelPrimaryLoad,
+      loadSelectedSession,
+      cancelSessionLoad,
       refreshCurrent,
     };
-  }, [applySessionIntent, beginSelectionOperation, cancelPrimaryLoad, loadPrimaryLap, refreshCurrent, selectCurrent, selectSaved, setCompareLap, setImportedSession, setMetric, setPrimaryLap, state]);
+  }, [applySessionIntent, beginSelectionOperation, cancelSessionLoad, loadSelectedSession, refreshCurrent, selectCurrent, selectSaved, setCompareLap, setImportedSession, setMetric, setPanel, setPrimaryLap, state]);
 
   return <SessionsStateContext.Provider value={value}>{children}</SessionsStateContext.Provider>;
 };
