@@ -2746,5 +2746,6 @@
   "{collected} / {required} seconds": "{collected} / {required} 秒",
   "{count} / {required} required sample bands": "{count} / {required} 個必要取樣區間",
   "Saved engine observations ({count})": "已保存引擎觀測（{count}）",
-  "Peak power {powerRpm} RPM / Peak torque {torqueRpm} RPM": "峰值馬力 {powerRpm} RPM／峰值扭力 {torqueRpm} RPM"
+  "Peak power {powerRpm} RPM / Peak torque {torqueRpm} RPM": "峰值馬力 {powerRpm} RPM／峰值扭力 {torqueRpm} RPM",
+  "Chassis & Tires": "底盤與輪胎"
 }
