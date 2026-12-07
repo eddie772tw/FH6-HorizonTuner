@@ -275,6 +275,12 @@ fn stack_rpm_bins_fallback_preserves_noncanonical_state_and_blocked_ready() {
     ] {
         check(json!([bin(i, c, ap)]), std::slice::from_ref(&s1));
     }
+    let mut huge = s1.clone();
+    huge["powerWatts"] = json!(1e308);
+    huge["torqueNewtons"] = json!(1e308);
+    let mut next_huge = huge.clone();
+    next_huge["timestampMS"] = json!(2016.0);
+    check(json!([]), &[huge, next_huge]);
     let (car_id, mut s) = beetle_capture();
     let p = analyze(&json!({"observationId":"p","carId":&car_id,"capture":{"samples":&s[..30]}}));
     assert_eq!(p["status"], "collecting");

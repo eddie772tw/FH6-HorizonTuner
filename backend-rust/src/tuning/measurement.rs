@@ -497,10 +497,26 @@ fn advance_owned(mut s: Value, frame: &Value, now: f64, mut lazy: Option<&mut La
     }
     let accepted = num(&s, "acceptedMs") + if positive { delta.max(0.0) } else { 0.0 };
     set(&mut s, "acceptedMs", accepted);
+    let index = (rpm / redline * 64.0).floor().clamp(0.0, 63.0) as usize;
+    if positive {
+        if let Some((_, _, slot @ Some(_))) = lazy.as_deref_mut() {
+            let overflow =
+                slot.as_ref()
+                    .and_then(|(rb, _)| rb[index])
+                    .is_some_and(|[_, p, t, r]| {
+                        !(p + power).is_finite()
+                            || !(t + torque).is_finite()
+                            || !(r + rpm).is_finite()
+                    });
+            if overflow {
+                // Preserve the per-frame reducer's JSON null and peak handling for non-finite sums.
+                s = flush_bins(s, false, slot.take());
+            }
+        }
+    }
     let ((pwr, trq), rpm_len) = if let Some((_, _, Some((rb, has)))) = lazy.as_deref_mut() {
         if positive {
-            let b = rb[(rpm / redline * 64.0).floor().clamp(0.0, 63.0) as usize]
-                .get_or_insert([0.0; 4]);
+            let b = rb[index].get_or_insert([0.0; 4]);
             (*b, *has) = ([b[0] + 1.0, b[1] + power, b[2] + torque, b[3] + rpm], true);
         }
         (stack_peaks(rb), rb.iter().flatten().count())
