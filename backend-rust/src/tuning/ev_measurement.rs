@@ -11,7 +11,7 @@ fn welford_step(s: &EvMoments, x: f64) -> Option<EvMoments> {
     if !positive(x) {
         return None;
     }
-    let (count, delta) = (s.count + 1, x - s.mean);
+    let (count, delta) = (s.count.checked_add(1)?, x - s.mean);
     let mean = s.mean + delta / count as f64;
     let m2 = s.m2 + delta * (x - mean);
     (positive(mean) && m2.is_finite() && m2 >= 0.0).then_some(EvMoments { count, mean, m2 })
@@ -173,7 +173,7 @@ fn advance_owned(mut next: Value, slot: &mut Gears, f: &Value, dirty: &mut u16) 
             g.accepted_ms += delta;
         }
         next["lastAcceptedTimestamp"] = json!(t);
-        g.positive_samples += 1;
+        g.positive_samples = g.positive_samples.saturating_add(1);
         g.lowest_rpm = g.lowest_rpm.min(rpm);
         g.highest_rpm = g.highest_rpm.max(rpm);
         let index = (rpm / 500.0).floor();
@@ -183,11 +183,13 @@ fn advance_owned(mut next: Value, slot: &mut Gears, f: &Value, dirty: &mut u16) 
             .position(|b| (b.rpm / 500.0).floor() == index);
         if let Some(i) = i {
             let b = &mut g.curve[i];
-            let (old, c) = (b.count as f64, (b.count + 1) as f64);
-            b.count += 1;
-            b.rpm = update_mean(b.rpm, old, c, rpm);
-            b.power_watts = update_mean(b.power_watts, old, c, power);
-            b.torque_newtons = update_mean(b.torque_newtons, old, c, torque);
+            if let Some(count) = b.count.checked_add(1) {
+                let (old, c) = (b.count as f64, count as f64);
+                b.count = count;
+                b.rpm = update_mean(b.rpm, old, c, rpm);
+                b.power_watts = update_mean(b.power_watts, old, c, power);
+                b.torque_newtons = update_mean(b.torque_newtons, old, c, torque);
+            }
         } else {
             g.curve.push(EvCurveBin {
                 count: 1,
@@ -198,10 +200,11 @@ fn advance_owned(mut next: Value, slot: &mut Gears, f: &Value, dirty: &mut u16) 
         }
         *dirty |= 1u16 << g.gear;
     } else if power == 0.0 {
-        g.zero_output_samples += 1;
+        g.zero_output_samples = g.zero_output_samples.saturating_add(1);
         if g.positive_samples >= 90
             && rpm >= g.highest_rpm * 0.98
             && rpm >= g.reported_max_rpm * 0.85
+            && rpm <= g.reported_max_rpm * 1.03
         {
             if let Some(next_cut) = welford_step(&g.cutoff, rpm) {
                 g.cutoff = next_cut;

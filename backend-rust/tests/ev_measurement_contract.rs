@@ -284,3 +284,29 @@ fn ev_measurement_guards_welford_overflow_curve_mean_and_missing_gear_since() {
     assert_eq!(advance(&zero_max, &frame(400))["status"], "blocked");
     assert_eq!(advance(&json!(null), &frame(0)), json!(null));
 }
+
+#[test]
+fn ev_measurement_preserves_saturated_counts_and_filters_cutoff_above_gear_limit() {
+    let mut state = advance(&advance(&initial("3445"), &frame(0)), &frame(350));
+    let g = &mut state["gears"][0];
+    let max = g["reportedMaxRpm"].as_f64().unwrap();
+    g["positiveSamples"] = json!(usize::MAX);
+    g["zeroOutputSamples"] = json!(usize::MAX);
+    g["frontRatio"]["count"] = json!(usize::MAX);
+    g["curve"][0]["count"] = json!(usize::MAX);
+
+    let next = advance(&state, &frame(400));
+    let g = &next["gears"][0];
+    assert_eq!(g["positiveSamples"], json!(usize::MAX));
+    assert_eq!(g["curve"][0]["count"], json!(usize::MAX));
+    assert_eq!(g["frontRatio"], state["gears"][0]["frontRatio"]);
+    assert_eq!(g["rpmPerKmh"], state["gears"][0]["rpmPerKmh"]);
+
+    let mut cutoff = frame(450);
+    cutoff["PowerWatts"] = json!(0);
+    cutoff["EngineMaxRpm"] = json!(max * 1.015);
+    cutoff["CurrentEngineRpm"] = json!(max * 1.04);
+    let last = advance(&next, &cutoff);
+    assert_eq!(last["gears"][0]["zeroOutputSamples"], json!(usize::MAX));
+    assert_eq!(last["gears"][0]["cutoff"]["count"], json!(0));
+}
