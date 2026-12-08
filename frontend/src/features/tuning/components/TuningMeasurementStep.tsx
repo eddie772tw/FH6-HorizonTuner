@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useId } from 'react';
 import { captureSaveRequest } from '../captureDownload';
 import { useFileSave } from '../../../hooks/useFileSave';
 import { useSettings } from '../../../context/SettingsContext';
@@ -12,6 +12,7 @@ export function TuningMeasurementStep({ carId, enabled, offline = false }: { car
   const { save, isSaving } = useFileSave();
   const session = useTuneSession();
   const measurement = session.engineMeasurement;
+  const id = useId();
 
   useEffect(() => {
     session.engineMeasurement.ensureStarted(enabled);
@@ -28,11 +29,37 @@ export function TuningMeasurementStep({ carId, enabled, offline = false }: { car
     : measurement.phase === 'complete' ? 'ready'
       : ['timestamp-stalled', 'rpm-coverage-low', 'rpm-coverage-high', 'bins-insufficient'].includes(readiness?.guidance ?? '')
         ? readiness!.guidance : state.guidance;
+  const pendingSave = session.engine.pendingSave;
+  const blockedReason = offline
+    ? t('Offline selection does not supply live telemetry. Follow Data Out to collect new data.')
+    : !enabled
+      ? t('Enter valid weight, front weight percentage and power in Step 1 first.')
+      : undefined;
+  const saveReason = pendingSave ? t('Saving engine data…') : blockedReason ?? (!complete ? t(guidanceText[guidance]) : undefined);
+  const extraReason = pendingSave ? t('Saving engine data…') : blockedReason ?? (!canFinishExtra ? t(guidanceText[guidance]) : undefined);
+  const controlReason = pendingSave ? t('Saving engine data…') : blockedReason;
+  const exportReason = isSaving ? t('Saving...') : !measurement.sampleCount ? t('No capture data available to download') : undefined;
+  const renderAction = (
+    label: string,
+    variant: string,
+    disabledReason: string | undefined,
+    onClick: () => void,
+    { busy = false, describedBy }: { busy?: boolean; describedBy?: string } = {},
+  ) => (
+    <span className="d-inline-flex" title={disabledReason} style={disabledReason ? { cursor: 'not-allowed' } : undefined}>
+      <button type="button" className={`btn ${variant} d-inline-flex align-items-center gap-2`}
+        disabled={Boolean(disabledReason)} aria-busy={busy} aria-describedby={describedBy}
+        style={disabledReason ? { pointerEvents: 'none' } : undefined} onClick={onClick}>
+        {busy && <span className="spinner-border spinner-border-sm" aria-hidden="true" />}
+        <span>{label}</span>
+      </button>
+    </span>
+  );
 
   return (
-    <section className="glass-panel p-4" style={{ color: 'var(--text-primary)' }}>
-      <h3 className="fs-5">{t('Prepare engine data for gearing')}</h3>
-      <div role="status" aria-live="polite" className="mb-3" style={{ minHeight: '3rem' }}>
+    <section className="glass-panel p-4" aria-labelledby={`${id}-title`} style={{ color: 'var(--text-primary)' }}>
+      <h3 id={`${id}-title`} className="fs-5">{t('Prepare engine data for gearing')}</h3>
+      <div id={`${id}-status`} role="status" aria-live="polite" className="mb-3" style={{ minHeight: '3rem' }}>
         {offline ? t('Offline selection does not supply live telemetry. Follow Data Out to collect new data.') : !enabled ? t('Enter valid weight, front weight percentage and power in Step 1 first.') :
           canFinishExtra ? t('A usable result is retained. Continue driving to add data, or finish additional collection before calculating.') :
             measurement.phase === 'paused' ? t('Collection paused. Resume when you are ready to drive.') :
@@ -63,17 +90,12 @@ export function TuningMeasurementStep({ carId, enabled, offline = false }: { car
         {' · '}{t('Not a physical slip percentage')}
       </p>}
       <div className="d-flex gap-2 flex-wrap">
-        {measurement.phase === 'complete' && <button type="button" className="btn btn-outline-secondary" disabled={!complete || session.engine.pendingSave}
-          onClick={measurement.collectMore}>{t('Collect more without restarting')}</button>}
-        {!measurement.autoFinish && measurement.phase !== 'complete' && <button type="button" className="btn btn-outline-primary" disabled={!canFinishExtra || session.engine.pendingSave}
-          onClick={measurement.finishAdditional}>{t('Finish additional collection')}</button>}
-        {measurement.phase !== 'complete' && measurement.phase !== 'invalidated' && <button type="button" className="btn btn-outline-secondary" disabled={!enabled || session.engine.pendingSave}
-          onClick={measurement.pauseOrResume}>{t(measurement.phase === 'paused' ? 'Resume collection' : 'Pause collection')}</button>}
-        <button type="button" className="btn btn-outline-secondary" disabled={!enabled || session.engine.pendingSave} onClick={() => measurement.restart(enabled)}>{t('Restart collection')}</button>
-        <button type="button" className="btn btn-outline-secondary" disabled={!measurement.sampleCount || isSaving}
-          onClick={() => void save(captureSaveRequest(measurement.captureSnapshot(), 'engine-attempt.json'))}>{t('Export collected frames')}</button>
-        <button type="button" className="btn btn-primary" disabled={!complete || session.engine.pendingSave}
-          onClick={measurement.complete}>{t(session.engine.pendingSave ? 'Saving engine data…' : 'Save engine data & calculate')}</button>
+        {measurement.phase === 'complete' && renderAction(t('Collect more without restarting'), 'btn-outline-secondary', saveReason, measurement.collectMore, { describedBy: saveReason ? `${id}-status` : undefined })}
+        {!measurement.autoFinish && measurement.phase !== 'complete' && renderAction(t('Finish additional collection'), 'btn-outline-primary', extraReason, measurement.finishAdditional, { describedBy: extraReason ? `${id}-status` : undefined })}
+        {measurement.phase !== 'complete' && measurement.phase !== 'invalidated' && renderAction(t(measurement.phase === 'paused' ? 'Resume collection' : 'Pause collection'), 'btn-outline-secondary', controlReason, measurement.pauseOrResume, { describedBy: controlReason ? `${id}-status` : undefined })}
+        {renderAction(t('Restart collection'), 'btn-outline-secondary', controlReason, () => measurement.restart(enabled), { describedBy: controlReason ? `${id}-status` : undefined })}
+        {renderAction(t('Export collected frames'), 'btn-outline-secondary', exportReason, () => void save(captureSaveRequest(measurement.captureSnapshot(), 'engine-attempt.json')), { busy: isSaving })}
+        {renderAction(t(pendingSave ? 'Saving engine data…' : 'Save engine data & calculate'), 'btn-primary', saveReason, measurement.complete, { busy: pendingSave, describedBy: saveReason ? `${id}-status` : undefined })}
       </div>
     </section>
   );
