@@ -477,3 +477,102 @@ fn road_envelope_preferred_fd_overflow_torque_fallback_and_adjusted_closure() {
         assert!(out["actualSpeedKmh"].is_null());
     }
 }
+
+#[test]
+fn road_overflow_closure_and_hard_target_version_guard() {
+    use fh6_backend::tuning::{
+        aego_model::AegoModel,
+        gearing::{models, road},
+    };
+    let cap_car = TuningCarParams {
+        weight: Some(1400.0),
+        weight_distribution: Some(50.0),
+        drivetrain: Some("RWD".into()),
+        max_hp: Some(300.0),
+        max_torque: Some(400.0),
+        max_hp_rpm: Some(5000.0),
+        max_torque_rpm: Some(3500.0),
+        ..synthetic()
+    };
+    let huge_cap = GearingSecondaryCorrection {
+        simulated_top_speed: Some(1e306),
+        soft_max_speed: None,
+        drag_finish_speed_kmh: None,
+        drag_finish_speed_provenance: None,
+    };
+    let capped = models::solve(
+        AegoModel::RoadLaunchV3,
+        6,
+        &cap_car,
+        2.5e307,
+        Some(&huge_cap),
+    );
+    assert_eq!(capped.diagnostics["status"], "available");
+    assert!((capped.diagnostics["targetSpeedKmh"].as_f64().unwrap() - 200.0).abs() < 1e-9);
+
+    let heavy = TuningCarParams {
+        weight: Some(1e308),
+        max_torque: Some(1e308),
+        ..cap_car.clone()
+    };
+    let solved_mass = models::solve(AegoModel::RoadLaunchV3, 6, &heavy, 7500.0, None);
+    assert_eq!(solved_mass.diagnostics["status"], "available");
+    assert!(solved_mass.diagnostics["targetFirstTotalRatio"]
+        .as_f64()
+        .unwrap()
+        .is_finite());
+
+    let high_hp = TuningCarParams {
+        max_hp: Some(1e307),
+        max_torque: None,
+        max_torque_rpm: Some(1e305),
+        ..cap_car.clone()
+    };
+    let mut explicit_eq = high_hp.clone();
+    explicit_eq.max_torque = Some(702_150.0);
+    let hp_load = road_launch_diagnostics(&high_hp, 7500.0, 5000.0, 1e305, 0.0, &capped.gearing)
+        ["loadPriorTotalRatio"]
+        .as_f64()
+        .unwrap();
+    let eq_load =
+        road_launch_diagnostics(&explicit_eq, 7500.0, 5000.0, 1e305, 0.0, &capped.gearing)
+            ["loadPriorTotalRatio"]
+            .as_f64()
+            .unwrap();
+    assert!((hp_load - eq_load).abs() < 1e-9);
+
+    let extreme_rpm = TuningCarParams {
+        max_hp: Some(1e308),
+        max_hp_rpm: Some(1e307),
+        ..cap_car
+    };
+    let ext = models::solve(AegoModel::RoadLaunchV3, 6, &extreme_rpm, 1e307, None);
+    assert!(ext.diagnostics["targetTopTotalRatio"]
+        .as_f64()
+        .is_some_and(f64::is_finite));
+
+    for (k, v) in [
+        ("modelVersion", json!("aego-rally-joint/v1")),
+        ("status", json!("unavailable")),
+    ] {
+        let mut tampered = capped.diagnostics.clone();
+        tampered[k] = v;
+        assert!(
+            !road::respects_hard_targets(&capped.gearing, &tampered),
+            "{k}"
+        );
+    }
+    let mut speed_ovf = capped.diagnostics.clone();
+    speed_ovf["referenceRpm"] = json!(1e308);
+    speed_ovf["tireRadiusM"] = json!(1e10);
+    assert!(!road::respects_hard_targets(&capped.gearing, &speed_ovf));
+    assert_eq!(
+        road::adjusted_diagnostics(&capped.gearing, &json!(null))["status"],
+        "unavailable"
+    );
+    let mut stale = capped.diagnostics.clone();
+    stale["reason"] = json!("stale-reason");
+    let refreshed = road::adjusted_diagnostics(&capped.gearing, &stale);
+    assert_eq!(refreshed["status"], "available");
+    assert!(refreshed["reason"].is_null());
+}
