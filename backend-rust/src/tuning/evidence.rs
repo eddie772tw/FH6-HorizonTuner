@@ -100,9 +100,8 @@ pub fn qualify(raw: &EvidenceRequest) -> Result<QualifiedEvidence, String> {
             {
                 return Err("Capture provenance does not match its observation".into());
             }
-            let summary = measurement::analyze(
-                &json!({"observationId":id,"carId":car,"capture":capture,"expected":expected}),
-            );
+            // [PERF] Borrow capture/expected directly instead of deep-cloning up to 30k samples.
+            let summary = measurement::analyze_parts(id, car, capture, expected);
             if summary["status"] != "ready" {
                 return Err("Capture has no qualified measured engine evidence".into());
             }
@@ -436,7 +435,7 @@ impl EvidenceService {
         Ok(proof)
     }
     fn replay_engine(&self, observation_id: &str) -> ApiResult<QualifiedEvidence> {
-        let raw = self.store.get_read_only(
+        let mut raw = self.store.get_read_only(
             observation_id,
             Some("engine-observation"),
             Some("engine-observations"),
@@ -449,9 +448,10 @@ impl EvidenceService {
                 "Saved ICE raw observation metadata mismatch",
             ));
         }
+        let obj = raw.as_object_mut().unwrap();
         qualify(&EvidenceRequest::EngineCapture {
-            observation: raw["observation"].clone(),
-            capture: raw["capture"].clone(),
+            observation: obj.remove("observation").unwrap_or(Value::Null),
+            capture: obj.remove("capture").unwrap_or(Value::Null),
         })
         .map_err(|e| ApiError::invalid(&e))
     }

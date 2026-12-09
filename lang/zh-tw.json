@@ -2747,5 +2747,10 @@
   "{count} / {required} required sample bands": "{count} / {required} 個必要取樣區間",
   "Saved engine observations ({count})": "已保存引擎觀測（{count}）",
   "Peak power {powerRpm} RPM / Peak torque {torqueRpm} RPM": "峰值馬力 {powerRpm} RPM／峰值扭力 {torqueRpm} RPM",
+  "Gear {gear} · Ratio if shown": "第 {gear} 檔 · 齒比（若遊戲有顯示）",
+  "Gear {gear} · Ratio adjustable in game": "第 {gear} 檔 · 遊戲中可調整此檔齒比",
+  "Class": "級別",
+  "Collected frames: {count} / {max} · {phase}": "已收集影格：{count} / {max} · {phase}",
+  "Gear Ratios": "各檔齒比",
   "Chassis & Tires": "底盤與輪胎"
 }
