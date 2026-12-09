@@ -158,3 +158,9 @@
 **學習 (Learning):** `storage::safe_path(base, relative)` 的包含性檢驗（`starts_with(&canonical_base)`）假設 `base` 本身是受信任的真實目錄；若 `base`（例如 Portable 模式 `<root>/auto-tune`）可預先被取代為 Junction 或 Symlink，`canonicalize()` 反而會將目標導向外部目錄並通過 `starts_with` 檢查。此外，傳遞自由字串給子程序 CLI 解析器時，輸入層過濾與 `--opt=value` 單參數綁定必須同時並用。
 **預防 (Prevention):** 在 `auto_tune.rs` 先檢查 `fs::symlink_metadata(dir)` 拒絕任何符號連結／Junction 與非預期檔案類型再調用 `storage::safe_path`，對所有產物讀取統一使用 `.take(max + 1)` 的 `read_bounded`（`latest.png` 16 MiB、`state.json` 2 MiB、`worker.stderr` 64 KiB）消除 TOCTOU 與 OOM，對雙路徑請求統一拒收控制字元與前導 `-` 並以 `--expected-car-name={trimmed}` 傳參，所有新增錯誤回傳靜態通用訊息並以 `auto_tune_security.rs` 補齊回歸驗證。
 **署名:** Sentinel as Antigravity
+
+## 2026-12-07 - Storage SafePath 與 ConfigService 目錄列舉之 Symlink/Junction 逃逸防禦 (CWE-59 / CWE-22)
+**漏洞/脆弱點 (Vulnerability):** `backend-rust/src/storage.rs::safe_path` 僅在目標路徑或中間片段呼叫 `canonicalize()` 存在且為 symlink 時進行檢查，卻假設 `base` 目錄本身非 symlink/NTFS junction，亦未檢查檔案系統錯誤與懸空符號連結 (dangling symlink)；同時 `backend-rust/src/config_service.rs::json_files` 使用 `is_file()` 會跟隨 `.json` 符號連結與父目錄 junction，使 `ConfigService` 子目錄若被預先替換為 junction 時可透過 `/api/tunings` 或 `/api/drag/sessions` 讀寫目錄外任意 `.json` 檔案。
+**學習 (Learning):** 跨平台路徑沙盒不可只驗證「相對於 `base` 的尾端解析結果」：`base` 本身（如 `tunings/`、`sessions/`、`lang/`）必須以 `fs::symlink_metadata` 驗證為真實非符號連結目錄，且對 `safe_path` 逐段走訪的既有節點（包含 dangling symlink 與非目錄的中間檔名片段）皆須使用 `symlink_metadata` 明確拒絕為 `400 Invalid path`。此外，`storage::initialize` 支援資料根目錄本身為合法連結時，應對 `root.join("lang")` 傳入 `safe_path` 而非對 `root` 檢查。
+**預防 (Prevention):** 所有存取可寫子目錄與列舉目錄內容的 Rust 模組應一律同時以 `fs::symlink_metadata` 驗證基底目錄與子項目，禁止透過 `Path::is_dir()` / `Path::is_file()` / `Path::exists()` 隱式穿透符號連結或 NTFS Junction。
+**署名:** Sentinel as Antigravity

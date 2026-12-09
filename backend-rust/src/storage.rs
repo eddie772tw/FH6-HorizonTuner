@@ -46,12 +46,17 @@ pub fn safe_path(base: &Path, relative: &str) -> ApiResult<PathBuf> {
     {
         return Err(ApiError::new(400, "Invalid path"));
     }
+    // Reject symlinks/junctions at the containment root itself (CWE-59 / CWE-22).
+    let base_meta = fs::symlink_metadata(base).map_err(|_| ApiError::new(400, "Invalid path"))?;
+    if base_meta.file_type().is_symlink() || !base_meta.is_dir() {
+        return Err(ApiError::new(400, "Invalid path"));
+    }
     let base = base.canonicalize()?;
     let mut directory = base.clone();
-    let mut components = path.components();
+    let mut components = path.components().peekable();
     while let Some(component) = components.next() {
-        // Resolve an enumerated entry, never a user-composed path. In particular,
-        // a dangling symlink must be rejected, not treated as a new file.
+        // Resolve an enumerated entry, never a user-composed path. Any symlink/junction
+        // (including dangling) must be rejected, not followed or treated as a new file.
         let mut found = None;
         for entry in fs::read_dir(&directory)? {
             let entry = entry?;
@@ -61,6 +66,11 @@ pub fn safe_path(base: &Path, relative: &str) -> ApiResult<PathBuf> {
             }
         }
         if let Some(entry) = found {
+            let meta =
+                fs::symlink_metadata(&entry).map_err(|_| ApiError::new(400, "Invalid path"))?;
+            if meta.file_type().is_symlink() || (components.peek().is_some() && !meta.is_dir()) {
+                return Err(ApiError::new(400, "Invalid path"));
+            }
             let resolved = entry.canonicalize()?;
             if !resolved.starts_with(&base) {
                 return Err(ApiError::new(400, "Invalid path"));
@@ -140,8 +150,8 @@ pub fn initialize(root: &Path) -> ApiResult<()> {
         fs::create_dir_all(root.join(directory))?;
     }
     for (name, bytes) in crate::assets::EMBEDDED {
-        if name.starts_with("lang/") {
-            let path = safe_path(root, name)?;
+        if let Some(file) = name.strip_prefix("lang/") {
+            let path = safe_path(&root.join("lang"), file)?;
             if !path.exists() {
                 fs::write(path, bytes)?;
             }
