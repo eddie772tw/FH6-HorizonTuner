@@ -46,6 +46,7 @@ function setupDOMMock() {
                 setTransform: () => {},
                 fillRect: () => {},
                 stroke: () => {},
+                setLineDash: () => {},
                 beginPath: () => {},
                 moveTo: () => {},
                 lineTo: () => {},
@@ -177,6 +178,7 @@ describe('TelemetryCardsManager Lifecycle & DOM Interaction', () => {
             temp_fl: 180,
             slip_fl: 0.15,
             slip_angle_fl: 0.05,
+            TireCombinedSlip: [-1.08],
             throttle: 0.8,
             brake: 0.2,
             rpm: 6500,
@@ -204,6 +206,9 @@ describe('TelemetryCardsManager Lifecycle & DOM Interaction', () => {
         // LON G: abs(9.81/9.81) = 1.00
         const lonG = document.getElementById('tcLonG')?.textContent;
         expect(lonG).toBe('1.00');
+
+        expect(document.getElementById('tcTireCombinedFL')?.textContent).toBe('1.08');
+        expect(document.getElementById('tcTireAngFL')?.textContent).toBe('0.05');
 
         // Suspension FL travel: 0.75
         const suspFL = document.getElementById('tcSuspTextFL')?.textContent;

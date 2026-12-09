@@ -1567,6 +1567,11 @@
 - Companion 的 USB 反向轉發指向獨立的 loopback listener。停用時中斷其 WebSocket，桌面／HUD 遙測保有自己的生命週期。LAN 配對憑證保留，待用 QR 與指令清除。雙通道測試涵蓋關閉 USB 之後桌面仍回應。
 - 採用 `halfmoon-design-system`、`modular-refactoring`、`pr-author-maintainer`。視覺與實機驗收邊界見 [開發人員選項視覺審查](../docs/visual-review/developer-options/README.md)。
 
+## 2026-11-29 / 輪胎雷達的徑向刻度
+
+- FH6 封包的 TireCombinedSlip 提供每輪標準化合成滑移，其絕對值超過 1.0 即為抓地力警示門檻。桌面及 HUD 依此決定半徑與標記；橫向、縱向滑移提供方向。舊資料缺少合成欄位時，以 ≈ 標出估算。滑移角讀值與趨勢保留正規化數值。[Forza Data Out](https://support.forza.net/hc/en-us/articles/51744149102611-Forza-Horizon-6-Data-Out-Documentation)
+- 放大 0.8–1.2 區間並比較淺色、深色及灰階後，修正窄版負數截斷、淺色格線對比與越界標記的輪廓。Chromium 以合成封包驗證；整合至 main 的 9df8018f 後，前端 1777 passed。提交前對照圖與邊界案例見[視覺審查](../docs/frontend/assets/tire-radar-review/visual-review.pdf)。
+- 使用技能為 `halfmoon-design-system`、`huge-component-refactoring`。
 ## 2026-11-29 / 引擎搜尋提早結束與商店繁簡 OCR（Codex as Codex）
 
 - 使用者回報已找到節氣門仍遍歷，引擎返回後因heading=`升级商店`遭「尚未返回升級商店」拒絕。通用路徑原本只記錄NA候選，必須掃完整個分類才回傳；快速路徑亦會多移動至底部核對模板。
