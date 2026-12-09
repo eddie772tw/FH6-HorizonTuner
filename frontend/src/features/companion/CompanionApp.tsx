@@ -119,7 +119,7 @@ export default function CompanionApp({ themeGeneration }: { themeGeneration?: st
       {(error || (noticeVisible && notice)) && <div className={`companion-message ${error ? 'is-error' : 'is-success is-toast'}`} role={error ? 'alert' : 'status'}>{error || notice}</div>}
       {!nativeAvailable && <nav className="companion-tabs workspace-tabs nav" aria-label={t("Companion sections")}>
         {(['telemetry', 'tuning', 'connection'] as const).map((item) => (
-          <button key={item} className={`nav-link ${tab === item ? 'active' : ''}`} onClick={() => setTab(item)} type="button" aria-label={item === 'connection' ? `${t('Connection')}, ${t(connectionStatus.accessibleLabel)}` : undefined}>
+          <button key={item} className={`nav-link ${tab === item ? 'active' : ''}`} aria-current={tab === item ? 'page' : undefined} onClick={() => setTab(item)} type="button" aria-label={item === 'connection' ? `${t('Connection')}, ${t(connectionStatus.accessibleLabel)}` : undefined}>
             {item === 'telemetry' ? t('Telemetry') : item === 'tuning' ? t('Tuning') : <>
               {t('Connection')} <span className={`companion-status-dot is-${connectionStatus.color}`} aria-hidden="true" />
             </>}
@@ -152,7 +152,7 @@ export default function CompanionApp({ themeGeneration }: { themeGeneration?: st
                     </label>
                   </div>
                   <div className="companion-connection-actions">
-                    <button className="btn btn-primary" type="button" disabled={nativeStatus.state === 'LOADING'} onClick={() => window.HorizonTunerCompanion?.connect(host.trim(), port)}>{nativeStatus.state === 'ERROR' ? t('Retry USB connection') : t('Connect over USB')}</button>
+                    <button className="btn btn-primary" type="button" disabled={nativeStatus.state === 'LOADING'} aria-busy={nativeStatus.state === 'LOADING'} onClick={() => window.HorizonTunerCompanion?.connect(host.trim(), port)}>{nativeStatus.state === 'LOADING' && <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />}{nativeStatus.state === 'ERROR' ? t('Retry USB connection') : t('Connect over USB')}</button>
                     <button className="btn btn-outline-secondary" type="button" disabled={nativeStatus.state === 'DISCONNECTED'} onClick={() => window.HorizonTunerCompanion?.disconnect()}>{t('Disconnect')}</button>
                   </div>
                 </> : <>
@@ -160,7 +160,7 @@ export default function CompanionApp({ themeGeneration }: { themeGeneration?: st
                     <button className="btn btn-primary companion-scan-button" type="button" disabled={!window.HorizonTunerCompanion?.scanLanQr} onClick={() => window.HorizonTunerCompanion?.scanLanQr?.()}>{t('Scan pairing QR')}</button>
                     <p>{t('Scan the pairing QR code shown in the desktop app to connect over your local network.')}</p>
                     <div className="companion-connection-actions">
-                      <button className="btn btn-primary" type="button" disabled={nativeStatus.state === 'LOADING' || !nativeStatus.paired || !window.HorizonTunerCompanion?.connectLan} onClick={() => window.HorizonTunerCompanion?.connectLan?.()}>{nativeStatus.state === 'ERROR' ? t('Reconnect LAN') : t('Connect over LAN')}</button>
+                      <button className="btn btn-primary" type="button" disabled={nativeStatus.state === 'LOADING' || !nativeStatus.paired || !window.HorizonTunerCompanion?.connectLan} aria-busy={nativeStatus.state === 'LOADING'} onClick={() => window.HorizonTunerCompanion?.connectLan?.()}>{nativeStatus.state === 'LOADING' && <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />}{nativeStatus.state === 'ERROR' ? t('Reconnect LAN') : t('Connect over LAN')}</button>
                       <button className="btn btn-outline-secondary" type="button" disabled={nativeStatus.state === 'DISCONNECTED'} onClick={() => window.HorizonTunerCompanion?.disconnect()}>{t('Disconnect')}</button>
                     </div>
                   </div>

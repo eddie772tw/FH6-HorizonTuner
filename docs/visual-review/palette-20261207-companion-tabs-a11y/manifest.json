@@ -1,0 +1,200 @@
+{
+  "captureDate": "2026-12-07",
+  "browser": "158.0.8127.36",
+  "components": [
+    "frontend/src/features/companion/CompanionTelemetry.tsx",
+    "frontend/src/features/companion/CompanionApp.tsx",
+    "frontend/src/features/companion/companion.css"
+  ],
+  "mockedBackend": true,
+  "telemetryViewStubbed": true,
+  "telemetryViewStubReason": "Companion AppProviders intentionally omits CarParamsProvider while TelemetryView calls useCarParams(); stubbing only TelemetryView renders unmodified CompanionApp and CompanionTelemetry.",
+  "cases": [
+    {
+      "name": "default-light-en-us-1280-telemetry-tabs.png",
+      "core": "default",
+      "mode": "light",
+      "language": "en-us",
+      "width": 1280,
+      "height": 720,
+      "scenario": "telemetry-tabs",
+      "innerWidth": 1280,
+      "docScrollWidth": 1280,
+      "horizontalOverflow": false,
+      "navAriaCurrent": [
+        "page",
+        null,
+        null
+      ],
+      "tabIndices": [
+        -1,
+        0,
+        -1,
+        -1,
+        -1
+      ],
+      "activeTabId": "_r_0_-tab-traces",
+      "panelLabelledBy": "_r_0_-tab-traces",
+      "hasLoadingSpinner": false,
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4195/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4195/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)"
+      ]
+    },
+    {
+      "name": "default-dark-zh-tw-320-telemetry-tabs.png",
+      "core": "default",
+      "mode": "dark",
+      "language": "zh-tw",
+      "width": 320,
+      "height": 800,
+      "scenario": "telemetry-tabs",
+      "innerWidth": 320,
+      "docScrollWidth": 320,
+      "horizontalOverflow": false,
+      "navAriaCurrent": [
+        "page",
+        null,
+        null
+      ],
+      "tabIndices": [
+        -1,
+        -1,
+        0,
+        -1,
+        -1
+      ],
+      "activeTabId": "_r_0_-tab-dynamics",
+      "panelLabelledBy": "_r_0_-tab-dynamics",
+      "hasLoadingSpinner": false,
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4195/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4195/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)"
+      ]
+    },
+    {
+      "name": "default-light-en-us-1280-connection-error.png",
+      "core": "default",
+      "mode": "light",
+      "language": "en-us",
+      "width": 1280,
+      "height": 720,
+      "scenario": "connection-error-lan",
+      "innerWidth": 1280,
+      "docScrollWidth": 1280,
+      "horizontalOverflow": false,
+      "navAriaCurrent": [
+        null,
+        null,
+        "page"
+      ],
+      "tabIndices": [],
+      "activeTabId": "",
+      "panelLabelledBy": null,
+      "hasLoadingSpinner": false,
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4195/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4195/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)"
+      ]
+    },
+    {
+      "name": "swiss-light-zh-tw-1280-connection-loading.png",
+      "core": "swiss",
+      "mode": "light",
+      "language": "zh-tw",
+      "width": 1280,
+      "height": 720,
+      "scenario": "connection-loading-usb",
+      "innerWidth": 1280,
+      "docScrollWidth": 1280,
+      "horizontalOverflow": false,
+      "navAriaCurrent": [
+        null,
+        null,
+        "page"
+      ],
+      "tabIndices": [],
+      "activeTabId": "",
+      "panelLabelledBy": null,
+      "hasLoadingSpinner": true,
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4195/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4195/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)"
+      ]
+    },
+    {
+      "name": "swiss-dark-ja-jp-1280-connection-error.png",
+      "core": "swiss",
+      "mode": "dark",
+      "language": "ja-jp",
+      "width": 1280,
+      "height": 720,
+      "scenario": "connection-error-lan",
+      "innerWidth": 1280,
+      "docScrollWidth": 1280,
+      "horizontalOverflow": false,
+      "navAriaCurrent": [
+        null,
+        null,
+        "page"
+      ],
+      "tabIndices": [],
+      "activeTabId": "",
+      "panelLabelledBy": null,
+      "hasLoadingSpinner": false,
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4195/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4195/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)"
+      ]
+    },
+    {
+      "name": "rhine-lab-light-ja-jp-1280-telemetry-tabs.png",
+      "core": "rhine-lab",
+      "mode": "light",
+      "language": "ja-jp",
+      "width": 1280,
+      "height": 720,
+      "scenario": "telemetry-tabs",
+      "innerWidth": 1280,
+      "docScrollWidth": 1280,
+      "horizontalOverflow": false,
+      "navAriaCurrent": [
+        "page",
+        null,
+        null
+      ],
+      "tabIndices": [
+        -1,
+        -1,
+        -1,
+        0,
+        -1
+      ],
+      "activeTabId": "_r_0_-tab-tires",
+      "panelLabelledBy": "_r_0_-tab-tires",
+      "hasLoadingSpinner": false,
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4195/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4195/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)"
+      ]
+    },
+    {
+      "name": "rhine-lab-dark-en-us-1280-connection-loading.png",
+      "core": "rhine-lab",
+      "mode": "dark",
+      "language": "en-us",
+      "width": 1280,
+      "height": 720,
+      "scenario": "connection-loading-lan",
+      "innerWidth": 1280,
+      "docScrollWidth": 1280,
+      "horizontalOverflow": false,
+      "navAriaCurrent": [
+        null,
+        null,
+        "page"
+      ],
+      "tabIndices": [],
+      "activeTabId": "",
+      "panelLabelledBy": null,
+      "hasLoadingSpinner": true,
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4195/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4195/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)"
+      ]
+    }
+  ]
+}
