@@ -1,4 +1,13 @@
 {
+  "Confirm the current car and game values above before starting.": "開始前請先確認目前車輛與上方遊戲數值。",
+  "Create baseline A or select a saved Road workflow first.": "請先建立基準 A 或選擇已保存的 Road 工作階段。",
+  "Enter a Road event name to create baseline A.": "請輸入 Road 賽事名稱以建立基準 A。",
+  "Saving changes…": "正在儲存變更…",
+  "Select a setup to test before starting.": "開始前請先選擇要測試的設定。",
+  "The last change could not be saved. Review the current values and retry.": "無法儲存上次變更。請檢查目前數值並重試。",
+  "ready": "就緒",
+  "confirmed": "已確認",
+  "calculated": "計算值",
   "Center tachometer": "中央轉速錶",
   "Altezza dial layout": "Altezza 儀表配置",
   "Center tachometer · left speedometer": "中央轉速錶・左側速度錶",
