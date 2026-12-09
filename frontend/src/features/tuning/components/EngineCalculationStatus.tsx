@@ -5,7 +5,7 @@ import { guidanceText } from '../measurementGuidance';
 /** Archive readability, analysis readiness and solver feasibility are separate states. */
 export function EngineCalculationStatus({ calculation, gearing, hasObservation, t }: {
   calculation: EngineCalculationSummary | null; gearing: GearingResult | null;
-  hasObservation: boolean; t: (key: string) => string;
+  hasObservation: boolean; t: (key: string, params?: Record<string, string | number>) => string;
 }) {
   return <div role="status" aria-live="polite" className="small text-body-secondary" style={{ minHeight: '3rem' }}>
     {hasObservation && calculation?.status !== 'ready'
@@ -15,6 +15,9 @@ export function EngineCalculationStatus({ calculation, gearing, hasObservation, 
           {t(guidanceText[calculation.reason])}</>
       : gearing?.unsupported ? t(gearing.unsupportedReason ?? 'Engine analysis is ready, but the gearing model has no feasible result. Review Step 3.')
         : calculation?.status === 'ready' ? <>{t('Calculation uses supported moving-sweep bin averages, not instantaneous launch peaks.')}{' '}
-          {Math.round(calculation.peakPower!.rpm)} RPM / {Math.round(calculation.peakTorque!.rpm)} RPM</> : null}
+          {t('Peak power {powerRpm} RPM / Peak torque {torqueRpm} RPM', {
+            powerRpm: Math.round(calculation.peakPower!.rpm),
+            torqueRpm: Math.round(calculation.peakTorque!.rpm),
+          })}</> : null}
   </div>;
 }

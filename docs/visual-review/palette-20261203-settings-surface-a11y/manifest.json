@@ -1,0 +1,126 @@
+{
+  "date": "2026-12-03",
+  "browser": "151.0.7922.34",
+  "viewport": "1280x720 and 320x800",
+  "reducedMotion": "reduce",
+  "dpr": 1,
+  "source": "frontend/dist via vite preview + mock /api/* settings/discord/storage routes + real lang/*.json dictionaries",
+  "cases": [
+    {
+      "core": "default",
+      "mode": "light",
+      "language": "en-us",
+      "width": 1280,
+      "height": 720,
+      "files": [
+        "default-light-en-us-1280-settings-top.png",
+        "default-light-en-us-1280-settings-bottom.png"
+      ],
+      "checks": {
+        "describedOk": true,
+        "hasLegacyWarning": false,
+        "hasEmphasisEndpoint": true,
+        "legacyEndpointCode": false,
+        "docOverflowX": false,
+        "bodyOverflowX": false
+      },
+      "errors": []
+    },
+    {
+      "core": "default",
+      "mode": "dark",
+      "language": "zh-tw",
+      "width": 320,
+      "height": 800,
+      "files": [
+        "default-dark-zh-tw-320-settings-top.png",
+        "default-dark-zh-tw-320-settings-bottom.png"
+      ],
+      "checks": {
+        "describedOk": true,
+        "hasLegacyWarning": false,
+        "hasEmphasisEndpoint": true,
+        "legacyEndpointCode": false,
+        "docOverflowX": false,
+        "bodyOverflowX": false
+      },
+      "errors": []
+    },
+    {
+      "core": "swiss",
+      "mode": "light",
+      "language": "zh-tw",
+      "width": 1280,
+      "height": 720,
+      "files": [
+        "swiss-light-zh-tw-1280-settings-bottom.png"
+      ],
+      "checks": {
+        "describedOk": true,
+        "hasLegacyWarning": false,
+        "hasEmphasisEndpoint": true,
+        "legacyEndpointCode": false,
+        "docOverflowX": false,
+        "bodyOverflowX": false
+      },
+      "errors": []
+    },
+    {
+      "core": "swiss",
+      "mode": "dark",
+      "language": "ja-jp",
+      "width": 1280,
+      "height": 720,
+      "files": [
+        "swiss-dark-ja-jp-1280-settings-bottom.png"
+      ],
+      "checks": {
+        "describedOk": true,
+        "hasLegacyWarning": false,
+        "hasEmphasisEndpoint": true,
+        "legacyEndpointCode": false,
+        "docOverflowX": false,
+        "bodyOverflowX": false
+      },
+      "errors": []
+    },
+    {
+      "core": "rhine-lab",
+      "mode": "light",
+      "language": "ja-jp",
+      "width": 1280,
+      "height": 720,
+      "files": [
+        "rhine-lab-light-ja-jp-1280-settings-bottom.png"
+      ],
+      "checks": {
+        "describedOk": true,
+        "hasLegacyWarning": false,
+        "hasEmphasisEndpoint": true,
+        "legacyEndpointCode": false,
+        "docOverflowX": false,
+        "bodyOverflowX": false
+      },
+      "errors": []
+    },
+    {
+      "core": "rhine-lab",
+      "mode": "dark",
+      "language": "en-us",
+      "width": 1280,
+      "height": 720,
+      "files": [
+        "rhine-lab-dark-en-us-1280-settings-bottom.png"
+      ],
+      "checks": {
+        "describedOk": true,
+        "hasLegacyWarning": false,
+        "hasEmphasisEndpoint": true,
+        "legacyEndpointCode": false,
+        "docOverflowX": false,
+        "bodyOverflowX": false
+      },
+      "errors": []
+    }
+  ]
+}

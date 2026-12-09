@@ -27,7 +27,36 @@ window.HUD_ANIM_CONFIG = {
         return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
     }
 
+    function onMessage(event) {
+        var payload = event.data;
+        if (payload && typeof payload === 'object') HUDCore.handleMessage(payload.type, payload);
+    }
+
+    function disposeStyle() {
+        var style = activeStyle;
+        activeStyle = cachedContainer = null;
+        window.removeEventListener('message', onMessage);
+        window.removeEventListener('pagehide', onPageHide);
+        if (style && style.onDestroy) style.onDestroy();
+    }
+
+    function onPageHide(event) {
+        if (!event.persisted) disposeStyle();
+    }
+
     var HUDCore = {
+        // Coordinator frames retain the raw packet. Partial display-only updates may omit gear.
+        gearLabel: function (data, previous) {
+            var raw = data.sourceTelemetry;
+            if (!raw && data.gear === undefined && data.Gear === undefined) return previous;
+            var gear = raw ? raw.Gear : (data.gear !== undefined ? data.gear : data.Gear);
+            if (gear === 'R' || gear === 'N') return gear;
+            if (typeof gear === 'string' && /^(?:[0-9]|10|11)$/.test(gear)) gear = Number(gear);
+            if (gear === 0) return 'R';
+            if (gear === 11) return 'N';
+            return Number.isInteger(gear) && gear >= 1 && gear <= 10 ? String(gear) : '—';
+        },
+
         // The shared frame preserves Forza's raw Fahrenheit contract, including cold tires.
         getAverageTireTemperatureC: function (data) {
             if (!data) return null;
@@ -54,6 +83,7 @@ window.HUD_ANIM_CONFIG = {
          *   - onFrame: function(data, payload)
          *   - onElementsChange: function(elements)
          *   - onMedia: function(mediaSnapshot)
+         *   - onDestroy: function()
          *   - onAnimate: function()
          *   - onScale: function(scale)
          */
@@ -85,13 +115,8 @@ window.HUD_ANIM_CONFIG = {
             cachedContainer = activeStyle.containerId ? document.getElementById(activeStyle.containerId) : null;
 
             // Bind Window Message Listener for Iframe Host Communication
-            window.addEventListener('message', function (e) {
-                var payload = (e.data && typeof e.data === 'object') ? e.data : {};
-                var type = payload.type;
-                if (!type) return;
-
-                HUDCore.handleMessage(type, payload);
-            });
+            window.addEventListener('message', onMessage);
+            window.addEventListener('pagehide', onPageHide);
 
             console.log('[HUDCore] Activated HUD style:', id);
         },
@@ -272,7 +297,7 @@ window.HUD_ANIM_CONFIG = {
                 }
 
                 case 'hud:destroy': {
-                    console.log('[HUDCore] Destroying HUD frame resources...');
+                    disposeStyle();
                     if (window.TelemetryCardsManager && window.TelemetryCardsManager.destroy) {
                         window.TelemetryCardsManager.destroy();
                     }

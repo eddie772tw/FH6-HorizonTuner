@@ -102,6 +102,8 @@ pub struct RaceRecorder {
     last_pos_now: Option<f64>,
 }
 impl RaceRecorder {
+    /// Hard cap per session against unauthenticated UDP floods.
+    pub const MAX_SAMPLES: usize = 200_000;
     pub fn new(config: RaceRecorderConfig) -> Self {
         Self::new_with_context(config, Value::Object(Map::new()), Value::Object(Map::new()))
     }
@@ -114,6 +116,10 @@ impl RaceRecorder {
         c.automatic = true;
         if c.max_samples == 0 {
             c.max_samples = 50_000
+        }
+        c.max_samples = c.max_samples.min(Self::MAX_SAMPLES);
+        if !c.downsample_interval_ms.is_finite() || c.downsample_interval_ms < 0.0 {
+            c.downsample_interval_ms = 0.0;
         }
         if let Some(enabled) = settings["race_recording"].as_bool() {
             c.race_recording = enabled;
@@ -155,11 +161,20 @@ impl RaceRecorder {
             if let Some(v) = m.get("race_recording").and_then(Value::as_bool) {
                 self.config.race_recording = v
             }
-            if let Some(v) = m.get("max_samples").and_then(Value::as_u64) {
-                self.config.max_samples = v as usize
+            if let Some(v) = m
+                .get("max_samples")
+                .and_then(Value::as_u64)
+                .filter(|&v| v > 0)
+            {
+                self.config.max_samples = usize::try_from(v)
+                    .unwrap_or(Self::MAX_SAMPLES)
+                    .min(Self::MAX_SAMPLES);
             }
             if let Some(v) = m.get("downsample_interval").and_then(Value::as_f64) {
-                self.config.downsample_interval_ms = v * 1000.0
+                let ms = v * 1000.0;
+                if ms.is_finite() && ms >= 0.0 {
+                    self.config.downsample_interval_ms = ms;
+                }
             }
         }
     }
@@ -594,8 +609,14 @@ impl RaceRecorder {
                 if self.awaiting_since.is_none() {
                     self.awaiting_since = Some(now)
                 }
-                if self.first_timestamp.is_some()
-                    && self.sample_timestamp.map(|x| ts > x).unwrap_or(true)
+                // Enforce sample-limit and downsample interval on skipped frames.
+                if self.status.total_count >= self.config.max_samples {
+                    self.save_latest_and_clear("sample-limit");
+                } else if self.first_timestamp.is_some()
+                    && self
+                        .sample_timestamp
+                        .map(|x| ts > x && ts - x >= self.config.downsample_interval_ms)
+                        .unwrap_or(true)
                 {
                     self.append(data, ts)
                 }
@@ -707,6 +728,9 @@ impl RaceRecorder {
         })
     }
     fn append(&mut self, data: &Value, ts: f64) {
+        if self.status.total_count >= self.config.max_samples {
+            return;
+        }
         let Some(id) = self.status.current_session_id.clone() else {
             return;
         };

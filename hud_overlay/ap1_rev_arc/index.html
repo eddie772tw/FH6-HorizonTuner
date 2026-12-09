@@ -341,7 +341,7 @@
                 onFrame: function(data, payload) {
                     if (destroyed) return;
                     data = data || {};
-                    signal.receive(data, payload, performance.now());
+                    if (!signal.receive(data, payload, performance.now())) return;
                     var next = signal.snapshot(performance.now());
                     if (isSweeping && (next.live || next.status === 'WAITING FOR DATA')) return;
                     stopSweep();

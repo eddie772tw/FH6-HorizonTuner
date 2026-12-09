@@ -68,6 +68,7 @@ HUDCore.init(id);
 | `onAudio(data)` | `function` | **[選填]** 收到 Overlay WebSocket 的 `hud:audio` 狀態時呼叫。`data` 包含 `spectrum`（32 段頻帶，HUD 端應 clamp 至 0~1）、`vu_left`、`vu_right`、`has_audio` 與 `success`。適合製作音訊視覺化；不要在此 hook 內直接進行完整重繪。 |
 | `onMedia(data)` | `function` | **[選填]** 收到 Overlay WebSocket 的 `hud:media` 狀態時呼叫。`data` 包含 `title`、`artist`、`status`、`has_media` 與 `success`。適合更新電台／歌曲文字或媒體狀態燈。 |
 | `onAnimate()` | `function` | 當玩家點擊 **Launch HUD Overlay**、刷新或啟動時呼叫。應在內部觸發該儀表專屬的 Sweep 掃表動畫。 |
+| `onDestroy()` | `function` | 收到 `hud:destroy` 或文件卸載時，取消樣式持有的動畫幀、計時器與事件監聽器。 |
 | `onScale(scale)` | `function` | **[可選]** 當玩家調整 HUD 縮放比例時呼叫。`scale` 為最終計算出的 `zoom` 數值；若 HUD 只需要標準容器縮放，可省略此 hook，`HUDCore` 會直接套用至 `containerId`。 |
 
 ### 動態 CSS 變數支援 (Injected CSS Variables)

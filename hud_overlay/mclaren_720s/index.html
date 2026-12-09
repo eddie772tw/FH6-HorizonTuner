@@ -63,7 +63,7 @@
                 speedKmh: 0,
                 rpm: 0,
                 maxRpm: 8500,
-                gear: 'N'
+                gear: '—'
             };
 
             // Keep accepted live readings separate from temporary display-check values.
@@ -85,14 +85,6 @@
             }
             window.addEventListener('message', onLifecycleMessage);
             window.addEventListener('pagehide', destroy);
-
-            function formatGear(g) {
-                if (g === 0 || g === 'R') return 'R';
-                if (g === 11 || g === 'N') return 'N';
-                var n = Number(g);
-                if (Number.isInteger(n) && n >= 1 && n <= 10) return String(n);
-                return 'N';
-            }
 
             function render() {
                 if (destroyed) return;
@@ -197,7 +189,7 @@
                     }
                     if (data.rpm !== undefined) liveTelemetry.rpm = Math.max(0, Number(data.rpm) || 0);
                     if (data.maxRpm !== undefined && data.maxRpm > 0) liveTelemetry.maxRpm = Number(data.maxRpm);
-                    if (data.gear !== undefined) liveTelemetry.gear = formatGear(data.gear);
+                    liveTelemetry.gear = HUDCore.gearLabel(data, liveTelemetry.gear);
                     if (!isSweeping) {
                         telemetry = liveTelemetry;
                         render();

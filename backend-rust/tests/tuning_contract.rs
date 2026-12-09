@@ -742,3 +742,139 @@ fn chassis_clamp_round_preserves_sub_tenth_and_large_finite_bounds() {
         }
     }
 }
+
+#[test]
+fn legacy_aero_and_fwd_damping_preserve_finiteness_under_large_inputs() {
+    for (w, wd, f, r) in [
+        (1e308, 50.0, None, None),
+        (1400.0, 50.0, Some(f64::MAX), Some(f64::MAX)),
+        (1400.0, 1.0, Some(1e307), None),
+        (1400.0, 99.0, None, Some(1e307)),
+    ] {
+        let p = TuningCarParams {
+            weight: Some(w),
+            weight_distribution: Some(wd),
+            aero_downforce_front: f,
+            aero_downforce_rear: r,
+            ..Default::default()
+        };
+        let aero = resolve_aero_downforce(&p);
+        assert!(aero.front.is_finite() && aero.front > 0.0);
+        assert!(aero.rear.is_finite() && aero.rear > 0.0);
+    }
+
+    let fwd_max_aero = TuningCarParams {
+        weight: Some(1400.0),
+        weight_distribution: Some(60.0),
+        drivetrain: Some("FWD".into()),
+        aero_downforce_front: Some(f64::MAX),
+        aero_downforce_rear: Some(f64::MAX),
+        ..Default::default()
+    };
+    let res_sym = calculate_chassis_tuning(RaceGoal::Road, &fwd_max_aero);
+    assert_eq!(res_sym.damping.rebound_f, 12.4);
+    assert_eq!(res_sym.damping.rebound_r, 8.6);
+
+    let fwd_asym = TuningCarParams {
+        weight_distribution: Some(99.0),
+        spring_front_max: Some(f64::MAX),
+        aero_downforce_rear: Some(100.0),
+        ..fwd_max_aero
+    };
+    let res_asym = calculate_chassis_tuning(RaceGoal::Road, &fwd_asym);
+    assert!(res_asym.damping.rebound_f > 15.0 && res_asym.damping.rebound_f.is_finite());
+}
+
+#[test]
+fn gearing_kinematics_preserves_finiteness_and_roundtrip_across_extreme_scales() {
+    use fh6_backend::tuning::{calc_gear_rpm, calc_gear_speed};
+    use std::f64::consts::PI;
+
+    let cases = [
+        (1e200, 1e200, 1e200, 1e200, PI / 30.0),
+        (1e-200, 1e-200, 1e-200, 1e-200, PI / 30.0),
+        (1e308, 1e300, 10.0, 10.0, 1e8 * (PI / 30.0)),
+        (1e300, 1e308, 10.0, 10.0, 1e-8 * (PI / 30.0)),
+        (1e306, 10.0, 10.0, 1e-306, 1e-2 * (PI / 30.0)),
+    ];
+    for (rpm, g, fd, r, expected_speed) in cases {
+        let speed = calc_gear_speed(rpm, g, fd, r);
+        assert!(speed.is_finite() && speed > 0.0, "speed={speed}");
+        assert!((speed - expected_speed).abs() / expected_speed < 1e-12);
+        let rpm_back = calc_gear_rpm(speed, g, fd, r);
+        assert!(rpm_back.is_finite() && rpm_back > 0.0, "rpm={rpm_back}");
+        assert!((rpm_back - rpm).abs() / rpm < 1e-11);
+    }
+    let rpm_asym = calc_gear_rpm(1e300, 1e300, 1e-300, 1e300);
+    assert!(rpm_asym.is_finite() && (rpm_asym - 30.0 / PI).abs() / (30.0 / PI) < 1e-12);
+    let rpm_sub = calc_gear_rpm(1e-305, 1e-10, 1e300, 1.0);
+    let exp_sub = 1e-15 * (30.0 / PI);
+    assert!(rpm_sub.is_finite() && (rpm_sub - exp_sub).abs() / exp_sub < 1e-12);
+}
+
+#[test]
+fn danger_sign_singular_inputs_negative_sidewall_and_single_gear_closure() {
+    use fh6_backend::tuning::{calculate_aego_gearing, GearingResult, GearingSecondaryCorrection};
+
+    fn run(n: usize, p: &TuningCarParams, c: Option<&GearingSecondaryCorrection>) -> GearingResult {
+        calculate_aego_gearing(RaceGoal::DangerSign, n, p, 7500.0, c)
+    }
+    let base = TuningCarParams::default();
+    let base_res = run(6, &base, None);
+    for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, -100.0, 0.0] {
+        let mut p = TuningCarParams {
+            max_hp: Some(bad),
+            ..Default::default()
+        };
+        assert_eq!(run(6, &p, None), base_res);
+        p = TuningCarParams {
+            max_hp_rpm: Some(bad),
+            max_torque_rpm: Some(bad),
+            max_torque: Some(bad),
+            ..Default::default()
+        };
+        assert_eq!(run(6, &p, None), base_res);
+    }
+
+    let neg_sidewall = TuningCarParams {
+        rear_tire_width: Some(-245.0),
+        rear_tire_aspect: Some(0.0),
+        rear_tire_rim: Some(f64::INFINITY),
+        ..Default::default()
+    };
+    assert_eq!(run(6, &neg_sidewall, None), base_res);
+
+    let sc = |speed| GearingSecondaryCorrection {
+        simulated_top_speed: Some(speed),
+        soft_max_speed: None,
+        drag_finish_speed_kmh: None,
+        drag_finish_speed_provenance: None,
+    };
+    let turbo_norm = TuningCarParams {
+        induction: Some("Turbo".into()),
+        ..Default::default()
+    };
+    let turbo_ws = TuningCarParams {
+        induction: Some("  turbo  ".into()),
+        ..Default::default()
+    };
+    assert_eq!(
+        run(6, &turbo_ws, Some(&sc(90.0))),
+        run(6, &turbo_norm, Some(&sc(90.0)))
+    );
+
+    let single = run(1, &base, Some(&sc(1e-305)));
+    assert_eq!(single.gears.len(), 1);
+    assert!(single.gears[0].is_finite() && (0.10..=6.00).contains(&single.gears[0]));
+
+    for rpm_hp in [1e100, 1e306] {
+        let huge = TuningCarParams {
+            max_hp_rpm: Some(rpm_hp),
+            ..Default::default()
+        };
+        let res = run(6, &huge, Some(&sc(100.0)));
+        assert!(res.final_drive.is_finite() && (2.0..=6.1).contains(&res.final_drive));
+        assert!(res.gears.windows(2).all(|w| w[0] > w[1]));
+        assert!(res.gears.iter().all(|g| g.is_finite() && *g >= 0.10));
+    }
+}

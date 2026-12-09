@@ -1,0 +1,517 @@
+{
+  "date": "2026-11-29",
+  "controllerSourceCommit": "6a05f4ab",
+  "frontendBackendBuildMetadata": "48a0a4b1; unchanged by subsequent Python controller fixes",
+  "executableSha256": "21d97ee987a54d106775188c958260bda09a6ea616d981c2d00bf2d6529785fb",
+  "runId": "run-1795960797292065-44596-0",
+  "vehicle": "2020 Audi R8 V10 performance",
+  "carOrdinal": 3745,
+  "goal": "Road",
+  "season": "Winter",
+  "source": "mcp",
+  "developerOptions": false,
+  "manualInterventionDuringRun": false,
+  "startPreparation": "Festival Cars garage, pointer moved away from text before start",
+  "status": "completed",
+  "timing": {
+    "elapsedMs": 171238,
+    "status": "completed"
+  },
+  "logs": [
+    {
+      "elapsedMs": 146,
+      "message": "OCR 引擎：onnx"
+    },
+    {
+      "elapsedMs": 378,
+      "message": "讀取目前車輛及已安裝零件"
+    },
+    {
+      "elapsedMs": 3287,
+      "message": "喚醒車庫待機畫面"
+    },
+    {
+      "elapsedMs": 6225,
+      "message": "已確認目前車輛 2020 Audi R8 V10 performance S1800"
+    },
+    {
+      "elapsedMs": 20443,
+      "message": "進氣方式 NA"
+    },
+    {
+      "elapsedMs": 65503,
+      "message": "採用即時遙測車輛編號 3745，不以資料庫車名限制執行"
+    },
+    {
+      "elapsedMs": 65506,
+      "message": "以 Rust 工作流計算底盤與輪胎建議"
+    },
+    {
+      "elapsedMs": 65547,
+      "message": "調整 tyres，核對 2 項"
+    },
+    {
+      "elapsedMs": 66391,
+      "message": "調整 alignment，核對 5 項"
+    },
+    {
+      "elapsedMs": 67325,
+      "message": "調整 arb，核對 2 項"
+    },
+    {
+      "elapsedMs": 68107,
+      "message": "調整 springs，核對 4 項"
+    },
+    {
+      "elapsedMs": 69024,
+      "message": "調整 damping，核對 4 項"
+    },
+    {
+      "elapsedMs": 69949,
+      "message": "調整 diff，核對 5 項"
+    },
+    {
+      "elapsedMs": 79317,
+      "message": "底盤已讀回，前往直線測試場"
+    },
+    {
+      "elapsedMs": 79318,
+      "message": "前往嘉年華一公里，第 1 趟使用 3 檔"
+    },
+    {
+      "elapsedMs": 114148,
+      "message": "已直接到達起跑道路，正在以遙測核對位置與朝向"
+    },
+    {
+      "elapsedMs": 114703,
+      "message": "3 檔已確認，開始直線量測"
+    },
+    {
+      "elapsedMs": 132131,
+      "message": "3 檔量測完成，有效 9.939 秒，涵蓋 16 個轉速區間"
+    },
+    {
+      "elapsedMs": 140434,
+      "message": "調整 tyres，核對 2 項"
+    },
+    {
+      "elapsedMs": 141288,
+      "message": "調整 alignment，核對 5 項"
+    },
+    {
+      "elapsedMs": 142231,
+      "message": "調整 arb，核對 2 項"
+    },
+    {
+      "elapsedMs": 143042,
+      "message": "調整 springs，核對 4 項"
+    },
+    {
+      "elapsedMs": 143960,
+      "message": "調整 damping，核對 4 項"
+    },
+    {
+      "elapsedMs": 144860,
+      "message": "調整 diff，核對 5 項"
+    },
+    {
+      "elapsedMs": 145835,
+      "message": "調整 gears，核對 8 項"
+    },
+    {
+      "elapsedMs": 171091,
+      "message": "Step 1～3 完成，已重新開啟調校頁並核對套用值"
+    }
+  ],
+  "profile": {
+    "carName": "2020 Audi R8 V10 performance",
+    "performanceIndex": 800,
+    "carClass": "S1",
+    "drivetrain": "AWD",
+    "maxHp": 689.0,
+    "maxTorque": 612.8297126457927,
+    "weight": 1520.44162424,
+    "weight_distribution": 44.0,
+    "displacementLiters": 5.7,
+    "tireType": "Semi-Slick",
+    "frontTireWidth": 285,
+    "frontTireAspect": 25,
+    "frontTireRim": 20.0,
+    "rearTireWidth": 345,
+    "rearTireAspect": 25,
+    "rearTireRim": 20.0,
+    "induction": "NA",
+    "isElectric": false,
+    "mechBalance": 0.61,
+    "aeroEfficiency": 0.746,
+    "aero_downforce_front": 163.74684557,
+    "aero_downforce_rear": 329.76165299,
+    "arb_front_min": 1.0,
+    "arb_rear_min": 1.0,
+    "arb_front_max": 65.0,
+    "arb_rear_max": 65.0,
+    "spring_front_min": 6.20207205120844,
+    "spring_rear_min": 6.20207205120844,
+    "height_front_min": 11.43,
+    "height_rear_min": 12.446000000000002,
+    "spring_front_max": 31.008574459309923,
+    "spring_rear_max": 31.008574459309923,
+    "height_front_max": 13.97,
+    "height_rear_max": 14.986,
+    "adjustability": {
+      "gears": 7,
+      "gearbox": "Full",
+      "aero": "Adjustable",
+      "brakes": "Adjustable",
+      "diff": "Adjustable",
+      "arb": "Adjustable",
+      "suspension": "Race"
+    },
+    "aeroInputVersion": "optional/v1",
+    "aeroBalance": 0.32,
+    "carId": "3745"
+  },
+  "verified": {
+    "pressure.front": {
+      "observed": 29.0,
+      "unit": "psi",
+      "recommended": {
+        "value": 28.9,
+        "unit": "psi"
+      },
+      "screenshot": "0107-tyres.png"
+    },
+    "pressure.rear": {
+      "observed": 28.5,
+      "unit": "psi",
+      "recommended": {
+        "value": 28.4,
+        "unit": "psi"
+      },
+      "screenshot": "0107-tyres.png"
+    },
+    "camber.front": {
+      "observed": -2.1,
+      "unit": "deg",
+      "recommended": {
+        "value": -2.1,
+        "unit": "deg"
+      },
+      "screenshot": "0108-alignment.png"
+    },
+    "toe.front": {
+      "observed": 0.1,
+      "unit": "deg",
+      "recommended": {
+        "value": 0.1,
+        "unit": "deg"
+      },
+      "screenshot": "0108-alignment.png"
+    },
+    "camber.rear": {
+      "observed": -1.3,
+      "unit": "deg",
+      "recommended": {
+        "value": -1.3,
+        "unit": "deg"
+      },
+      "screenshot": "0108-alignment.png"
+    },
+    "toe.rear": {
+      "observed": -0.1,
+      "unit": "deg",
+      "recommended": {
+        "value": -0.1,
+        "unit": "deg"
+      },
+      "screenshot": "0108-alignment.png"
+    },
+    "caster.front": {
+      "observed": 5.9,
+      "unit": "deg",
+      "recommended": {
+        "value": 5.9,
+        "unit": "deg"
+      },
+      "screenshot": "0108-alignment.png"
+    },
+    "arb.front": {
+      "observed": 2.8,
+      "unit": "slider",
+      "recommended": {
+        "value": 2.8,
+        "unit": "slider"
+      },
+      "screenshot": "0109-arb.png"
+    },
+    "arb.rear": {
+      "observed": 51.8,
+      "unit": "slider",
+      "recommended": {
+        "value": 51.8,
+        "unit": "slider"
+      },
+      "screenshot": "0109-arb.png"
+    },
+    "spring.front": {
+      "observed": 1192.5,
+      "unit": "lb/in",
+      "recommended": {
+        "value": 21.3,
+        "unit": "kgf/mm"
+      },
+      "screenshot": "0110-springs.png"
+    },
+    "height.front": {
+      "observed": 5.1,
+      "unit": "in",
+      "recommended": {
+        "value": 12.9,
+        "unit": "cm"
+      },
+      "screenshot": "0110-springs.png"
+    },
+    "spring.rear": {
+      "observed": 1562.4,
+      "unit": "lb/in",
+      "recommended": {
+        "value": 27.9,
+        "unit": "kgf/mm"
+      },
+      "screenshot": "0110-springs.png"
+    },
+    "height.rear": {
+      "observed": 5.5,
+      "unit": "in",
+      "recommended": {
+        "value": 13.9,
+        "unit": "cm"
+      },
+      "screenshot": "0110-springs.png"
+    },
+    "rebound.front": {
+      "observed": 10.4,
+      "unit": "slider",
+      "recommended": {
+        "value": 10.4,
+        "unit": "slider"
+      },
+      "screenshot": "0111-damping.png"
+    },
+    "bump.front": {
+      "observed": 6.2,
+      "unit": "slider",
+      "recommended": {
+        "value": 6.2,
+        "unit": "slider"
+      },
+      "screenshot": "0111-damping.png"
+    },
+    "rebound.rear": {
+      "observed": 13.7,
+      "unit": "slider",
+      "recommended": {
+        "value": 13.7,
+        "unit": "slider"
+      },
+      "screenshot": "0111-damping.png"
+    },
+    "bump.rear": {
+      "observed": 8.2,
+      "unit": "slider",
+      "recommended": {
+        "value": 8.2,
+        "unit": "slider"
+      },
+      "screenshot": "0111-damping.png"
+    },
+    "diff.front.acceleration": {
+      "observed": 15.0,
+      "unit": "%",
+      "recommended": {
+        "value": 15.0,
+        "unit": "%"
+      },
+      "screenshot": "0112-diff.png"
+    },
+    "diff.front.deceleration": {
+      "observed": 0.0,
+      "unit": "%",
+      "recommended": {
+        "value": 0.0,
+        "unit": "%"
+      },
+      "screenshot": "0112-diff.png"
+    },
+    "diff.rear.acceleration": {
+      "observed": 75.0,
+      "unit": "%",
+      "recommended": {
+        "value": 75.0,
+        "unit": "%"
+      },
+      "screenshot": "0112-diff.png"
+    },
+    "diff.rear.deceleration": {
+      "observed": 15.0,
+      "unit": "%",
+      "recommended": {
+        "value": 15.0,
+        "unit": "%"
+      },
+      "screenshot": "0112-diff.png"
+    },
+    "diff.center": {
+      "observed": 76.0,
+      "unit": "%",
+      "recommended": {
+        "value": 76.0,
+        "unit": "%"
+      },
+      "screenshot": "0112-diff.png"
+    },
+    "gearing.finalDrive": {
+      "observed": 4.82,
+      "unit": "ratio",
+      "recommended": {
+        "value": 4.82,
+        "unit": "ratio"
+      },
+      "screenshot": "0113-gears.png"
+    },
+    "gearing.gear1": {
+      "observed": 2.96,
+      "unit": "ratio",
+      "recommended": {
+        "value": 2.96,
+        "unit": "ratio"
+      },
+      "screenshot": "0113-gears.png"
+    },
+    "gearing.gear2": {
+      "observed": 2.14,
+      "unit": "ratio",
+      "recommended": {
+        "value": 2.14,
+        "unit": "ratio"
+      },
+      "screenshot": "0113-gears.png"
+    },
+    "gearing.gear3": {
+      "observed": 1.59,
+      "unit": "ratio",
+      "recommended": {
+        "value": 1.59,
+        "unit": "ratio"
+      },
+      "screenshot": "0113-gears.png"
+    },
+    "gearing.gear4": {
+      "observed": 1.23,
+      "unit": "ratio",
+      "recommended": {
+        "value": 1.23,
+        "unit": "ratio"
+      },
+      "screenshot": "0113-gears.png"
+    },
+    "gearing.gear5": {
+      "observed": 0.97,
+      "unit": "ratio",
+      "recommended": {
+        "value": 0.97,
+        "unit": "ratio"
+      },
+      "screenshot": "0113-gears.png"
+    },
+    "gearing.gear6": {
+      "observed": 0.8,
+      "unit": "ratio",
+      "recommended": {
+        "value": 0.8,
+        "unit": "ratio"
+      },
+      "screenshot": "0113-gears.png"
+    },
+    "gearing.gear7": {
+      "observed": 0.67,
+      "unit": "ratio",
+      "recommended": {
+        "value": 0.67,
+        "unit": "ratio"
+      },
+      "screenshot": "0113-gears.png"
+    }
+  },
+  "attempts": [
+    {
+      "gear": 3,
+      "stopReason": "distance",
+      "distanceMeters": 540.1531372070312,
+      "readiness": {
+        "ready": true,
+        "status": "ready",
+        "guidance": "ready",
+        "acceptedMs": 9939.0,
+        "binCount": 16,
+        "lowRpmCoverage": true,
+        "highRpmCoverage": true,
+        "effectiveRedline": 9499.0,
+        "powerDropoffDetected": false,
+        "cutoffDetected": true,
+        "powerbandStartRpm": 6949.389709472656,
+        "powerbandEndRpm": 9499.0,
+        "minimumAcceptedMs": 6000,
+        "minimumBins": 6
+      }
+    }
+  ],
+  "artifactSha256": {
+    "baseline.json": "a28dea6bb5991f7568adb71cfaa3acc09e1dd86a9d6284bdd41af71da8f12b3b",
+    "desktop-start.json": "b815eb58431d3917a79b6cfe5bca633517dc81440e2901371a4cb313b1062680",
+    "desktop-timing.json": "a4d4e757ea958624f91a625a9e572e07fdd1b8b157ab2dd6ce18fe15818a14c8",
+    "engine-batch-1.json": "a20cf90cc3de8032f38269520ed31246c1809d528c84bc0439711fbaad7185e6",
+    "engine-batch.json": "a20cf90cc3de8032f38269520ed31246c1809d528c84bc0439711fbaad7185e6",
+    "launch-pose.json": "9f625e60261b2e467ee37231867d8dc1e9680bf27a3a3e65d151098022ee8aa0",
+    "profile.json": "c31bcea5d89c77a97a5dad305cd06aeef1ab3730e77cec78fe265572299f1775",
+    "samples.json": "f9a294ea33dce655049c97eb38501b8e331be7e0078562526395308d994313e1",
+    "state.json": "03ff7969c6523b82f61ba8e96752c4d1f9a106f055cacc43fe818467d2e2b231",
+    "step2-verified.json": "7a954d248219d66bcc7bc412820db432e83cb9474a7737135e97342edc23b850",
+    "step3-verified.json": "a9b67d58b06de59edfb747d460a1d5fc24914781c69c03ebe61bbb5863323871",
+    "sweep-1.json": "48301aec9560745ba585e7db2e7b6515630a201eee399b11733ca1c247b21deb",
+    "travel-target.json": "d9c53718be7f7cfe484459e2c6b7ce0804ca6652c4b88582ba0550cd50b5c272",
+    "workflow.json": "0eaa6f945f19bd4496a5d7770055ac1ce22ff4a10a23e73ac569255a585b1467"
+  },
+  "screenshotSha256": {
+    "0107-tyres.png": "4152a81f6dd3413093a772fd2622fbaa159171ca40ba1d40da424f6f8511d716",
+    "0108-alignment.png": "b39755bd68bab4fc7496cb22a4a2f2cd641ee82045e9afb2287377fdda36bbe4",
+    "0109-arb.png": "2ef2c2aadc2e05b048cbb731e6d67165a0f9e25aa06dad4ca7f512dbcc6b4dbd",
+    "0110-springs.png": "a8650fb411929ba831a0e9c96d7308e20c37868a48155c0ed2bfd56f0a8d2a8d",
+    "0111-damping.png": "17617b9c35fde16ad2a6aef531154e59e7b42c41ce8802da92e92e7dd3d0d43a",
+    "0112-diff.png": "3e149372ebeb59ee549598f8224db69e381648ae417e0e11aaafb5a802c7e44d",
+    "0113-gears.png": "bcfebe27af7a2855fc845e2f3d927636dca88f986a25e05e2adfc3a74094b4ff"
+  },
+  "controllerSha256": {
+    "__init__.py": "650b85eca24957eaabbd4bd26ae7bc65c3cbe52b12749a0e49240bfd87eb68d2",
+    "car_card.py": "91a9aae0449dac7b2f6ba456125ff76db8813e66f1b2b6b1d8bcd79012d779bc",
+    "collect.py": "bad9a77d01afb41c1f4ebca4ea1445fa5f38072d4a80c9d3ac3c96895c7f4816",
+    "device.py": "ad33277d53bf658c8e4008b9d5db0ae4331c18a1bd3b7c04db4a736f8d55e82c",
+    "measurement.py": "b7c66e68a0fcdae82a7b8ed8d756bb469b563753e9fbed13ba673c9f90afae16",
+    "measurement_api.py": "d770a420e09e9fad4b83eebef1c4440dba5bb34d90c2d48080051ef603ad1e98",
+    "measurement_route.py": "9849235e099b2fa9e82444a2cb5b13c11d315dfdc5309a6b03211952e8e1e123",
+    "native_ocr.py": "b1ad1925f2fd7b92d6fac2207650d717f355879564d0f1a65e8e009d307b23ac",
+    "ocr_session.py": "cd0626a73b86023fc459ca95950f466a8abe5a0dc559ef6521dd2575b4e21196",
+    "replay.py": "284d9a3cd3f7ed911df7abc09b1a392592e9cdaa7bc80408202d492ec29be420",
+    "shop.py": "2f4a88af1e0cdc4dc781d82dc287112cdcecff185c536f04db7071d5afd4078f",
+    "slider_digits.py": "c703ab0da0bcd46a1d3ac2bc8c5a445e74cb6cae679e4825ac8fb3b8b12d4c25",
+    "sliders.py": "c522112377eb0a204c4913b02e26d91e78a16ad32cfa81fdadfadad24338a83d",
+    "vision.py": "4a0c1d62d74883a9986aa24d969a8b2b6963462ce00ebfb2e5edb00c80b42cd0",
+    "win32_capture.py": "d862297bfe0e9582c30168891e99c340f34e27c9042622d3e9a749ca662fb23e",
+    "worker.py": "dfd769d603b7f5cdd162e8f4c02a3f94683b2f818513ea51d3f84046f082ebd1"
+  },
+  "limitations": [
+    "Initial chassis already matched prior failed runs; elapsed time is not worst-case slider adjustment time.",
+    "Before-run pointer occlusion still requires a clear recognition area.",
+    "One complete current-car run does not establish all-car reliability."
+  ]
+}

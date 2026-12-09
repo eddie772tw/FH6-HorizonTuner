@@ -228,3 +228,142 @@ fn lazy_replay_preserves_ready_snapshots_and_batch_parity() {
     assert_eq!(b_idle["state"]["bins"], b2["state"]["bins"]);
     assert_eq!(b_idle["state"]["guidance"], "telemetry-disconnected");
 }
+
+fn beetle_capture() -> (String, Vec<Value>) {
+    let raw = include_str!("../../tests/fixtures/aego_beetle_engine_captures.json");
+    let f: Value = serde_json::from_str(raw).unwrap();
+    let fields = f["fields"].as_array().unwrap();
+    let mut samples = Vec::new();
+    for r in f["captures"][0]["samples"].as_array().unwrap() {
+        let it = fields.iter().zip(r.as_array().unwrap());
+        samples.push(Value::Object(
+            it.map(|(k, v)| (k.as_str().unwrap().into(), v.clone()))
+                .collect(),
+        ));
+    }
+    (f["captures"][0]["carId"].as_str().unwrap().into(), samples)
+}
+
+#[test]
+fn stack_rpm_bins_fallback_preserves_noncanonical_state_and_blocked_ready() {
+    use fh6_backend::tuning::measurement::{batch, capture_frame};
+    let bin = |i: Value, c: Value, ap: f64| json!({"index":i,"sampleCount":c,"powerWattsSum":300.0,"averagePowerWatts":ap,"torqueNewtonsSum":90.0,"averageTorqueNewtons":30.0,"rpmSum":6000.0,"averageRpm":2000.0});
+    let s1 = json!({"timestampMS":2000.0,"isRaceOn":1,"carOrdinal":1435,"carClass":0,"performanceIndex":400,"engineMaxRpm":6000.0,"rpm":3000.0,"speedMps":25.0,"gear":2,"powerWatts":100000.0,"torqueNewtons":300.0,"accelInput":255,"brakeInput":0,"clutchInput":0,"handBrakeInput":0,"tireSlipRatio":[0.0,0.0,0.0,0.0]});
+    let base = json!({"carId":"1435","analysisVersion":"engine-loaded-sweep/v4","status":"collecting","guidance":"collecting","acceptedMs":0,"bins":[],"lastTimestampMs":1000.0,"loadedSinceMs":0.0,"lastAcceptedTimestampMs":1984.0,"lastMorphologyTimestampMs":1984.0,"lowestRpm":1500.0,"highestRpm":4000.0});
+    let check = |bins: Value, samps: &[Value]| {
+        let mut st = base.clone();
+        st["rpmEvidenceBins"] = bins;
+        let b = batch(&json!({"schemaVersion":"engine-batch/v1","carId":"1435","state":&st,"samples":samps,"nowMs":2000.0,"connected":true})).unwrap();
+        let d = samps
+            .iter()
+            .fold(st, |acc, s| advance(&acc, &capture_frame(s), true, 2000.0));
+        assert_eq!(b["state"], d);
+    };
+    let unsorted = json!([
+        bin(json!(10.0), json!(3.0), 100.0),
+        bin(json!(2.0), json!(3.0), 100.0)
+    ]);
+    check(unsorted, &[]);
+    let mut extra = bin(json!(1.0), json!(3.0), 100.0);
+    extra["extra"] = json!(1);
+    check(json!([extra]), std::slice::from_ref(&s1));
+    for (i, c, ap) in [
+        (json!(0), json!(3), 100.0),
+        (json!(-1.0), json!(3.0), 100.0),
+        (json!(64.0), json!(3.0), 100.0),
+        (json!(1.0), json!(3.0), 99.0),
+    ] {
+        check(json!([bin(i, c, ap)]), std::slice::from_ref(&s1));
+    }
+    let mut huge = s1.clone();
+    huge["powerWatts"] = json!(1e308);
+    huge["torqueNewtons"] = json!(1e308);
+    let mut next_huge = huge.clone();
+    next_huge["timestampMS"] = json!(2016.0);
+    check(json!([]), &[huge, next_huge]);
+    let (car_id, mut s) = beetle_capture();
+    let p = analyze(&json!({"observationId":"p","carId":&car_id,"capture":{"samples":&s[..30]}}));
+    assert_eq!(p["status"], "collecting");
+    let mut bad = s.last().unwrap().clone();
+    bad["timestampMS"] = json!(1.0);
+    s.push(bad);
+    let now = s[s.len() - 2]["timestampMS"].as_f64().unwrap();
+    let blk = batch(&json!({"schemaVersion":"engine-batch/v1","carId":&car_id,"state":initial(&car_id),"samples":s,"nowMs":now,"connected":true})).unwrap();
+    assert_eq!(
+        (&blk["state"]["status"], &blk["readySnapshot"]),
+        (&json!("blocked"), &Value::Null)
+    );
+    assert!(blk["state"]["rpmEvidenceBins"][0].is_object());
+}
+
+#[test]
+fn sample_frame_fast_path_matches_capture_frame_and_evidence_qualify() {
+    use fh6_backend::tuning::evidence::{qualify, EvidenceRequest};
+    use fh6_backend::tuning::measurement::{analyze, batch, capture_frame};
+    let base = json!({"timestampMS":2000.0,"isRaceOn":1,"carOrdinal":1435,"carClass":0,"performanceIndex":400,"engineMaxRpm":6000.0,"rpm":3000.0,"speedMps":25.0,"gear":2,"powerWatts":100000.0,"torqueNewtons":300.0,"accelInput":255,"brakeInput":0,"clutchInput":0,"handBrakeInput":0});
+    let with = |ts: f64, patch: &[(&str, Value)]| {
+        let mut s = base.clone();
+        s["timestampMS"] = json!(ts);
+        for (k, v) in patch {
+            s[*k] = v.clone();
+        }
+        s
+    };
+    let samples = vec![
+        with(2000.0, &[("tireSlipRatio", json!([0.0, 0.0, 0.0, 0.0]))]),
+        with(
+            2020.0,
+            &[
+                ("missingChannels", json!(["TireSlipRatio"])),
+                ("tireSlipRatio", json!([0.1, -0.35, 0.2, 0.1])),
+            ],
+        ),
+        with(2040.0, &[("tireSlipRatio", json!([0.9, 0.9]))]),
+        with(2060.0, &[("tireSlipRatio", json!([0.9, null, 0.9, 0.9]))]),
+        with(2080.0, &[("missingChannels", json!(["BrakeInput"]))]),
+        with(2100.0, &[("brakeInput", Value::Null)]),
+    ];
+    let st = json!({"carId":"1435","analysisVersion":"engine-loaded-sweep/v4","status":"collecting","guidance":"collecting","acceptedMs":0,"bins":[],"lastObservedGear":2,"lastTimestampMs":1980.0,"loadedSinceMs":0.0,"lastAcceptedTimestampMs":1980.0,"lastMorphologyTimestampMs":1980.0,"lowestRpm":1500.0,"highestRpm":4000.0});
+    let s0 = batch(&json!({"schemaVersion":"engine-batch/v1","carId":"1435","state":&st,"samples":&samples[..1],"nowMs":2000.0,"connected":true})).unwrap();
+    assert_eq!(s0["state"]["maxObservedNormalizedSlip"], json!(0.0));
+    let b = batch(&json!({"schemaVersion":"engine-batch/v1","carId":"1435","state":&st,"samples":&samples,"nowMs":2100.0,"connected":true})).unwrap();
+    let expected = samples
+        .iter()
+        .fold(st, |acc, s| advance(&acc, &capture_frame(s), true, 2100.0));
+    assert_eq!(b["state"], expected);
+    assert_eq!(b["state"]["maxObservedNormalizedSlip"], json!(0.35));
+    assert_eq!(b["state"]["guidance"], json!("control-input-active"));
+
+    let (car_id, s) = beetle_capture();
+    let f0 = &s[0];
+    let expected = json!({"identity":{"ordinal":f0["carOrdinal"],"carClass":f0["carClass"],"performanceIndex":f0["performanceIndex"]},"engineMaxRpm":f0["engineMaxRpm"]});
+    let obs = json!({"id":"obs-parity","schema":"engine-observation/v1","source":"measured","carId":&car_id,"dependencyKey":"dep-1","data":&expected});
+    let cap = json!({"schemaVersion":"tuning-capture/v1","metadata":{"carId":&car_id},"references":{"engineObservationId":"obs-parity","dependencyKey":"dep-1"},"samples":&s});
+    let q = qualify(&EvidenceRequest::EngineCapture {
+        observation: obs,
+        capture: cap,
+    })
+    .unwrap();
+    let a = analyze(
+        &json!({"observationId":"obs-parity","carId":&car_id,"capture":{"samples":&s},"expected":&expected}),
+    );
+    assert_eq!(serde_json::to_value(&q).unwrap()["summary"], a);
+}
+
+#[test]
+#[ignore = "release-only microbenchmark; no timing pass threshold"]
+fn bench_measurement_batch_release() {
+    use fh6_backend::tuning::measurement::batch;
+    let (car_id, s) = beetle_capture();
+    let input = json!({"schemaVersion":"engine-batch/v1","carId":&car_id,"state":initial(&car_id),"samples":s,"nowMs":s.last().unwrap()["timestampMS"],"connected":true});
+    std::hint::black_box(batch(&input).unwrap());
+    let mut ms = [0.0; 7];
+    for slot in &mut ms {
+        let t = std::time::Instant::now();
+        std::hint::black_box(batch(std::hint::black_box(&input)).unwrap());
+        *slot = t.elapsed().as_secs_f64() * 1000.0;
+    }
+    ms.sort_by(f64::total_cmp);
+    let out = json!({"probe":"measurement_batch_capture","median_ms":ms[3],"samples_ms":ms});
+    println!("{out}");
+}

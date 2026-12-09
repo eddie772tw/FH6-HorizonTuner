@@ -1,0 +1,121 @@
+{
+  "target": "hud_overlay/mw2005/index.html",
+  "renderer": "hud_overlay/mw2005/index.html -> HUDCore.handleMessage",
+  "capturedAt": "2026-12-02T21:19:21.482Z",
+  "baseCommit": "9608f943",
+  "browser": "151.0.7922.34",
+  "platform": "win32",
+  "background": "#0b111b (neutral dark composite backdrop for transparent HUD canvas)",
+  "telemetrySource": "Synthetic canonical frames dispatched via HUDCore.handleMessage",
+  "scopeNote": "Element clip of #mw2005Canvas with 20px margin in 1280x720 fixture viewport; live game & native Windows overlay not tested here.",
+  "captures": [
+    {
+      "file": "mw2005-dpr1-highspeed.png",
+      "description": "DPR 1 · 390×390 基準縮放（8000 RPM REDLINE_8k 表盤、5600 RPM 指針、214 km/h、Gear 4）",
+      "viewport": "1280x720",
+      "dpr": 1,
+      "scaleSetting": 1,
+      "glowIntensity": 1,
+      "hudScale": 0.7124999999999999,
+      "canvas": {
+        "width": 390,
+        "height": 390,
+        "hudScale": 0.7124999999999999,
+        "cssRect": {
+          "x": 972.125,
+          "y": 412.125,
+          "width": 277.875,
+          "height": 277.875
+        }
+      },
+      "clipPaddingPx": 20,
+      "fonts": [
+        "ForzaFont:unloaded",
+        "ForzaGear:unloaded",
+        "MW2005Digits:loaded",
+        "MW2005Labels:loaded"
+      ]
+    },
+    {
+      "file": "mw2005-dpr2-redline-shift.png",
+      "description": "DPR 2 · 780×780 HiDPI 紅線換檔閃燈與光暈（9000 RPM REDLINE_9k、8800 RPM、288 km/h、Gear 6）",
+      "viewport": "1280x720",
+      "dpr": 2,
+      "scaleSetting": 1,
+      "glowIntensity": 1,
+      "hudScale": 0.7124999999999999,
+      "canvas": {
+        "width": 780,
+        "height": 780,
+        "hudScale": 0.7124999999999999,
+        "cssRect": {
+          "x": 972.125,
+          "y": 412.125,
+          "width": 277.875,
+          "height": 277.875
+        }
+      },
+      "clipPaddingPx": 20,
+      "fonts": [
+        "ForzaFont:unloaded",
+        "ForzaGear:unloaded",
+        "MW2005Digits:loaded",
+        "MW2005Labels:loaded"
+      ]
+    },
+    {
+      "file": "mw2005-dpr2-mph-neutral.png",
+      "description": "DPR 2 · 780×780 HiDPI MPH 單位、零速與空檔（7000 RPM REDLINE_7k、1050 RPM、0 MPH、Gear N）",
+      "viewport": "1280x720",
+      "dpr": 2,
+      "scaleSetting": 1,
+      "glowIntensity": 1,
+      "hudScale": 0.7124999999999999,
+      "canvas": {
+        "width": 780,
+        "height": 780,
+        "hudScale": 0.7124999999999999,
+        "cssRect": {
+          "x": 972.125,
+          "y": 412.125,
+          "width": 277.875,
+          "height": 277.875
+        }
+      },
+      "clipPaddingPx": 20,
+      "fonts": [
+        "ForzaFont:unloaded",
+        "ForzaGear:unloaded",
+        "MW2005Digits:loaded",
+        "MW2005Labels:loaded"
+      ]
+    },
+    {
+      "file": "mw2005-dpr2-scale15-noglow.png",
+      "description": "DPR 2 · scale=1.5 聯合縮放 2.1375×（834×834）+ glowIntensity=0 無發光對照（7850 RPM 紅線閃燈、46 km/h、Gear R）",
+      "viewport": "1280x720",
+      "dpr": 2,
+      "scaleSetting": 1.5,
+      "glowIntensity": 0,
+      "hudScale": 1.0687499999999999,
+      "canvas": {
+        "width": 834,
+        "height": 834,
+        "hudScale": 1.0687499999999999,
+        "cssRect": {
+          "x": 833.1875,
+          "y": 273.1875,
+          "width": 416.8125,
+          "height": 416.8125
+        }
+      },
+      "clipPaddingPx": 20,
+      "fonts": [
+        "ForzaFont:unloaded",
+        "ForzaGear:unloaded",
+        "MW2005Digits:loaded",
+        "MW2005Labels:loaded"
+      ]
+    }
+  ]
+}

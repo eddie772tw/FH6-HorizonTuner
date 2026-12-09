@@ -8,7 +8,7 @@ use crate::{
 };
 use serde_json::{json, Value};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashSet},
     fs,
     path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard},
@@ -24,6 +24,7 @@ pub struct ConfigService {
     pub settings: Mutex<Arc<Value>>,
     pub car_database: Value,
     pub profiles: Arc<Mutex<BTreeMap<String, Value>>>,
+    dirty_profiles: Arc<Mutex<HashSet<String>>>,
     profile_io: ProfileIo,
     languages: Languages,
     pub overlay: broadcast::Sender<Value>,
@@ -52,13 +53,15 @@ impl ConfigService {
         let (overlay, _) = broadcast::channel(32);
         let (settings_changed, _) = watch::channel(settings.clone());
         let profiles = Arc::new(Mutex::new(BTreeMap::new()));
-        let profile_io = ProfileIo::new(root.to_owned(), profiles.clone())
+        let dirty_profiles = Arc::new(Mutex::new(HashSet::new()));
+        let profile_io = ProfileIo::new(root.to_owned(), profiles.clone(), dirty_profiles.clone())
             .map_err(|e| ApiError::internal("Operation failed", e))?;
         Ok(Self {
             root: root.to_owned(),
             settings: Mutex::new(Arc::new(settings)),
             car_database: assets::json("car_database.json").unwrap_or(json!({})),
             profiles,
+            dirty_profiles,
             profile_io,
             languages: Languages::new(root.to_owned()),
             overlay,
@@ -91,6 +94,9 @@ impl ConfigService {
         if let Some(value) = lock(&self.profiles).get(id) {
             return Some(value.clone());
         }
+        if let Some(value) = self.profile_io.pending_save(id) {
+            return Some(value);
+        }
         let path = storage::safe_path(&self.root.join("car_params"), &format!("{id}.json")).ok()?;
         storage::read_json(&path)
             .ok()
@@ -109,7 +115,17 @@ impl ConfigService {
             .flush()
             .map_err(|e| ApiError::internal("Operation failed", e))?;
         lock(&self.profiles).insert(id.to_owned(), value.clone());
+        self.clear_profile_dirty(id);
         Ok(())
+    }
+    pub(crate) fn mark_profile_dirty(&self, id: &str) {
+        lock(&self.dirty_profiles).insert(id.to_owned());
+    }
+    pub(crate) fn clear_profile_dirty(&self, id: &str) {
+        lock(&self.dirty_profiles).remove(id);
+    }
+    pub(crate) fn is_profile_dirty(&self, id: &str) -> bool {
+        lock(&self.dirty_profiles).contains(id)
     }
     pub(crate) fn live_car_params(&self, id: &str) -> Lookup {
         self.profile_io.resolve(id)
@@ -243,12 +259,23 @@ impl ConfigService {
     }
 }
 pub fn json_files(directory: &Path) -> Vec<PathBuf> {
+    // Reject symlinked/junctioned storage directories and symlinked JSON entries (CWE-59).
+    let Ok(dir_meta) = fs::symlink_metadata(directory) else {
+        return Vec::new();
+    };
+    if dir_meta.file_type().is_symlink() || !dir_meta.is_dir() {
+        return Vec::new();
+    }
     let mut files: Vec<_> = fs::read_dir(directory)
         .into_iter()
         .flatten()
         .flatten()
         .map(|e| e.path())
-        .filter(|p| p.is_file() && p.extension().is_some_and(|e| e == "json"))
+        .filter(|p| {
+            fs::symlink_metadata(p)
+                .is_ok_and(|meta| !meta.file_type().is_symlink() && meta.is_file())
+                && p.extension().is_some_and(|e| e == "json")
+        })
         .collect();
     files.sort();
     files

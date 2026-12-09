@@ -58,7 +58,7 @@ const ThemeView: React.FC<ThemeViewProps> = ({ show, onClose }) => {
           </div>
           <div className="d-flex align-items-center gap-2">
             <span className="badge text-bg-primary fs-8 px-2 py-1 fw-bold">
-              {themeSettings.mode.toUpperCase()}
+              {themeSettings.mode === 'dark' ? t('Dark') : t('Light')}
             </span>
             <button
               type="button"

@@ -20,7 +20,7 @@ pub struct RoadService {
     active: Option<Value>,
     latest_identity: Option<Value>,
     latest_raw_identity: Option<(i64, i64, i64)>,
-    latest_timestamp: Option<f64>,
+    latest_timestamp: Option<u32>,
     latest_class: i64,
     progress_at: Option<Instant>,
     stable_frames: u32,
@@ -28,9 +28,13 @@ pub struct RoadService {
     last_error: Option<String>,
     pending: Vec<Value>,
     recorded_count: usize,
+    max_run_samples: usize,
     writer: Persistence,
 }
 impl RoadService {
+    /// Hard sample cap and pending batch flush cap against unauthenticated UDP floods (CWE-400).
+    pub const MAX_RUN_SAMPLES: usize = 200_000;
+    pub const MAX_PENDING_SAMPLES: usize = 512;
     pub fn new(database: Arc<TelemetryStore>, store: RoadStore) -> Self {
         let writer =
             Persistence::new(database.clone()).expect("Road persistence worker must start");
@@ -48,7 +52,23 @@ impl RoadService {
             last_error: None,
             pending: Vec::new(),
             recorded_count: 0,
+            max_run_samples: Self::MAX_RUN_SAMPLES,
             writer,
+        }
+    }
+    pub fn set_max_run_samples(&mut self, n: usize) {
+        let cap = Self::MAX_RUN_SAMPLES;
+        self.max_run_samples = if n == 0 { cap } else { n.min(cap) };
+    }
+    pub fn pending_len(&self) -> usize {
+        self.pending.len()
+    }
+    fn finish_active(&mut self, reason: &str) {
+        self.flush_pending();
+        if let Some(run) = self.active.take() {
+            if let Err(error) = self.finish_run(run, reason) {
+                self.last_error = Some(error.to_string());
+            }
         }
     }
     // [PERF] Parse identity into a Copy (i64, i64, i64) tuple to avoid heap-allocating
@@ -79,17 +99,30 @@ impl RoadService {
     }
     pub fn observe(&mut self, frame: &Value) {
         let raw_id = Self::raw_identity(frame);
-        let ts = frame.get("TimestampMS").and_then(Value::as_f64);
-        let progressed = ts.is_some_and(|x| x.is_finite() && Some(x) != self.latest_timestamp);
+        let ts = frame
+            .get("TimestampMS")
+            .and_then(Value::as_f64)
+            .filter(|v| (0.0..=f64::from(u32::MAX)).contains(v) && v.fract() == 0.0)
+            .map(|v| v as u32);
+        let advanced = ts.is_some_and(|c| {
+            self.latest_timestamp
+                .is_none_or(|p| matches!(c.wrapping_sub(p), 1..=0x7fff_ffff))
+        });
+        // Enforce monotonic 32-bit timestamps during active runs; idle resets recover after restarts.
+        let progressed = ts.is_some()
+            && if self.active.is_some() {
+                advanced
+            } else {
+                ts != self.latest_timestamp
+            };
         if let Some(raw) = raw_id {
             if progressed {
                 let same_identity = self.latest_raw_identity == Some(raw);
-                self.stable_frames =
-                    if same_identity && self.latest_timestamp.is_none_or(|x| ts.unwrap() > x) {
-                        self.stable_frames + 1
-                    } else {
-                        1
-                    };
+                self.stable_frames = if same_identity && advanced {
+                    self.stable_frames.saturating_add(1)
+                } else {
+                    1
+                };
                 // [PERF] Only construct and allocate the JSON Value when vehicle identity actually changes.
                 // In steady-state 60Hz telemetry, this eliminates redundant Map deep-clones per frame.
                 if !same_identity {
@@ -99,7 +132,7 @@ impl RoadService {
                 self.latest_timestamp = ts;
                 self.latest_class = frame.get("CarClass").and_then(Value::as_i64).unwrap_or(0);
                 self.progress_at = Some(Instant::now());
-                self.sequence += 1;
+                self.sequence = self.sequence.saturating_add(1);
             }
         }
         let armed = self
@@ -109,7 +142,7 @@ impl RoadService {
             .and_then(|a| a.get("armedSequence"))
             .and_then(Value::as_u64);
         let Some(armed) = armed else { return };
-        if self.sequence <= armed {
+        if self.sequence <= armed || !progressed {
             return;
         }
         if let Some(raw) = raw_id {
@@ -125,25 +158,25 @@ impl RoadService {
                 Some(&Self::identity_value(raw)) == expected
             };
             if !matches_expected {
-                self.flush_pending();
-                let run = self.active.take();
-                if let Some(run) = run {
-                    if let Err(error) = self.finish_run(run, "identity-changed") {
-                        self.last_error = Some(error.to_string());
-                    }
-                }
+                self.finish_active("identity-changed");
                 return;
             }
-        }
-        if raw_id.is_none() || !progressed {
+        } else {
             return;
         }
         if frame
             .get("CurrentRaceTime")
             .and_then(Value::as_f64)
-            .is_some_and(|x| x > 0.0)
+            .is_some_and(|x| x.is_finite() && x > 0.0)
         {
-            self.pending.push(frame.clone());
+            if self.recorded_count.saturating_add(self.pending.len()) < self.max_run_samples {
+                self.pending.push(frame.clone());
+            }
+            if self.recorded_count.saturating_add(self.pending.len()) >= self.max_run_samples {
+                self.finish_active("sample-limit");
+            } else if self.pending.len() >= Self::MAX_PENDING_SAMPLES {
+                self.flush_pending();
+            }
         }
     }
     pub fn live(&self) -> Value {
@@ -535,6 +568,7 @@ impl RoadService {
             self.cancel_start(&session_id);
             return Err(ApiError::internal("Operation failed", error));
         }
+        self.pending.clear();
         self.recorded_count = 0;
         let mut payload = request.as_object().cloned().unwrap_or_default();
         payload.insert("sessionId".into(), Value::String(session_id.clone()));
@@ -550,7 +584,8 @@ impl RoadService {
         );
         payload.insert(
             "armedTimestamp".into(),
-            self.latest_timestamp.map_or(Value::Null, |x| json!(x)),
+            self.latest_timestamp
+                .map_or(Value::Null, |x| json!(f64::from(x))),
         );
         let mut applied = serde_json::Map::new();
         for (key, value) in setup["fields"].as_object().into_iter().flatten() {
@@ -645,8 +680,14 @@ impl RoadService {
         reason: &str,
     ) -> ApiResult<Value> {
         let sid = run["sessionId"].as_str().unwrap_or("");
+        // [PERF] Project only the 25 fields consumed by road summary, lap summary, and race coverage.
+        static SUMMARY_CH: std::sync::LazyLock<std::collections::HashSet<String>> =
+            std::sync::LazyLock::new(|| {
+                "CurrentRaceTime sourceSchema TimestampMS time SpeedMetersPerSecond CurrentEngineRpm PowerWatts TorqueNewtons AccelerationX AccelerationY AccelerationZ AngularVelocityY AccelInput BrakeInput SteerInput ClutchInput HandBrakeInput TireTemp NormalizedSuspensionTravel SuspTravel TireSlipRatio TireSlipAngle LapNumber LastLap CurrentLap"
+                    .split_whitespace().map(str::to_owned).collect()
+            });
         let points = database
-            .get_telemetry_points(sid, None)
+            .get_telemetry_points_filtered(sid, None, 1, Some(&SUMMARY_CH))
             .map_err(|e| ApiError::internal("Operation failed", e))?;
         let mut meta = database
             .get_session_metadata(sid)

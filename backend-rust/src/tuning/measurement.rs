@@ -125,8 +125,9 @@ fn guidance(s: &Value, now: f64, lazy: Option<&Lazy>) -> String {
     if !high(s) {
         return "rpm-coverage-high".into();
     }
-    let (dirty, p) = lazy.map_or_else(|| (false, peak_pairs(&s["rpmEvidenceBins"])), |l| *l);
-    let bins = dirty.then(|| obs_bin_count(s));
+    let d = lazy.is_some_and(|l| l.0);
+    let p = lazy.map_or_else(|| peak_pairs(&s["rpmEvidenceBins"]), |l| l.1);
+    let bins = d.then(|| obs_bin_count(s, lazy));
     let bins = bins.unwrap_or_else(|| s["bins"].as_array().map_or(0, Vec::len));
     if bins < if adaptive(s) { 6 } else { 8 } || p.0.is_none() {
         return "bins-insufficient".into();
@@ -219,20 +220,65 @@ fn add_bin_in_place(bins: &mut Value, rpm: f64, redline: f64, power: f64, torque
         set(b, avg, total / count);
     }
 }
-type Lazy = (bool, Peaks);
+type RpmBins = [Option<[f64; 4]>; 64]; // [count, power_sum, torque_sum, rpm_sum]
+type Lazy = (bool, Peaks, Option<(RpmBins, bool)>);
+// [PERF] Accumulate 64 RPM bins on the stack and defer JSON materialization until replay exit.
+fn stack_peaks(b: &RpmBins) -> Peaks {
+    let v: u64 = (0..64).fold(0, |a, i| {
+        a | ((b[i].is_some_and(|x| x[0] >= 3.0) as u64) << i)
+    });
+    let m = v & ((v >> 1) | (v << 1));
+    let cmp = |a: &(f64, f64), b: &(f64, f64)| a.0.total_cmp(&b.0).then(b.1.total_cmp(&a.1));
+    let pick = |k| {
+        (0..64)
+            .filter(|&i| (m & (1 << i)) != 0)
+            .filter_map(|i| b[i].map(|x| (x[k] / x[0], x[3] / x[0])))
+            .max_by(cmp)
+    };
+    (pick(1), pick(2))
+}
+fn batch_lazy(s: &mut Value) -> Lazy {
+    if let Some(rb) = s.get("rpmEvidenceBins").and_then(|v| {
+        let (mut out, mut prev) = ([None; 64], -1.0);
+        for b in v.as_array()? {
+            let o = b.as_object().filter(|o| o.len() == 8)?;
+            let f = |k| o.get(k).filter(|x| x.is_f64()).and_then(Value::as_f64);
+            let (i, c) = (f("index")?, f("sampleCount")?);
+            let (p, t, r) = (f("powerWattsSum")?, f("torqueNewtonsSum")?, f("rpmSum")?);
+            let (x, y) = (f("averagePowerWatts")?, f("averageTorqueNewtons")?);
+            let ok = (0.0..64.0).contains(&i) && i.fract() == 0.0 && i > prev && c > 0.0;
+            (ok && [x, y, f("averageRpm")?] == [p / c, t / c, r / c]).then_some(())?;
+            (prev, out[i as usize]) = (i, Some([c, p, t, r]));
+        }
+        Some(out)
+    }) {
+        s.as_object_mut().unwrap().remove("rpmEvidenceBins");
+        return (false, stack_peaks(&rb), Some((rb, true)));
+    }
+    let empty = s.get("rpmEvidenceBins").is_none();
+    let r = empty.then_some(([None; 64], false));
+    (false, peak_pairs(&s["rpmEvidenceBins"]), r)
+}
 // [PERF] Defer 16-bin JSON materialization & stack-cache peaks in replay loops.
-fn obs_bin_count(s: &Value) -> usize {
+fn obs_bin_count(s: &Value, lazy: Option<&Lazy>) -> usize {
     let ad = adaptive(s) && num(s, "effectiveRedline") > num(s, "lowestRpm");
     let lo = if ad { num(s, "lowestRpm") } else { 0.0 };
     let span = num(s, ["engineMaxRpm", "effectiveRedline"][ad as usize]) - lo;
+    let bit = |avg: f64| {
+        1u16 << ((((avg - lo) / span * 16.0).floor().clamp(0.0, 15.0) as i64).clamp(0, 15) as u32)
+    };
     let mut mask = 0u16;
-    for b in s["rpmEvidenceBins"].as_array().into_iter().flatten() {
-        let p = ((num(b, "averageRpm") - lo) / span * 16.0).floor();
-        mask |= 1u16 << ((p.clamp(0.0, 15.0) as i64).clamp(0, 15) as u32);
+    if let Some((_, _, Some((rb, _)))) = lazy {
+        rb.iter().flatten().for_each(|b| mask |= bit(b[3] / b[0]));
+    } else if let Some(arr) = s["rpmEvidenceBins"].as_array() {
+        arr.iter().for_each(|b| mask |= bit(num(b, "averageRpm")));
     }
     mask.count_ones() as usize
 }
-fn flush_bins(mut s: Value, dirty: bool) -> Value {
+fn flush_bins(mut s: Value, dirty: bool, rpm: Option<(RpmBins, bool)>) -> Value {
+    if let Some((bins, true)) = rpm {
+        s["rpmEvidenceBins"] = Value::Array((0..64).filter_map(|i| bins[i].map(|[c, p, t, r]| json!({"index":i as f64,"sampleCount":c,"powerWattsSum":p,"averagePowerWatts":p/c,"torqueNewtonsSum":t,"averageTorqueNewtons":t/c,"rpmSum":r,"averageRpm":r/c}))).collect());
+    }
     if dirty {
         s["bins"] = observation_bins(&s);
     }
@@ -317,23 +363,62 @@ fn cutoff(
     }
     Some(c)
 }
+#[rustfmt::skip]
+const CHANNELS: [(&str, &str); 14] = [
+    ("CarOrdinal", "carOrdinal"), ("CarClass", "carClass"), ("CarPerformanceIndex", "performanceIndex"), ("TimestampMS", "timestampMS"),
+    ("EngineMaxRpm", "engineMaxRpm"), ("CurrentEngineRpm", "rpm"), ("PowerWatts", "powerWatts"), ("TorqueNewtons", "torqueNewtons"),
+    ("Gear", "gear"), ("AccelInput", "accelInput"), ("BrakeInput", "brakeInput"), ("HandBrakeInput", "handBrakeInput"),
+    ("ClutchInput", "clutchInput"), ("SpeedMetersPerSecond", "speedMps"),
+];
+#[derive(Clone, Copy)]
+enum FrameRef<'a> {
+    Json(&'a Value),
+    Sample(([f64; 14], Option<f64>)),
+}
+fn slip_max(v: &Value) -> Option<f64> {
+    v.as_array()?.get(..4)?.iter().try_fold(0.0_f64, |m, x| {
+        Some(m.max(x.as_f64().filter(|f| f.is_finite())?.abs()))
+    })
+}
+// [PERF] Extract capture sample channels into stack scalars in a single pass without IndexMap allocations.
+fn sample_frame(sample: &Value) -> ([f64; 14], Option<f64>) {
+    let (mut vals, mut slip, mut missing) = ([f64::NAN; 14], None, None);
+    if let Some(o) = sample.as_object() {
+        for (k, v) in o {
+            if let Some(i) = CHANNELS.iter().position(|c| c.1 == k) {
+                vals[i] = v.as_f64().filter(|x| x.is_finite()).unwrap_or(f64::NAN);
+            } else if k == "missingChannels" {
+                missing = v.as_array();
+            } else if k == "tireSlipRatio" {
+                slip = slip_max(v);
+            }
+        }
+        for wire in missing.into_iter().flatten().filter_map(Value::as_str) {
+            if let Some(i) = CHANNELS.iter().position(|c| c.0 == wire) {
+                vals[i] = f64::NAN;
+            }
+        }
+    }
+    (vals, slip)
+}
 pub fn advance(state: &Value, frame: &Value, connected: bool, now: f64) -> Value {
     if !connected {
         return interrupt(state.clone(), "telemetry-disconnected");
     }
-    advance_owned(state.clone(), frame, now, None)
+    advance_owned(state.clone(), FrameRef::Json(frame), now, None)
 }
-fn advance_owned(mut s: Value, frame: &Value, now: f64, lazy: Option<&mut Lazy>) -> Value {
-    if frame.is_null() {
+fn advance_owned(mut s: Value, f: FrameRef<'_>, now: f64, mut lazy: Option<&mut Lazy>) -> Value {
+    if matches!(f, FrameRef::Json(v) if v.is_null()) {
         return interrupt(s, "waiting-frame");
     }
     if ["identity-changed", "timestamp-regressed"].contains(&s["guidance"].as_str().unwrap_or("")) {
         return s;
     }
-    let f = frame;
-    let ordinal = num(f, "CarOrdinal");
-    let class = num(f, "CarClass");
-    let pi = num(f, "CarPerformanceIndex");
+    let ch = |i: usize| match f {
+        FrameRef::Json(v) => num(v, CHANNELS[i].0),
+        FrameRef::Sample((v, _)) => v[i],
+    };
+    let (ordinal, class, pi) = (ch(0), ch(1), ch(2));
     if ![ordinal, class, pi]
         .iter()
         .all(|v| v.is_finite() && v.fract() == 0.0 && *v >= 0.0)
@@ -352,7 +437,7 @@ fn advance_owned(mut s: Value, frame: &Value, now: f64, lazy: Option<&mut Lazy>)
     {
         return with_guidance(s, "identity-changed");
     }
-    let (prev_ts, t) = (n(&s, "lastTimestampMs"), num(f, "TimestampMS"));
+    let (prev_ts, t) = (n(&s, "lastTimestampMs"), ch(3));
     if !t.is_finite() || t < 0.0 {
         if s["identity"].is_null() {
             s["identity"] = json!({"ordinal":ordinal,"carClass":class,"performanceIndex":pi});
@@ -371,7 +456,7 @@ fn advance_owned(mut s: Value, frame: &Value, now: f64, lazy: Option<&mut Lazy>)
         s["plateauHadOutputCut"] = json!(false);
         return interrupt(s, "timestamp-stalled");
     }
-    let (redline, rpm) = (num(f, "EngineMaxRpm"), num(f, "CurrentEngineRpm"));
+    let (redline, rpm) = (ch(4), ch(5));
     let rpm_ok =
         redline.is_finite() && redline > 0.0 && rpm.is_finite() && rpm > 0.0 && rpm <= redline;
     if prev_ts.is_some_and(|old| t < old) {
@@ -388,9 +473,7 @@ fn advance_owned(mut s: Value, frame: &Value, now: f64, lazy: Option<&mut Lazy>)
     }
     set(&mut s, "lastTimestampMs", t);
     set(&mut s, "lastProgressedAtMs", now);
-    let power = num(f, "PowerWatts");
-    let torque = num(f, "TorqueNewtons");
-    let gear = num(f, "Gear");
+    let (power, torque, gear) = (ch(6), ch(7), ch(8));
     if !rpm_ok {
         return interrupt(s, "engine-rpm-invalid");
     }
@@ -409,20 +492,18 @@ fn advance_owned(mut s: Value, frame: &Value, now: f64, lazy: Option<&mut Lazy>)
         set(&mut s, "gearSettleUntilMs", t + 500.0);
         s = interrupt(s, "gear-changing");
     }
-    if !num(f, "AccelInput").is_finite() || num(f, "AccelInput") < 250.0 {
+    let (accel, speed) = (ch(9), ch(13));
+    if !accel.is_finite() || accel < 250.0 {
         return interrupt(s, "input-not-wide-open");
     }
-    if ["BrakeInput", "HandBrakeInput", "ClutchInput"]
-        .iter()
-        .any(|k| num(f, k) != 0.0)
-    {
+    if [10, 11, 12].iter().any(|&i| ch(i) != 0.0) {
         return interrupt(s, "control-input-active");
     }
     if !power.is_finite() || !torque.is_finite() {
         return interrupt(s, "output-unavailable");
     }
     set(&mut s, "lastObservedGear", gear);
-    if !num(f, "SpeedMetersPerSecond").is_finite() || num(f, "SpeedMetersPerSecond") < 5.0 / 3.6 {
+    if !speed.is_finite() || speed < 5.0 / 3.6 {
         return interrupt(s, "vehicle-not-moving");
     }
     if prev_ts.is_some_and(|old| t - old > 1000.0) {
@@ -451,10 +532,36 @@ fn advance_owned(mut s: Value, frame: &Value, now: f64, lazy: Option<&mut Lazy>)
     }
     let accepted = num(&s, "acceptedMs") + if positive { delta.max(0.0) } else { 0.0 };
     set(&mut s, "acceptedMs", accepted);
+    let index = (rpm / redline * 64.0).floor().clamp(0.0, 63.0) as usize;
     if positive {
-        add_bin_in_place(&mut s["rpmEvidenceBins"], rpm, redline, power, torque);
+        if let Some((_, _, slot @ Some(_))) = lazy.as_deref_mut() {
+            let overflow =
+                slot.as_ref()
+                    .and_then(|(rb, _)| rb[index])
+                    .is_some_and(|[_, p, t, r]| {
+                        !(p + power).is_finite()
+                            || !(t + torque).is_finite()
+                            || !(r + rpm).is_finite()
+                    });
+            if overflow {
+                // Preserve the per-frame reducer's JSON null and peak handling for non-finite sums.
+                s = flush_bins(s, false, slot.take());
+            }
+        }
     }
-    let (pwr, trq) = peak_pairs(&s["rpmEvidenceBins"]);
+    let ((pwr, trq), rpm_len) = if let Some((_, _, Some((rb, has)))) = lazy.as_deref_mut() {
+        if positive {
+            let b = rb[index].get_or_insert([0.0; 4]);
+            (*b, *has) = ([b[0] + 1.0, b[1] + power, b[2] + torque, b[3] + rpm], true);
+        }
+        (stack_peaks(rb), rb.iter().flatten().count())
+    } else {
+        if positive {
+            add_bin_in_place(&mut s["rpmEvidenceBins"], rpm, redline, power, torque);
+        }
+        let rb = &s["rpmEvidenceBins"];
+        (peak_pairs(rb), rb.as_array().map_or(0, Vec::len))
+    };
     if n(&s, "effectiveRedline").is_some_and(|v| rpm > v + 50.0) {
         s["cutoffDetected"] = json!(false);
         s["powerDropoffDetected"] = json!(false);
@@ -467,7 +574,7 @@ fn advance_owned(mut s: Value, frame: &Value, now: f64, lazy: Option<&mut Lazy>)
         && pwr.is_some()
         && n(&s, "highestRpm").is_some()
         && num(&s, "lowestRpm") <= redline * 0.4
-        && s["rpmEvidenceBins"].as_array().map_or(0, Vec::len) >= 6;
+        && rpm_len >= 6;
     let cycles = if eligible {
         cutoff(
             &s["cutoffCycles"],
@@ -532,27 +639,22 @@ fn advance_owned(mut s: Value, frame: &Value, now: f64, lazy: Option<&mut Lazy>)
     } else {
         remove(&mut s, &["powerbandEndRpm"]);
     }
-    if let Some(wheels) = f["TireSlipRatio"].as_array().filter(|a| {
-        a.len() >= 4
-            && a[..4]
-                .iter()
-                .all(|v| v.as_f64().is_some_and(f64::is_finite))
-    }) {
-        let slip = wheels[..4]
-            .iter()
-            .map(|v| v.as_f64().unwrap().abs())
-            .fold(n(&s, "maxObservedNormalizedSlip").unwrap_or(0.0), f64::max);
+    if let Some(ms) = match f {
+        FrameRef::Sample((_, s)) => s,
+        FrameRef::Json(v) => slip_max(&v["TireSlipRatio"]),
+    } {
+        let slip = ms.max(n(&s, "maxObservedNormalizedSlip").unwrap_or(0.0));
         set(&mut s, "maxObservedNormalizedSlip", slip);
     }
     let g = if let Some(l) = lazy {
         l.1 = (pwr, trq);
-        if s["rpmEvidenceBins"].is_array() {
+        if l.2.map_or_else(|| s["rpmEvidenceBins"].is_array(), |r| r.1) {
             (l.0, s["bins"]) = (true, Value::Array(Vec::new()));
         }
         guidance(&s, now, Some(l))
     } else {
         s["bins"] = observation_bins(&s);
-        guidance(&s, now, Some(&(false, (pwr, trq))))
+        guidance(&s, now, Some(&(false, (pwr, trq), None)))
     };
     if !positive && g != "ready" {
         s["status"] = json!("collecting");
@@ -566,23 +668,7 @@ fn advance_owned(mut s: Value, frame: &Value, now: f64, lazy: Option<&mut Lazy>)
 pub fn capture_frame(sample: &Value) -> Value {
     let mut frame = Value::Object(serde_json::Map::with_capacity(16));
     let missing = sample["missingChannels"].as_array();
-    for (wire, key) in [
-        ("TimestampMS", "timestampMS"),
-        ("IsRaceOn", "isRaceOn"),
-        ("CarOrdinal", "carOrdinal"),
-        ("CarClass", "carClass"),
-        ("CarPerformanceIndex", "performanceIndex"),
-        ("EngineMaxRpm", "engineMaxRpm"),
-        ("CurrentEngineRpm", "rpm"),
-        ("SpeedMetersPerSecond", "speedMps"),
-        ("Gear", "gear"),
-        ("PowerWatts", "powerWatts"),
-        ("TorqueNewtons", "torqueNewtons"),
-        ("AccelInput", "accelInput"),
-        ("BrakeInput", "brakeInput"),
-        ("ClutchInput", "clutchInput"),
-        ("HandBrakeInput", "handBrakeInput"),
-    ] {
+    for (wire, key) in CHANNELS.iter().copied().chain([("IsRaceOn", "isRaceOn")]) {
         frame[wire] = if missing.is_some_and(|a| a.iter().any(|v| v == wire)) {
             Value::Null
         } else {
@@ -612,21 +698,28 @@ pub fn summary(state: Option<&Value>, id: &str) -> Value {
     out
 }
 pub fn analyze(input: &Value) -> Value {
-    let id = input["observationId"].as_str().unwrap_or("");
-    let car = input["carId"].as_str().unwrap_or("");
-    let Some(samples) = input["capture"]["samples"]
+    let (id, car) = (input["observationId"].as_str(), input["carId"].as_str());
+    analyze_parts(
+        id.unwrap_or(""),
+        car.unwrap_or(""),
+        &input["capture"],
+        &input["expected"],
+    )
+}
+pub(crate) fn analyze_parts(id: &str, car: &str, capture: &Value, expected: &Value) -> Value {
+    let Some(samples) = capture["samples"]
         .as_array()
         .filter(|s| !s.is_empty() && s.len() <= 30000)
     else {
         return summary(None, id);
     };
     let mut state = initial(car);
-    let mut lazy: Lazy = (false, (None, None));
+    let mut lazy: Lazy = (false, (None, None), Some(([None; 64], false)));
     let mut ready = None;
     for sample in samples {
-        let frame = capture_frame(sample);
-        let now = num(&frame, "TimestampMS");
-        state = advance_owned(state, &frame, now, Some(&mut lazy));
+        let s = sample_frame(sample);
+        let now = s.0[3];
+        state = advance_owned(state, FrameRef::Sample(s), now, Some(&mut lazy));
         if state["status"] == "blocked"
             || ["car-mismatch", "identity-incomplete"]
                 .contains(&state["guidance"].as_str().unwrap_or(""))
@@ -639,7 +732,6 @@ pub fn analyze(input: &Value) -> Value {
         }
     }
     let result = &state;
-    let expected = &input["expected"];
     if expected.is_object()
         && (["ordinal", "carClass", "performanceIndex"]
             .iter()
@@ -657,7 +749,7 @@ pub fn analyze(input: &Value) -> Value {
         }
         return put_peaks(out, p, "peakPower", "peakTorque");
     }
-    summary(Some(&flush_bins(state, lazy.0)), id)
+    summary(Some(&flush_bins(state, lazy.0, lazy.2)), id)
 }
 
 pub fn batch(input: &Value) -> Result<Value, String> {
@@ -687,19 +779,20 @@ pub fn batch(input: &Value) -> Result<Value, String> {
         return Err("Invalid measurement state".into());
     }
     let now = n(input, "nowMs").ok_or("nowMs must be finite")?;
-    let mut lazy: Lazy = (false, peak_pairs(&state["rpmEvidenceBins"]));
+    // [PERF] Keep rpmEvidenceBins off JSON state during batch replay to eliminate ready-snapshot deep clones.
+    let mut lazy = batch_lazy(&mut state);
     let mut ready = None;
     for sample in samples {
-        let frame = capture_frame(sample);
-        state = advance_owned(state, &frame, now, Some(&mut lazy));
+        let f = FrameRef::Sample(sample_frame(sample));
+        state = advance_owned(state, f, now, Some(&mut lazy));
         if state["status"] == "blocked" {
             ready = None;
         } else if state["guidance"] == "ready" || guidance(&state, now, Some(&lazy)) == "ready" {
-            ready = Some((state.clone(), lazy.0));
+            ready = Some((state.clone(), lazy.0, lazy.2));
         }
     }
-    state = flush_bins(state, lazy.0);
-    let ready = ready.map(|(s, d)| flush_bins(s, d));
+    state = flush_bins(state, lazy.0, lazy.2);
+    let ready = ready.map(|(s, d, r)| flush_bins(s, d, r));
     if input["connected"] == false {
         state = advance(&state, &Value::Null, false, now);
     }

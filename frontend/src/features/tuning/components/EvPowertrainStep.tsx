@@ -47,7 +47,7 @@ export function EvPowertrainStep({ enabled, onBusyChange }: { enabled: boolean; 
     const origin = m.key;
     return run(async () => { await saveCarParams(); if (mounted.current && latestKey.current === origin) m.restart(); });
   };
-  return <section className="d-flex flex-column gap-3">
+  return <section className="d-flex flex-column gap-3" aria-label={t('EV measurement & gearing')}>
     <div className="workspace-section">
       <h3 className="workspace-section-heading workspace-panel-header">{t('EV measurement & gearing')} <span className="badge text-bg-secondary">{t('Foundation model')}</span></h3>
     </div>
@@ -64,12 +64,12 @@ export function EvPowertrainStep({ enabled, onBusyChange }: { enabled: boolean; 
           setupValidation.status === 'pending' ? t('Calculating tuning results…') :
           !setupValid ? t('Confirm the current EV gearbox before recording.') :
           t(recording ? 'EV collection is active. You can switch to the game now.' : result ? 'EV calculation is ready.' : 'Pause collection after all gear runs, then calculate the EV baseline.')}
-        <div className="small text-body-secondary">{t('Collected frames')}: {m.sampleCount} / 30000 · {t(m.phase)}</div>
+        <div className="small text-body-secondary">{t('Collected frames: {count} / {max} · {phase}', { count: m.sampleCount, max: 30000, phase: t(m.phase) })}</div>
         {m.warnings?.map(reason => <div className="small text-body-secondary" key={reason}>{t(reason)}</div>)}
       </div>
       <div className="table-responsive">
         <table className="table table-sm">
-          <thead><tr><th>{t('Gear')}</th><th>{t('Clean acceleration data')}</th><th>RPM</th><th>{t('Zero-output samples')}</th><th>{t('Measurement status')}</th></tr></thead>
+          <thead><tr><th>{t('Gear')}</th><th>{t('Clean acceleration data')}</th><th>{t('RPM')}</th><th>{t('Zero-output samples')}</th><th>{t('Measurement status')}</th></tr></thead>
           <tbody>{(setup?.gearRatios ?? []).map((_, i) => {
             const g = m.state.gears.find(v => v.gear === i + 1);
             return <tr key={i}><th>{i + 1}</th><td>{((g?.acceptedMs ?? 0) / 1000).toFixed(1)} s</td>

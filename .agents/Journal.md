@@ -1,5 +1,10 @@
 # Agent 開發經驗日誌 (Journal) - FH6-HorizonTuner
 
+## 2026-11-29 / 內建 HUD 共通行為（Aster as Codex）
+
+- 採用 `halfmoon-design-system`、`telemetry-udp-protocol` 與 `pr-author-maintainer`。在同一個啟動器停用插值後送入 100、200、150 三個來源時間戳，可分辨 AP1 與 R34 對舊封包的處理。重複繪製同一筆來源時，訊號逾時仍須從最後一次來源時間戳推進起算。
+- 停送後關動效，應在設定事件返回時檢查 iframe 的 filter、transform 和外層彈簧位移。測銷毀時保留原文件，再送一次動畫或遙測訊息。直接移除 iframe 會連帶終止排程，遮蔽清理缺漏。
+
 ## 2026-11-24 / 原生 ONNX OCR 接入與實圖比較（Codex）
 
 - 後續發行／準確度研究採用 portable-release-validation。固定54個答案的開發集，排除驅動／鎖頭圖示，已知單行用rec但badge保留det，7輪由51/54、1510ms改善為53/54、1221ms。這組改了2個ROI，非同ROI只換模型的比較，仍需獨立驗證集。原始ROI隔離DLL測試：bicubic改bilinear＋PixelOffsetModeHalf為52/54（2輪）；不可宣稱等價OpenCV。stats錯讀4.001時confidence仍約.988，不能以高分取代單位／欄位證據。未修改正式OCR預設或發布資產。
@@ -1323,7 +1328,7 @@
 
 - **重現**：僅比對 literal `url()`／`@import` 無法阻擋 CSS escape 及 `image-set()` 字串 URL；不支援 replaceSync 時的 DOM fallback 仍會寫入樣式。ThemeProvider 載入舊設定及接收設定也會繞過編輯器驗證。
 - **處理**：解碼 CSS escape 後檢查資源函式，移除驗證階段 DOM 寫入，並在共用 style 注入點再次驗證。被拒絕的原稿保留供修正，合法純樣式仍生效。
-- **證據**：新增案例在修正前 6 failed／28 passed，修正後 34 passed；完整整合至 main 的 9df8018f 後，前端 1777 passed，production build 通過。這是政策與 DOM 邊界回歸，不代表已完成所有瀏覽器攻擊面的安全認證。
+- **證據**：新增案例在修正前 6 failed／28 passed，修正後 34 passed；完整前端 1854 passed／1 skipped，production build 通過。這是政策與 DOM 邊界回歸，不代表已完成所有瀏覽器攻擊面的安全認證。
 - **Skills**：`halfmoon-design-system`、`pr-author-maintainer`、`pr-review-evaluation`、`ponytail`。
 
 ## 2026-10-19 / Audio Head 獨立元素與共用訊息重播（Codex as Codex）
@@ -1567,3 +1572,32 @@
 - FH6 封包的 TireCombinedSlip 提供每輪標準化合成滑移，其絕對值超過 1.0 即為抓地力警示門檻。桌面及 HUD 依此決定半徑與標記；橫向、縱向滑移提供方向。舊資料缺少合成欄位時，以 ≈ 標出估算。滑移角讀值與趨勢保留正規化數值。[Forza Data Out](https://support.forza.net/hc/en-us/articles/51744149102611-Forza-Horizon-6-Data-Out-Documentation)
 - 放大 0.8–1.2 區間並比較淺色、深色及灰階後，修正窄版負數截斷、淺色格線對比與越界標記的輪廓。Chromium 以合成封包驗證；整合至 main 的 9df8018f 後，前端 1777 passed。提交前對照圖與邊界案例見[視覺審查](../docs/frontend/assets/tire-radar-review/visual-review.pdf)。
 - 使用技能為 `halfmoon-design-system`、`huge-component-refactoring`。
+## 2026-11-29 / 引擎搜尋提早結束與商店繁簡 OCR（Codex as Codex）
+
+- 使用者回報已找到節氣門仍遍歷，引擎返回後因heading=`升级商店`遭「尚未返回升級商店」拒絕。通用路徑原本只記錄NA候選，必須掃完整個分類才回傳；快速路徑亦會多移動至底部核對模板。
+- 統一引擎正向證據判斷：當前分類是引擎，且同時讀到節氣門與自然進氣說明，即可立即回傳NA；沒有說明則繼續找增壓器，同一分類的增壓名稱優先。商店OCR僅統一已知繁簡字形，不用描述文字替代頁面標題，不對數值或任意近似字模糊比對。
+- 採用`pr-author-maintainer`。新增17個回歸案例涵蓋使用者回報文字、兩種遍歷路徑立即結束、缺少NA證據繼續找雙渦輪、兩種機械增壓與錯頁拒絕。九個auto_tune測試模組89 passed、3 skipped、54 subtests passed，含既有原生OCR／跨車固定原圖；3個舊DB5原圖案例缺目錄略過。Ruff及diff檢查通過。本機MCP端點未連上，沒有宣稱本次已在當前車輛實跑或已更新執行檔。
+
+## 2026-11-29 / R8 零件標題裁切（Codex as Codex）
+
+- 2020 Audi R8 V10 performance（S1 800）首趟實跑已通過NA與返回商店，但68.685秒因前輪胎寬被讀為「前輪胎寛」、後輪胎寬被讀為「後輪胎克」停止；尚未套用調校。
+- 原裁切包含黑色標題列外的亮色車庫背景。將零件頁標題限制在標題列內，保留精確前後軸、已安裝徽章及尺寸唯一性檢查，不以寛／克模糊替換寬。三張人工核對、固定SHA-256的R8原圖回放通過，錯軸仍拒絕；既有跨車原圖保持通過。
+- 採用`portable-release-validation`、`computer-use`與`pr-author-maintainer`。重新離線建置原生OCR資產後再打包，避免使用本機舊DLL。九個控制器測試模組90 passed、3 skipped、54 subtests passed；略過案例仍為缺少舊DB5原圖。實機完整重跑結果另附驗收文件。
+- 第二趟136.574秒停在地圖：活動標題已正確讀到嘉年華一公里，但圖示是深紫紅色，原亮紅色門檻漏掉起跑燈。調整紅色色相分離的亮度範圍，仍要求白色燈形狀、附近唯一圖示、精確活動名稱及傳送前道路幾何；新增真實正例與其他活動負例。91 passed、3 skipped、54 subtests passed。此趟22項底盤已保存，尚未進行量測或套用齒比。
+- 第四趟100.328秒停在放大後圖示：最大縮放下起跑燈由小圖示放大到約28×31參考像素，補上橫桿、六個白燈與中柱的獨立範本，仍以附近唯一候選與跑道邊線驗證落點。固定hash原圖回放通過，九個模組92 passed、3 skipped、54 subtests passed。第三趟曾因測試起始游標遮住「目前車輛」在3.210秒停止，移開游標後重跑，未以錯字放寬車卡身分守衛。
+- 第五趟154.059秒通過道路傳送，但以大圖示中心當作落點基準，使遙測Z=-372.83，比既有起跑Z=-352.76多20.07m；位置守衛阻止油門。大圖示錨點改回上方燈列，保留原本96px道路偏移與所有位置／朝向守衛；9項路線測試通過，下一趟確認實際落地。
+- 第六趟Full EXE `21d97ee9…`由MCP啟動，R8 Road／Winter全程171.238秒、無人工介入完成，30項保存後回讀。實際落地Z=-352.760；三檔9.939秒有效資料、16個RPM區間一次通過，終傳4.82。所有展開控制器Python與6a05f4ab逐檔bytes一致；前端／後端仍沿用48a0a4b1建置。相同EXE隔離環境重播R8三張原圖兩輪6/6通過、worker1.384秒。完整證據及局限見docs/guides/auto-tune-r8-acceptance.json與auto-tune-validation.md；成功跑次起始底盤已含前幾次套用值，游標須事先離開文字區域，不推論全車型可靠度。
+
+## 2026-11-29 / S2000 車名字距 OCR（Codex as Codex）
+
+- 使用者更換至2003 Honda S2000（427、B600、RWD）後，首趟83.512秒在Step2彈簧回讀因`2003HondaS2000`停止，尚未保存該次底盤變更；以遊戲「不套用」放棄後重跑。OCR有時合併年份與品牌空白，原年份解析強制空白造成拒絕。
+- 年份後允許省略空白，但品牌必須以字母開始；保留全部年份與名稱字元，後續既有去空白精確比較仍拒絕不同年份／車型。新增年份缺漏／數字串負例與固定hash實際彈簧截圖回放。94 passed、3 skipped、61 subtests passed；Ruff通過。採用既有computer-use、portable-release-validation與pr-author-maintainer流程，完整實機結果另記。
+- 新版Full EXE `64605909…`、控制器6df7eb03，MCP完整S2000 Road／Winter驗收191.672秒，26項保存後回讀，無人工介入；三檔有效14.769秒、16個RPM區間一次通過。初始胎壓31／31、防傾桿39.3／31.1、彈簧677.7／750.5均有實際改值；終傳5.70。失敗原圖隔離EXE回放2/2、worker1.053秒，所有控制器bytes一致。詳細數值與證據見docs/guides/auto-tune-s2000-acceptance.json。
+
+## 2026-11-30 / Mustang 發射控制與換檔過渡（Codex as Codex）
+
+- Mustang（1654、A700、RWD）原本二檔靜止立即全油門偏航。依遊戲發射控制說明與網路示範，先確認手剎車，再全油門等待穩定轉速平台，釋放後才起步。實測會自動回一檔且手剎車拉起期間鎖檔；釋放瞬間升檔亦可能被忽略。改以遙測確認至少 3 m/s 再升檔，逐檔確認，最多重送一次；短暫 Gear=11 是空檔，只等待、不重送。指定二／三檔確認後才開始採樣。
+- 保留靜止、車輛身分、遙測時間前進、跑道與踏板守衛。平台確認、入檔與失敗均有界；釋放輸入並煞停後保存完整起步與行駛原始封包及錯誤。未改 Rust 調校公式或資格，也未放寬偏航界線。輪胎仍可能滑移，不把沒有偏航中止等同完全消除打滑。
+- 同次全流程首段另遇引擎標題二值化只剩「引」；黑色標題列內原圖裁切可正確保留「擎」。固定 hash Mustang 真實原圖通過，沒有增加錯字模糊匹配。
+- 採用 computer-use、portable-release-validation、pr-author-maintainer。54 項起步／量測測試通過；十個工具模組 100 passed、13 skipped、34 subtests passed，外部 corpus 未設定的選用回放略過，Mustang 原生原圖另通過。Ruff、diff、Tauri Full 與隔離 OCR smoke 通過。
+- Full EXE `94e367fe…`，MCP `run-1795972245365658-58496-0` 完整 Road／Spring 驗收 **242.630 秒**，無人工介入，26 項保存後回讀。三檔高轉覆蓋不足，自動改二檔取得有效 10.343 秒、16 個 RPM 區間；終傳 3.55，一至六檔 2.34／1.71／1.30／1.03／0.85／0.72。底盤開始時已含前幾次建議；所有 16 個展開 Python 檔與來源一致，前端／Rust 建置仍為 48a0a4b1。完整數值、負例及限制見 docs/guides/auto-tune-mustang-launch-acceptance.json 與 auto-tune-launch-control.md。

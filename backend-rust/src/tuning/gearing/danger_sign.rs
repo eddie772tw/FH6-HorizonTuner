@@ -6,8 +6,19 @@ use std::f64::consts::PI;
 fn clamp(v: f64, min: f64, max: f64) -> f64 {
     v.max(min).min(max)
 }
+fn positive(v: Option<f64>, fallback: f64) -> f64 {
+    v.filter(|v| v.is_finite() && *v > 0.0).unwrap_or(fallback)
+}
+fn total_ratio(rpm: f64, c: f64, v: f64, g: f64) -> f64 {
+    let r = (rpm * c * 60.0) / (g * v * 1000.0);
+    if r.is_normal() {
+        return r;
+    }
+    (rpm / v) * (c * 60.0 / (g * 1000.0))
+}
 fn r2(n: f64) -> f64 {
-    (n * 100.0).round() / 100.0
+    let r = (n * 100.0).round() / 100.0;
+    [n, r][r.is_finite() as usize]
 }
 pub fn calculate(
     mut num_gears: usize,
@@ -43,20 +54,24 @@ pub fn calculate(
         .as_deref()
         .map(Drivetrain::from_str_loose)
         .unwrap_or(Drivetrain::RWD);
-    let max_hp = car_params.max_hp.unwrap_or(300.0).max(1.0);
+    let max_hp = positive(car_params.max_hp, 300.0).max(1.0);
     let rpm_hp = car_params
         .max_hp_rpm
-        .filter(|&v| v > 0.0)
+        .filter(|&v| v.is_finite() && v > 0.0)
         .unwrap_or(max_rpm * 0.85);
     let rpm_t = car_params
         .max_torque_rpm
-        .filter(|&v| v > 0.0)
+        .filter(|&v| v.is_finite() && v > 0.0)
         .unwrap_or(max_rpm * 0.60);
     let max_torque = car_params
         .max_torque
-        .filter(|&v| v > 0.0)
-        .unwrap_or_else(|| (max_hp * 7021.5) / rpm_t.max(1.0));
-    let engine_type = car_params.induction.as_deref().unwrap_or("NA");
+        .filter(|&v| v.is_finite() && v > 0.0)
+        .unwrap_or_else(|| {
+            let rt = rpm_t.max(1.0);
+            let d = (max_hp * 7021.5) / rt;
+            [((max_hp / rt) * 7021.5).min(f64::MAX), d][d.is_finite() as usize]
+        });
+    let engine_type = car_params.induction.as_deref().unwrap_or("NA").trim();
     let (w_tire, ar, s_rim) = if dt == Drivetrain::FWD {
         (
             car_params.front_tire_width.unwrap_or(245.0),
@@ -70,6 +85,8 @@ pub fn calculate(
             car_params.rear_tire_rim.unwrap_or(18.0),
         )
     };
+    let (w_tire, ar) = (positive(Some(w_tire), 245.0), positive(Some(ar), 40.0));
+    let s_rim = positive(Some(s_rim), 18.0);
     let raw_c = ((((w_tire * ar) / 100.0) * 2.0 + s_rim * 25.4) * PI) / 1000.0;
     let c = if raw_c.is_finite() && raw_c > 0.1 {
         raw_c
@@ -84,8 +101,8 @@ pub fn calculate(
         gears[i] = gears[i - 1] * r;
     }
     let g_top = gears[num_gears - 1];
-    let mut fd = (rpm_hp * c * 60.0) / (g_top * v_theo * 1000.0);
-    fd = clamp(fd, 2.0, 6.5);
+    let mut fd = total_ratio(rpm_hp, c, v_theo, g_top);
+    fd = if fd > 0.0 { clamp(fd, 2.0, 6.5) } else { 3.50 };
     // Secondary Correction Mechanism
     if let Some(sc) = secondary_correction {
         if sc.simulated_top_speed.is_some() || sc.soft_max_speed.is_some() {
@@ -125,14 +142,14 @@ pub fn calculate(
                 && (target_top_speed_at_peak_hp_kmh - baseline_top_speed_kmh).abs() > 0.1
             {
                 let target_top_total_ratio =
-                    (rpm_hp * c * 60.0) / (target_top_speed_at_peak_hp_kmh * 1000.0);
+                    total_ratio(rpm_hp, c, target_top_speed_at_peak_hp_kmh, 1.0);
                 let base_top_gear = gears[top_gear_idx];
 
                 let target_fd = target_top_total_ratio / base_top_gear;
 
                 if (2.0..=6.1).contains(&target_fd) {
                     fd = target_fd;
-                } else {
+                } else if target_fd > 0.0 {
                     fd = clamp(target_fd, 2.0, 6.1);
                     let mut new_gtop = target_top_total_ratio / fd;
 
@@ -151,12 +168,14 @@ pub fn calculate(
                         } else {
                             0.85
                         };
-                        let is_turbo = engine_type == "Turbo" || engine_type == "TwinTurbo";
+                        let is_turbo = engine_type.eq_ignore_ascii_case("Turbo")
+                            || engine_type.eq_ignore_ascii_case("TwinTurbo");
                         let r_min = if is_turbo {
                             (0.68_f64).max(r_redline_hp * (0.80_f64).max(r_band))
                         } else {
                             (0.62_f64).max(r_redline_hp * (0.75_f64).max(r_band))
                         };
+                        let r_min = r_min.min(1.0);
                         let r_max = (0.92_f64).min(r_redline_hp).max(r_min);
 
                         let mut r_raw = Vec::with_capacity(num_steps);
@@ -188,7 +207,7 @@ pub fn calculate(
                             gears[i] = gears[i - 1] * r_adj;
                         }
                     } else {
-                        gears[top_gear_idx] = new_gtop;
+                        gears[top_gear_idx] = clamp(new_gtop, 0.10, 6.00);
                     }
 
                     for i in active_gear_count..num_gears {
@@ -199,11 +218,11 @@ pub fn calculate(
         }
     }
 
-    if fd.is_nan() || fd.is_infinite() || fd == 0.0 {
+    if !fd.is_finite() || fd <= 0.0 {
         fd = 3.50;
     }
     for g in gears.iter_mut() {
-        if g.is_nan() || g.is_infinite() || *g == 0.0 {
+        if !g.is_finite() || *g <= 0.0 {
             *g = 1.0;
         }
     }

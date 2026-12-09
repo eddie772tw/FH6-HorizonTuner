@@ -469,3 +469,83 @@ fn hard_target_closure_outer_bracket_completeness_and_preview_cap_overflow_guard
         .contains("preview constraint"));
     unavailable(conflicting);
 }
+
+#[test]
+fn drag_scaling_overflow_prior_closure_and_diagnostics_status_guard() {
+    let baseline = solve_candidate(6, &target(params(), 250.0, "manual"), 7500.0, None, None);
+    available(&baseline, 6);
+
+    // 1. respects_hard_targets and adjusted_diagnostics must reject unavailable diagnostics
+    //    even when numeric endpoint fields were populated before solving failed.
+    let impossible = DragObservedBounds {
+        source: "user-observed".into(),
+        final_drive: range(2.0, 2.0),
+        gears: [4.0, 3.5, 3.0, 2.5, 2.0, 1.5].map(|g| range(g, g)).to_vec(),
+    };
+    let failed = solve_candidate(
+        6,
+        &target(params(), 250.0, "manual"),
+        7500.0,
+        None,
+        Some(&impossible),
+    );
+    assert_eq!(failed.diagnostics["status"], "unavailable");
+    assert!(!respects_hard_targets(
+        &baseline.gearing,
+        &failed.diagnostics
+    ));
+    let rejected = adjusted_diagnostics(&baseline.gearing, &failed.diagnostics);
+    assert_eq!(rejected["status"], "unavailable");
+    assert_eq!(rejected["dragFinishAvailability"]["status"], "unavailable");
+
+    for non_obj in [json!(null), json!(123), json!(["bad"])] {
+        let out = adjusted_diagnostics(&baseline.gearing, &non_obj);
+        assert_eq!(out["modelVersion"], "aego-drag-joint/v1");
+        assert_eq!(out["status"], "unavailable");
+    }
+
+    // 2. Extreme hp/weight ratios must not overflow or underflow the prior into false rejection.
+    for (hp, weight) in [(1e308, 1e-10), (1e-200, 1e200)] {
+        let mut p = target(params(), 250.0, "manual");
+        p.max_hp = Some(hp);
+        p.weight = Some(weight);
+        let res = solve_candidate(6, &p, 7500.0, None, None);
+        available(&res, 6);
+        assert!(res.diagnostics["priorTargetSpeedKmh"]
+            .as_f64()
+            .unwrap()
+            .is_finite());
+        assert!(res.diagnostics["priorTargetSpeedKmh"].as_f64().unwrap() > 0.0);
+    }
+
+    // 3. Guarded tire sidewall scaling (width * aspect / 100) avoids intermediate overflow.
+    let mut wide = target(params(), 250.0, "manual");
+    wide.rear_tire_width = Some(1e307);
+    wide.rear_tire_aspect = Some(40.0);
+    wide.rear_tire_rim = Some(18.0);
+    wide.max_hp_rpm = Some(1e-301);
+    wide.max_torque_rpm = Some(5e-302);
+    let wide_res = solve_candidate(6, &wide, 1e-301, None, None);
+    available(&wide_res, 6);
+
+    // 4. Intermediate k = rpm * circumference * 60 / 1000 overflow yields finite endpoint totals
+    //    rather than aborting with a premature k-overflow error before checking bounds.
+    let mut high_k = target(params(), 2e305, "manual");
+    high_k.max_hp_rpm = Some(2e306);
+    high_k.max_torque_rpm = Some(1e306);
+    let high_k_res = solve_candidate(6, &high_k, 2e306, None, None);
+    assert!(high_k_res.diagnostics["targetTotalRatio"]
+        .as_f64()
+        .unwrap()
+        .is_finite());
+    assert!(high_k_res.diagnostics["launchTargetTotalRatio"]
+        .as_f64()
+        .unwrap()
+        .is_finite());
+    assert!(!high_k_res
+        .gearing
+        .unsupported_reason
+        .as_deref()
+        .unwrap_or("")
+        .contains("finite engineering domain"));
+}

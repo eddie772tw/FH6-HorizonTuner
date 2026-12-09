@@ -47,12 +47,16 @@ fn format_i64(n: i64, buf: &mut [u8; 24]) -> &str {
     }
     std::str::from_utf8(&buf[i..]).unwrap_or("0")
 }
+pub use crate::profile_io::MAX_CACHED_PROFILES;
+pub const MAX_UDP_AUTO_CREATED_PROFILES: usize = 32;
 struct Engine {
     race: RaceRecorder,
     drag: DragRecorder,
     road: RoadService,
     dyno: DynoQualityGateRegistry,
     last_profile_save: Instant,
+    udp_profiles: std::collections::BTreeMap<String, (bool, bool)>,
+    udp_persisted_new: usize,
 }
 pub struct App {
     pub auto_tune: crate::auto_tune::AutoTune,
@@ -106,6 +110,8 @@ impl App {
             road,
             dyno: DynoQualityGateRegistry::default(),
             last_profile_save: Instant::now(),
+            udp_profiles: std::collections::BTreeMap::new(),
+            udp_persisted_new: 0,
         };
         let (telemetry, _) = watch::channel(None);
         let native = NativeServices::for_data_root(root);
@@ -158,31 +164,89 @@ impl App {
         let mut id_buf = [0u8; 24];
         let id = format_i64(ordinal, &mut id_buf);
         let mut cache = lock(&self.config.profiles);
-        let mut created = false;
         if ordinal > 0 && !cache.contains_key(id) {
             drop(cache);
-            match self.config.live_car_params(id) {
-                crate::profile_io::Lookup::Ready(val) => {
-                    let mut c = lock(&self.config.profiles);
-                    c.insert(id.to_string(), val);
-                    if c.len() > 20 {
-                        if let Some(old) = c.keys().find(|k| k.as_str() != id).cloned() {
-                            c.remove(&old);
-                            engine.dyno.discard(&old);
-                        }
-                    }
+            let loaded = match self.config.live_car_params(id) {
+                crate::profile_io::Lookup::Ready(val) => Some((val, false)),
+                crate::profile_io::Lookup::Missing
+                    if settings["race_recording"].as_bool().unwrap_or(true)
+                        && frame["IsRaceOn"].as_i64() == Some(1) =>
+                {
+                    Some((telemetry::create_default_car_params(), true))
                 }
-                crate::profile_io::Lookup::Missing => {
-                    if settings["race_recording"].as_bool().unwrap_or(true) {
-                        lock(&self.config.profiles)
-                            .insert(id.to_string(), telemetry::create_default_car_params());
-                        created = true;
-                    }
-                }
-                _ => {}
-            }
+                _ => None,
+            };
             cache = lock(&self.config.profiles);
+            if let Some((val, is_new)) = loaded {
+                if !cache.contains_key(id) {
+                    cache.insert(id.to_string(), val);
+                    if is_new {
+                        engine.udp_profiles.insert(id.to_string(), (true, false));
+                    }
+                }
+            }
         }
+        // Evict excess cached profiles cleanly; dirty entries are handed off to persistence first
+        // so pending dyno updates survive cache eviction.
+        while cache.len() > MAX_CACHED_PROFILES {
+            let clean_old = cache
+                .keys()
+                .find(|k| {
+                    k.as_str() != id
+                        && !(engine.udp_profiles.get(*k).is_some_and(|&(_, dirty)| dirty)
+                            && self.config.is_profile_dirty(k))
+                })
+                .cloned();
+            if let Some(old) = clean_old {
+                cache.remove(&old);
+                engine.dyno.discard(&old);
+                engine.udp_profiles.remove(&old);
+                self.config.clear_profile_dirty(&old);
+                continue;
+            }
+            let Some(dirty_old) = cache.keys().find(|k| k.as_str() != id).cloned() else {
+                break;
+            };
+            let tracked_new = engine.udp_profiles.get(&dirty_old).is_some_and(|&(e, _)| e);
+            if tracked_new && engine.udp_persisted_new >= MAX_UDP_AUTO_CREATED_PROFILES {
+                cache.remove(&dirty_old);
+                engine.dyno.discard(&dirty_old);
+                engine.udp_profiles.remove(&dirty_old);
+                self.config.clear_profile_dirty(&dirty_old);
+                continue;
+            }
+            let Some(profile_save) = cache.get(&dirty_old).cloned() else {
+                break;
+            };
+            // Release profiles mutex before ProfileIo::save to uphold lock order:
+            // engine -> work.state -> profiles -> dirty_profiles.
+            drop(cache);
+            let handed_off = self
+                .config
+                .schedule_car_params(&dirty_old, profile_save)
+                .is_ok();
+            cache = lock(&self.config.profiles);
+            if handed_off {
+                cache.remove(&dirty_old);
+                engine.dyno.discard(&dirty_old);
+                if let Some((was_new, _)) = engine.udp_profiles.remove(&dirty_old) {
+                    engine.udp_persisted_new += usize::from(was_new);
+                }
+                self.config.clear_profile_dirty(&dirty_old);
+            } else {
+                lock(&self.metrics).profile_failures += 1;
+                // Keep dirty_old cached when persistence handoff fails; roll back non-dirty id to preserve bound.
+                let id_is_dirty = engine.udp_profiles.get(id).is_some_and(|&(_, dirty)| dirty)
+                    && self.config.is_profile_dirty(id);
+                if !id_is_dirty {
+                    cache.remove(id);
+                    engine.dyno.discard(id);
+                    engine.udp_profiles.remove(id);
+                }
+                break;
+            }
+        }
+        engine.udp_profiles.retain(|k, _| cache.contains_key(k));
         // [PERF] In 60Hz steady state, update cached profile in-place to eliminate
         // deep-cloning the entire JSON tree and redundant mutex locks on every frame.
         let profile = (ordinal > 0).then(|| cache.get_mut(id)).flatten();
@@ -202,14 +266,29 @@ impl App {
                 &engine.dyno,
                 id,
             );
-            let to_save = (created
-                || reset
-                || (changed && engine.last_profile_save.elapsed().as_secs() >= 5))
-                .then(|| profile.clone());
+            let is_new = engine.udp_profiles.get(id).is_some_and(|&(e, _)| e);
+            let mut to_save = None;
+            // Throttle and require real dyno changes before persisting UDP-discovered cars (CWE-400).
+            if (changed || (reset && !is_new))
+                && (!is_new || engine.udp_persisted_new < MAX_UDP_AUTO_CREATED_PROFILES)
+            {
+                match engine.udp_profiles.get_mut(id) {
+                    Some((_, d)) => *d = true,
+                    None => _ = engine.udp_profiles.insert(id.to_string(), (false, true)),
+                }
+                self.config.mark_profile_dirty(id);
+                to_save =
+                    (engine.last_profile_save.elapsed().as_secs() >= 5).then(|| profile.clone());
+            }
             drop(cache);
             if let Some(profile_save) = to_save {
                 if self.config.schedule_car_params(id, profile_save).is_err() {
                     lock(&self.metrics).profile_failures += 1;
+                } else {
+                    if let Some((was_new, _)) = engine.udp_profiles.remove(id) {
+                        engine.udp_persisted_new += usize::from(was_new);
+                    }
+                    self.config.clear_profile_dirty(id);
                 }
                 engine.last_profile_save = Instant::now();
             }
@@ -294,6 +373,8 @@ impl App {
         engine.race.save_latest_and_clear("application-shutdown");
         let _ = self.persist_commands(&mut engine.race);
         engine.road.shutdown();
+        let tracked = std::mem::take(&mut engine.udp_profiles);
+        let mut n = engine.udp_persisted_new;
         drop(engine);
         if let Err(error) = self.persistence.flush() {
             eprintln!("recorder shutdown flush: {error}");
@@ -303,6 +384,14 @@ impl App {
         }
         let profiles = lock(&self.config.profiles).clone();
         for (id, profile) in profiles {
+            if !self.config.is_profile_dirty(&id) {
+                continue;
+            }
+            let e = match tracked.get(&id) {
+                Some(&(e, true)) if !e || n < MAX_UDP_AUTO_CREATED_PROFILES => e,
+                _ => continue,
+            };
+            n += usize::from(e);
             if let Err(e) = self.config.save_car_params(&id, &profile) {
                 eprintln!("profile shutdown write: {e}");
             }
@@ -573,11 +662,16 @@ impl App {
             .get("format")
             .map(|s| s.as_str())
             .unwrap_or("csv");
-        if !is_raw && format_param == "ld" {
-            let meta = self
-                .database
-                .get_session_metadata(&id)
-                .map_err(database_error)?;
+        let trim_meta = if !is_raw {
+            match self.database.get_session_metadata(&id) {
+                Ok(meta) => Some(meta),
+                Err(error) if format_param == "ld" => return Err(database_error(error)),
+                Err(_) => None,
+            }
+        } else {
+            None
+        };
+        if let (true, Some(meta)) = (format_param == "ld", &trim_meta) {
             if meta
                 .get("trim_analysis")
                 .and_then(|trim| trim.get("valid_lap_windows"))
@@ -594,51 +688,54 @@ impl App {
                 return Err(ApiError::invalid("Valid laps contain a telemetry gap; export CSV or select raw data instead of interpolating across the missing interval"));
             }
         }
+        // [PERF] Project only the 36 fields read by trim, MoTeC CSV/LD export, and LDX beacons.
+        static MOTEC_CH: std::sync::LazyLock<std::collections::HashSet<String>> =
+            std::sync::LazyLock::new(|| {
+                "time lap_distance DistanceTraveled LapNumber SpeedMetersPerSecond speed CurrentEngineRpm Gear AccelInput accel_pct BrakeInput brake_pct ClutchInput clutch_pct HandBrakeInput handbrake_pct steer_pct SteerInput AccelerationX AccelerationZ AccelerationY Boost Fuel PowerWatts Power TorqueNewtons Torque SuspTravel NormalizedSuspensionTravel SuspensionTravelMeters TireSlipAngle TireSlipRatio TireTemp PositionZ PositionX PositionY"
+                    .split_whitespace().map(str::to_owned).collect()
+            });
         let points = self
             .database
-            .get_telemetry_points(&id, None)
+            .get_telemetry_points_filtered(&id, None, 1, Some(&MOTEC_CH))
             .map_err(database_error)?;
         if points.is_empty() {
             return Ok(failure("No telemetry data points found in session"));
         }
-        let points = if !is_raw {
-            if let Ok(meta) = self.database.get_session_metadata(&id) {
-                if let Some(trim) = meta.get("trim_analysis") {
-                    let start = trim
-                        .get("valid_start_time")
-                        .and_then(Value::as_f64)
-                        .unwrap_or(0.0);
-                    let end = trim
-                        .get("valid_end_time")
-                        .and_then(Value::as_f64)
-                        .unwrap_or(f64::INFINITY);
-                    let filtered: Vec<Value> = points
-                        .into_iter()
-                        .filter(|p| {
-                            trim.get("trimmed_sample_count").and_then(Value::as_u64) != Some(0)
-                                && p.get("time").and_then(Value::as_f64).is_some_and(|t| {
-                                    t >= start
-                                        && t <= end
-                                        && trim
-                                            .get("valid_lap_windows")
-                                            .and_then(Value::as_array)
-                                            .is_none_or(|windows| {
-                                                windows.iter().any(|w| {
-                                                    w["start_time"]
-                                                        .as_f64()
-                                                        .zip(w["end_time"].as_f64())
-                                                        .is_some_and(|(s, e)| t >= s && t <= e)
-                                                })
-                                            })
-                                })
-                        })
-                        .collect();
-                    filtered
-                } else {
-                    points
-                }
+        let points = if let Some(trim) = trim_meta
+            .as_ref()
+            .and_then(|meta| meta.get("trim_analysis"))
+        {
+            if trim.get("trimmed_sample_count").and_then(Value::as_u64) == Some(0) {
+                Vec::new()
             } else {
+                let start = trim
+                    .get("valid_start_time")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(0.0);
+                let end = trim
+                    .get("valid_end_time")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(f64::INFINITY);
+                let windows: Option<Vec<(f64, f64)>> = trim
+                    .get("valid_lap_windows")
+                    .and_then(Value::as_array)
+                    .map(|ws| {
+                        ws.iter()
+                            .filter_map(|w| w["start_time"].as_f64().zip(w["end_time"].as_f64()))
+                            .collect()
+                    });
                 points
+                    .into_iter()
+                    .filter(|p| {
+                        p.get("time").and_then(Value::as_f64).is_some_and(|t| {
+                            t >= start
+                                && t <= end
+                                && windows
+                                    .as_ref()
+                                    .is_none_or(|ws| ws.iter().any(|&(s, e)| t >= s && t <= e))
+                        })
+                    })
+                    .collect()
             }
         } else {
             points

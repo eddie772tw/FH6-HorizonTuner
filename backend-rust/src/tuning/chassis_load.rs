@@ -27,6 +27,17 @@ fn aero_unavailable(reason: &'static str) -> AeroLoad {
         reason: Some(reason),
     }
 }
+fn scale_aero(value: f64, num: f64, den: f64) -> f64 {
+    if value == 0.0 {
+        return 0.0;
+    }
+    let ratio = num / den;
+    if ratio.is_finite() {
+        value * ratio
+    } else {
+        (value / den) * num
+    }
+}
 pub fn resolve_aero(p: &TuningCarParams) -> AeroLoad {
     let explicit = p.aero_input_version.as_deref() == Some(AERO_INPUT);
     if p.aero_input_version.is_some() && !explicit {
@@ -56,12 +67,8 @@ pub fn resolve_aero(p: &TuningCarParams) -> AeroLoad {
                 return aero_unavailable("invalid-aero-balance");
             }
             match (front, rear) {
-                (Some(f), None) if b > 0.0 => (
-                    "derived-rear",
-                    f,
-                    if f == 0.0 { 0.0 } else { f * ((1.0 - b) / b) },
-                ),
-                (None, Some(r)) if b < 1.0 => ("derived-front", r * (b / (1.0 - b)), r),
+                (Some(f), None) if b > 0.0 => ("derived-rear", f, scale_aero(f, 1.0 - b, b)),
+                (None, Some(r)) if b < 1.0 => ("derived-front", scale_aero(r, b, 1.0 - b), r),
                 _ => return aero_unavailable("aero-balance-not-solvable"),
             }
         }
@@ -133,10 +140,9 @@ pub fn calculate(goal: RaceGoal, p: &TuningCarParams) -> Calculation {
     if !p.weight.is_some_and(|v| v.is_finite() && v > 0.0) {
         reasons.push("missing-weight");
     }
-    if !p
-        .weight_distribution
-        .is_some_and(|v| v.is_finite() && v > 0.0 && v < 100.0)
-    {
+    if !p.weight_distribution.is_some_and(|v| {
+        v.is_finite() && v > 0.0 && v < 100.0 && (v / 100.0) > 0.0 && (1.0 - v / 100.0) > 0.0
+    }) {
         reasons.push("missing-distribution");
     }
     let ranges = [
@@ -182,8 +188,10 @@ pub fn calculate(goal: RaceGoal, p: &TuningCarParams) -> Calculation {
             };
             let base_raw = if road {
                 lo[i] + (hi[i] - lo[i]) * fraction
-            } else {
+            } else if total.is_finite() {
                 total * share
+            } else {
+                (lo[0] + (hi[0] - lo[0]) * s) * share + (lo[1] + (hi[1] - lo[1]) * s) * share
             };
             let reference_raw = lo[i]
                 + (hi[i] - lo[i])
@@ -198,8 +206,16 @@ pub fn calculate(goal: RaceGoal, p: &TuningCarParams) -> Calculation {
             let base = quantize(base_raw, lo[i], hi[i]);
             let reference = quantize(reference_raw, lo[i], hi[i]);
             let force = if i == 0 { aero.front } else { aero.rear };
+            let aero_force = force.unwrap_or(0.0);
+            let axle_mass = mass * share;
             // Nominal kgf / static axle kgf, not added inertial mass.
-            let gain = 1.0 + force.unwrap_or(0.0) / (mass * share);
+            let gain = if aero_force == 0.0 {
+                1.0
+            } else if axle_mass.is_normal() {
+                1.0 + aero_force / axle_mass
+            } else {
+                1.0 + (aero_force / mass) / share
+            };
             let target = base * gain;
             let spring = quantize(target, lo[i], hi[i]);
             let ref_rebound = if road {
@@ -207,7 +223,14 @@ pub fn calculate(goal: RaceGoal, p: &TuningCarParams) -> Calculation {
             } else {
                 (1.0 + 14.0 * share) * if cross { 1.10 } else { 1.0 }
             };
-            let rebound_raw = ref_rebound * (spring / reference.max(1e-6)).max(0.0).sqrt();
+            let valid_ratio =
+                reference.is_finite() && reference > 0.0 && spring.is_finite() && spring >= 0.0;
+            let rebound_raw = ref_rebound
+                * if valid_ratio {
+                    (spring / reference).sqrt()
+                } else {
+                    f64::NAN
+                };
             let rebound = quantize(rebound_raw, 1.0, 20.0);
             let bump_raw = rebound
                 * if road {
@@ -222,13 +245,14 @@ pub fn calculate(goal: RaceGoal, p: &TuningCarParams) -> Calculation {
                 .into_iter()
                 .all(f64::is_finite)
             {
+                axles.clear();
                 reasons.push("chassis-calculation-overflow");
                 break;
             }
             springs[i] = spring;
             rebounds[i] = rebound;
             bumps[i] = bump;
-            axles.push(json!({"axle":if i==0{"front"}else{"rear"},"baseTarget":base_raw,"baseline":base,"reference":reference,"target":if aero.reason.is_none(){Some(target)}else{None},"baseLimited":base_raw<lo[i]-1e-7||base_raw>hi[i]+1e-7,"aeroLimited":target>hi[i]+1e-7,"reboundTarget":rebound_raw,"reboundLimited":!(1.0..=20.0).contains(&rebound_raw),"bumpLimited":!(1.0..=20.0).contains(&bump_raw)}));
+            axles.push(json!({"axle":if i==0{"front"}else{"rear"},"baseTarget":base_raw,"baseline":base,"reference":reference,"target":if aero.reason.is_none(){Some(target)}else{None},"baseLimited":base_raw<lo[i]-1e-7||base_raw>hi[i]+1e-7,"aeroLimited":target>hi[i]+1e-7,"reboundTarget":rebound_raw,"reboundLimited":rebound_raw<1.0-1e-7||rebound_raw>20.0+1e-7,"bumpLimited":bump_raw<1.0-1e-7||bump_raw>20.0+1e-7}));
         }
         if reasons.is_empty() {
             values.springs.front = springs[0];

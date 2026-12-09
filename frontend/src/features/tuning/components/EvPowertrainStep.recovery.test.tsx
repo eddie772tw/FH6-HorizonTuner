@@ -8,7 +8,12 @@ const fixture = vi.hoisted(() => {
   const setup = { finalDrive: 4.03, gearRatios: [4], gearAdjustable: [true], finalDriveAdjustable: true, allForwardGearsConfirmed: true };
   return { setup, calculate: vi.fn(), save: vi.fn(), restart: vi.fn(), key: 'paused-scan', state: { status: 'collecting', gears: [{ gear: 1, acceptedMs: 4000, lowestRpm: 3000, highestRpm: 16000, zeroOutputSamples: 0 }] } };
 });
-vi.mock('../../../context/SettingsContext', () => ({ useSettings: () => ({ t: (s: string) => s }) }));
+vi.mock('../../../context/SettingsContext', () => ({
+  useSettings: () => ({
+    t: (s: string, params?: Record<string, string | number>) =>
+      params ? Object.entries(params).reduce((acc, [k, v]) => acc.replace(`{${k}}`, () => String(v)), s) : s,
+  }),
+}));
 vi.mock('../../../context/CarParamsContext', () => ({ useCarParams: () => ({ carId: '3445', carParams: { evGearbox: fixture.setup }, setCarParams: vi.fn(), saveCarParams: fixture.save }) }));
 vi.mock('../../../hooks/useTelemetry', () => ({ useTelemetry: () => ({ isConnected: true }) }));
 vi.mock('../../../hooks/useFileSave', () => ({ useFileSave: () => ({ save: vi.fn(), isSaving: false }) }));

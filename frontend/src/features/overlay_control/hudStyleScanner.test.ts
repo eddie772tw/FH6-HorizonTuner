@@ -94,6 +94,14 @@ describe('hudStyleScanner frontend module tests', () => {
   });
 
   describe('HUD menu registration and WIP handling', () => {
+    it.each([
+      ['scan', [{ id: 'stack_st8100', source: 'builtin', urlPrefix: '/hud' }] as HudStyleEntry[]],
+      ['fallback', [] as HudStyleEntry[]],
+    ] as const)('offers the public Stack ST8100 by name in the %s menu', (_mode, styles) => {
+      expect(formatHudDropdownOptions(styles).filter(option => option.value === 'stack_st8100'))
+        .toEqual([{ value: 'stack_st8100', label: 'Stack ST8100 Inspired', isCustom: false }]);
+    });
+
     it('keeps independent elements out of the mutually exclusive gauge menu', () => {
       const styles: HudStyleEntry[] = [
         { id: 'vfd', source: 'builtin', urlPrefix: '/hud' },
