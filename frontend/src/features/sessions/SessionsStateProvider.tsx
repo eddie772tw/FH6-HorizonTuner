@@ -7,6 +7,7 @@ import {
   analysisSelectionKey,
   analysisSessionId,
   type AnalysisSelection,
+  type AnalysisPanel,
   readSelectionData,
   SessionLoadGate,
   SessionOperationGate,
@@ -18,6 +19,7 @@ import { createSessionsIo } from "./sessionsIo";
 export type AnalysisMetric = "speed" | "throttle" | "brake" | "grip" | "suspension";
 
 export interface SessionsViewState {
+  readonly panel: AnalysisPanel;
   readonly selection: AnalysisSelection;
   readonly primaryLap: number;
   readonly compareLap: number;
@@ -31,6 +33,7 @@ interface SessionsStateContextValue {
   readonly selectedFilename: string;
   readonly selectedSessionId: string | null;
   readonly isSavedSelection: boolean;
+  setPanel(panel: AnalysisPanel): void;
   selectCurrent(): void;
   selectSaved(filename: string): void;
   setPrimaryLap(lap: number): void;
@@ -47,6 +50,7 @@ interface SessionsStateContextValue {
 const SessionsStateContext = createContext<SessionsStateContextValue | undefined>(undefined);
 
 const initialState: SessionsViewState = {
+  panel: "full",
   selection: { kind: "current" },
   primaryLap: 0,
   compareLap: -1,
@@ -101,6 +105,10 @@ export const SessionsStateProvider: React.FC<{ children: React.ReactNode }> = ({
       isLoading: selection.kind !== "local",
     }));
   }, [invalidateSelectionRequest, setLoadedSession]);
+
+  const setPanel = useCallback((panel: AnalysisPanel) => {
+    setState(previous => ({ ...previous, panel }));
+  }, []);
 
   const selectCurrent = useCallback(() => chooseSelection({ kind: "current" }), [chooseSelection]);
   const selectSaved = useCallback((filename: string) => {
@@ -208,7 +216,7 @@ export const SessionsStateProvider: React.FC<{ children: React.ReactNode }> = ({
       // request before remembering its independent identifier so a late
       // primary read cannot overwrite the next review surface.
       invalidateSelectionRequest();
-      setState(previous => ({ ...previous, roadWorkflowId: intent.workflowId }));
+      setState(previous => ({ ...previous, panel: "full", roadWorkflowId: intent.workflowId }));
       return true;
     }
 
@@ -226,6 +234,7 @@ export const SessionsStateProvider: React.FC<{ children: React.ReactNode }> = ({
         setState(previous => ({
           ...previous,
           selection,
+          panel: "full",
           roadWorkflowId: null,
           primaryLap: 0,
           compareLap: -1,
@@ -242,6 +251,7 @@ export const SessionsStateProvider: React.FC<{ children: React.ReactNode }> = ({
       selectedFilename: selectedSessionId ?? "local",
       selectedSessionId,
       isSavedSelection: state.selection.kind === "saved" || state.selection.kind === "latest",
+      setPanel,
       selectCurrent,
       selectSaved,
       setPrimaryLap,

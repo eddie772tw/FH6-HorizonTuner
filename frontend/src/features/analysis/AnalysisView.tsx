@@ -14,7 +14,9 @@ import { useSessionsState } from "../sessions/SessionsStateProvider";
 import { createSessionsIo } from "../sessions/sessionsIo";
 import { selectedRouteForMode } from "./routeTriggerMath";
 
-const AnalysisView: React.FC<{ onLatestAnalysis: () => void }> = ({ onLatestAnalysis }) => {
+import type { AnalysisPanel } from "../sessions/sessionSelection";
+
+const AnalysisView: React.FC<{ panel: AnalysisPanel; onLatestAnalysis: () => void }> = ({ panel, onLatestAnalysis }) => {
   const {
     isRecording, recordingCount, manualMode, recordingMode, armed, armedRouteId,
     currentSessionId, currentSession, loadedSession, savedSessions,
@@ -55,14 +57,15 @@ const AnalysisView: React.FC<{ onLatestAnalysis: () => void }> = ({ onLatestAnal
   }, [recordingMode]);
 
   useEffect(() => {
-    if (selection.kind !== "local") void loadPrimaryLap();
+    if (panel !== "recorder" && selection.kind !== "local") void loadPrimaryLap();
     return cancelPrimaryLoad;
-  }, [cancelPrimaryLoad, loadPrimaryLap, primaryLap, selection]);
+  }, [cancelPrimaryLoad, loadPrimaryLap, panel, primaryLap, selection]);
 
   const {
     activeSession, lapsList, compareSessionData, fullSessionTrackData,
     sessionMetadata, fallbackDebrief,
   } = useAnalysisSessionData({
+    enabled: panel !== "recorder",
     selection, selectedSessionId, loadedSession, currentSession,
     primaryLap, compareLap, showRawData, isRecording, currentSessionId,
     loadSessionLaps, fetchSessionDebrief, refreshCurrent,
@@ -116,7 +119,7 @@ const AnalysisView: React.FC<{ onLatestAnalysis: () => void }> = ({ onLatestAnal
   const activeCanvasData = useMemo(() => formatTrackCanvasData(activeSession), [activeSession, formatTrackCanvasData]);
   const baseCanvasData = useMemo(() => formatTrackCanvasData(fullSessionTrackData), [fullSessionTrackData, formatTrackCanvasData]);
 
-  return (
+  if (panel === "recorder") return (
     <div className="analysis-view">
       <ManualRecordingToolbar
         mode={activeMode}
@@ -149,6 +152,11 @@ const AnalysisView: React.FC<{ onLatestAnalysis: () => void }> = ({ onLatestAnal
         onExportRoute={exportRoute}
         t={t}
       />
+    </div>
+  );
+
+  return (
+    <div className="analysis-view">
       <SessionTrimSummaryCard
         metadata={sessionMetadata}
         showRawData={showRawData}
