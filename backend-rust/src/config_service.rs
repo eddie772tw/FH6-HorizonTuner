@@ -259,12 +259,23 @@ impl ConfigService {
     }
 }
 pub fn json_files(directory: &Path) -> Vec<PathBuf> {
+    // Reject symlinked/junctioned storage directories and symlinked JSON entries (CWE-59).
+    let Ok(dir_meta) = fs::symlink_metadata(directory) else {
+        return Vec::new();
+    };
+    if dir_meta.file_type().is_symlink() || !dir_meta.is_dir() {
+        return Vec::new();
+    }
     let mut files: Vec<_> = fs::read_dir(directory)
         .into_iter()
         .flatten()
         .flatten()
         .map(|e| e.path())
-        .filter(|p| p.is_file() && p.extension().is_some_and(|e| e == "json"))
+        .filter(|p| {
+            fs::symlink_metadata(p)
+                .is_ok_and(|meta| !meta.file_type().is_symlink() && meta.is_file())
+                && p.extension().is_some_and(|e| e == "json")
+        })
         .collect();
     files.sort();
     files
