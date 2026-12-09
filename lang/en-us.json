@@ -2394,5 +2394,13 @@
   "Observation data": "Observation data",
   "The saved capture is loading or unavailable. Engine history remains readable; reload it or collect a new rolling sweep before calculating.": "The saved capture is loading or unavailable. Engine history remains readable; reload it or collect a new rolling sweep before calculating.",
   "Calculation uses supported moving-sweep bin averages, not instantaneous launch peaks.": "Calculation uses supported moving-sweep bin averages, not instantaneous launch peaks.",
-  "Peak power {powerRpm} RPM / Peak torque {torqueRpm} RPM": "Peak power {powerRpm} RPM / Peak torque {torqueRpm} RPM"
+  "Peak power {powerRpm} RPM / Peak torque {torqueRpm} RPM": "Peak power {powerRpm} RPM / Peak torque {torqueRpm} RPM",
+  "Gear {gear} · Ratio if shown": "Gear {gear} · Ratio if shown",
+  "Gear {gear} · Ratio adjustable in game": "Gear {gear} · Ratio adjustable in game",
+  "Class": "Class",
+  "EV calculation is unavailable or the captured evidence did not qualify. Try again.": "EV calculation is unavailable or the captured evidence did not qualify. Try again.",
+  "Tuning calculation is unavailable. Retrying…": "Tuning calculation is unavailable. Retrying…",
+  "Calculating tuning results…": "Calculating tuning results…",
+  "Collected frames: {count} / {max} · {phase}": "Collected frames: {count} / {max} · {phase}",
+  "Gear Ratios": "Gear Ratios"
 }
