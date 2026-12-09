@@ -62,7 +62,12 @@ fn road_launch_total_ratio(params: &TuningCarParams, torque_nm: f64, radius_m: f
     if !torque_nm.is_finite() || torque_nm <= 0.0 {
         return 0.0;
     }
-    mass * 9.81 * acceleration_g * r / (torque_nm * 0.90)
+    let (num, den) = (mass * 9.81 * acceleration_g * r, torque_nm * 0.90);
+    if num.is_finite() && den.is_normal() {
+        num / den
+    } else {
+        (mass / torque_nm) * (9.81 * acceleration_g * r / 0.90)
+    }
 }
 
 /// Inherited v1.6 speed at peak-power RPM (not redline or a measured speed).
@@ -72,7 +77,32 @@ fn road_speed_total(drive: Drivetrain, power_rpm: f64, circumference: f64) -> f6
         Drivetrain::FWD => 1.05,
         Drivetrain::RWD => 1.15,
     };
-    power_rpm * circumference * 60.0 / (90.0 * modifier * 1000.0)
+    let (num, den) = (power_rpm * circumference * 60.0, 90.0 * modifier * 1000.0);
+    if num.is_finite() {
+        num / den
+    } else {
+        (power_rpm / den) * (circumference * 60.0)
+    }
+}
+
+fn scale_speed_cap(speed: f64, power_rpm: f64, limit_rpm: f64) -> f64 {
+    let num = speed * power_rpm;
+    if num.is_finite() {
+        num / limit_rpm
+    } else if (power_rpm / limit_rpm).is_normal() || power_rpm == 0.0 {
+        speed * (power_rpm / limit_rpm)
+    } else {
+        (speed / limit_rpm) * power_rpm
+    }
+}
+
+fn scale_top_total(power_rpm: f64, circumference: f64, target_speed: f64) -> f64 {
+    let (num, den) = (power_rpm * circumference * 60.0, target_speed * 1000.0);
+    if num.is_finite() && den.is_normal() {
+        num / den
+    } else {
+        (power_rpm / target_speed) * (circumference * 0.06)
+    }
 }
 
 fn normalize_limit_rpm(limit_rpm: f64) -> f64 {
@@ -106,7 +136,13 @@ fn resolve_road_torque_nm(
                 .filter(|v| v.is_finite() && *v > 0.0)
                 .unwrap_or(300.0)
                 .max(1.0);
-            hp * 7021.5 / torque_rpm.max(1.0)
+            let rt = torque_rpm.max(1.0);
+            let num = hp * 7021.5;
+            if num.is_finite() {
+                num / rt
+            } else {
+                (hp / rt) * 7021.5
+            }
         })
 }
 
@@ -358,11 +394,11 @@ pub fn versioned_diagnostics(
             .flatten()
         {
             if speed.is_finite() && speed > 0.0 {
-                target_speed = target_speed.min(speed * power_rpm / limit_rpm);
+                target_speed = target_speed.min(scale_speed_cap(speed, power_rpm, limit_rpm));
             }
         }
     }
-    let top = power_rpm * circumference * 60.0 / (target_speed * 1000.0);
+    let top = scale_top_total(power_rpm, circumference, target_speed);
     let original = serde_json::json!({"modelId":"aego-road-launch-envelope","modelVersion":"aego-road-launch-envelope/v3",
         "gearCount":result.gears.len(),"status":if result.unsupported==Some(true){"unavailable"}else{"available"},
         "reason":result.unsupported_reason,"targetSource":"road-engineering-priors","boundsSource":"model-prior-not-game-observation",
@@ -379,7 +415,7 @@ pub fn versioned_diagnostics(
 pub fn respects_hard_targets(result: &GearingResult, d: &serde_json::Value) -> bool {
     let count = d["gearCount"].as_u64().unwrap_or(0) as usize;
     let number = |k: &str| d[k].as_f64().filter(|v| v.is_finite() && *v > 0.0);
-    let (Some(first), Some(top), Some(_rpm), Some(_radius), Some(_target_speed)) = (
+    let (Some(first), Some(top), Some(rpm), Some(radius), Some(_target_speed)) = (
         number("targetFirstTotalRatio"),
         number("targetTopTotalRatio"),
         number("referenceRpm"),
@@ -388,7 +424,10 @@ pub fn respects_hard_targets(result: &GearingResult, d: &serde_json::Value) -> b
     ) else {
         return false;
     };
-    if result.unsupported == Some(true)
+    if d["modelVersion"] != "aego-road-launch-envelope/v3"
+        || d["status"] != "available"
+        || first <= top
+        || result.unsupported == Some(true)
         || !(4..=10).contains(&count)
         || result.gears.len() != count
         || crate::tuning::ratio_balance::ratio_tick(result.final_drive).is_none()
@@ -403,16 +442,22 @@ pub fn respects_hard_targets(result: &GearingResult, d: &serde_json::Value) -> b
     else {
         return false;
     };
+    let actual = calc_gear_speed(rpm, result.gears[count - 1], result.final_drive, radius) * 3.6;
     gear_ticks.windows(2).all(|g| g[0] > g[1])
         && (result.final_drive * result.gears[0] - first).abs() <= result.final_drive * 0.005 + 1e-9
         && (result.final_drive * result.gears[count - 1] - top).abs()
             <= result.final_drive * 0.005 + 1e-9
+        && actual.is_finite()
+        && actual > 0.0
 }
 
 pub fn adjusted_diagnostics(
     result: &GearingResult,
     original: &serde_json::Value,
 ) -> serde_json::Value {
+    if !original.is_object() {
+        return serde_json::json!({"modelId":"aego-road-launch-envelope","modelVersion":"aego-road-launch-envelope/v3","status":"unavailable","reason":"Adjusted Road ratios require backend model diagnostics"});
+    }
     let mut d = original.clone();
     if !respects_hard_targets(result, &d) {
         d["status"] = serde_json::json!("unavailable");
@@ -428,6 +473,9 @@ pub fn adjusted_diagnostics(
             d[key] = serde_json::Value::Null;
         }
         return d;
+    }
+    if d["reason"].is_string() {
+        d["reason"] = serde_json::Value::Null;
     }
     let actual = calc_gear_speed(
         d["referenceRpm"].as_f64().unwrap(),
@@ -507,13 +555,13 @@ pub(super) fn calculate(
             .flatten()
         {
             if speed.is_finite() && speed > 0.0 {
-                target_speed = target_speed.min(speed * power_rpm / limit_rpm);
+                target_speed = target_speed.min(scale_speed_cap(speed, power_rpm, limit_rpm));
             }
         }
     }
     allocate_road_gearing(
         first_total,
-        power_rpm * circumference * 60.0 / (target_speed * 1000.0),
+        scale_top_total(power_rpm, circumference, target_speed),
         count,
     )
 }
