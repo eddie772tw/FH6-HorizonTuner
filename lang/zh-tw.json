@@ -2752,5 +2752,6 @@
   "Gear {gear} · Ratio adjustable in game": "第 {gear} 檔 · 遊戲中可調整此檔齒比",
   "Class": "級別",
   "Collected frames: {count} / {max} · {phase}": "已收集影格：{count} / {max} · {phase}",
-  "Gear Ratios": "各檔齒比"
+  "Gear Ratios": "各檔齒比",
+  "Chassis & Tires": "底盤與輪胎"
 }
