@@ -108,7 +108,7 @@ describe('SessionsWorkspace navigation tabs', () => {
     await act(async () => {
       root.render(
         <SessionsStateProvider>
-          <SessionsWorkspace variant="full" onOpenSessions={vi.fn()} />
+          <SessionsWorkspace variant="full" onOpenSessions={vi.fn()} onOpenTune={vi.fn()} />
         </SessionsStateProvider>,
       );
     });
