@@ -244,10 +244,24 @@ impl ConfigService {
                 }
             }
         }
-        if let Ok(entries) = fs::read_dir(self.root.join("hud_overlay")) {
+        // Reject symlinked/junctioned HUD overlay directories and entries (CWE-59).
+        let hud_dir = self.root.join("hud_overlay");
+        let is_real = |path: &Path, dir: bool| {
+            fs::symlink_metadata(path).is_ok_and(|m| {
+                !m.file_type().is_symlink() && if dir { m.is_dir() } else { m.is_file() }
+            })
+        };
+        if let Some(entries) = is_real(&hud_dir, true)
+            .then(|| fs::read_dir(&hud_dir).ok())
+            .flatten()
+        {
             for entry in entries.flatten() {
+                let style_dir = entry.path();
                 let id = entry.file_name().to_string_lossy().into_owned();
-                if entry.path().join("index.html").is_file() && !ignored.contains(&id.as_str()) {
+                if is_real(&style_dir, true)
+                    && is_real(&style_dir.join("index.html"), false)
+                    && !ignored.contains(&id.as_str())
+                {
                     styles.insert(
                         id.clone(),
                         json!({"id":id,"source":"user","urlPrefix":"/hud_user"}),

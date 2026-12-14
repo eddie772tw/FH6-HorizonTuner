@@ -56,4 +56,27 @@ fn safe_path_and_json_files_block_base_junctions_symlinks_and_non_dir_segments()
     assert_eq!(post.unwrap_err().status, 400);
     assert!(!out.join("1-pwn.json").exists());
     assert_eq!(fs::read(out.join("secret.json")).unwrap(), secret);
+
+    fs::create_dir_all(out.join("ext_hud")).unwrap();
+    fs::write(out.join("ext_hud/index.html"), b"<html></html>").unwrap();
+    fs::create_dir_all(root.join("hud_overlay/ok_hud")).unwrap();
+    fs::write(root.join("hud_overlay/ok_hud/index.html"), b"<html></html>").unwrap();
+    link_dir(&out.join("ext_hud"), &root.join("hud_overlay/linked_hud"));
+    #[cfg(unix)]
+    {
+        fs::create_dir_all(root.join("hud_overlay/link_index")).unwrap();
+        std::os::unix::fs::symlink(
+            out.join("ext_hud/index.html"),
+            root.join("hud_overlay/link_index/index.html"),
+        )
+        .unwrap();
+    }
+    let user_styles: Vec<_> = req("GET", "/api/hud/styles", &Value::Null).unwrap()["styles"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|s| s["source"] == "user")
+        .filter_map(|s| s["id"].as_str().map(str::to_owned))
+        .collect();
+    assert_eq!(user_styles, vec!["ok_hud"]);
 }
