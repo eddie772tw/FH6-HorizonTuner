@@ -124,7 +124,10 @@ fn mcp_session_queries_keep_order_lap_stride_raw_legacy_and_projection_semantics
         .set_session_metadata("tie-a", &json!({"recording_mode":"roaming"}))
         .unwrap();
     let analysis_sessions = app.database.list_analysis_sessions().unwrap();
-    let roaming = analysis_sessions.iter().find(|session| session["session_id"] == "tie-a").unwrap();
+    let roaming = analysis_sessions
+        .iter()
+        .find(|session| session["session_id"] == "tie-a")
+        .unwrap();
     assert_eq!(roaming["recording_mode"], "roaming");
     assert_eq!(roaming["filename"], "tie-a");
     let ordered = app.database.list_all_sessions().unwrap();

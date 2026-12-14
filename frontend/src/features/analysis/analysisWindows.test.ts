@@ -27,6 +27,45 @@ describe("lap checkpoints", () => {
     expect(matchLapCheckpoints(primary, trace([0, 50, 150, 300]), [1, 2])).toBeNull();
     expect(matchLapCheckpoints(primary, trace([0, 100, 200, 300], true, 4), [1, 2])).toBeNull();
   });
+
+  it("matches the second pass when a lap crosses the same coordinates twice", () => {
+    const figureEight = (coords: Array<[number, number, number]>): AnalysisDataPoint[] =>
+      coords.map(([x, z, distance], index) => ({
+        time: index,
+        PositionX: x,
+        PositionZ: z,
+        lap_distance: distance,
+      } as AnalysisDataPoint));
+
+    const primary = figureEight([
+      [0, 0, 0],
+      [100, 0, 100],
+      [150, 0, 150],
+      [250, 100, 300],
+      [100, 0, 450],
+      [150, 0, 500],
+      [0, 100, 650],
+    ]);
+    const comparison = figureEight([
+      [0, 0, 0],
+      [100, 0, 100],
+      [150, 0, 150],
+      [250, 100, 300],
+      [250, -50, 360],
+      [100, 0, 450],
+      [150, 0, 500],
+      [0, 100, 650],
+    ]);
+
+    expect(matchLapCheckpoints(primary, comparison, [1, 2])).toEqual({
+      bounds: [1, 2],
+      method: "position",
+    });
+    expect(matchLapCheckpoints(primary, comparison, [4, 5])).toEqual({
+      bounds: [5, 6],
+      method: "position",
+    });
+  });
 });
 
 describe("full-run time windows", () => {

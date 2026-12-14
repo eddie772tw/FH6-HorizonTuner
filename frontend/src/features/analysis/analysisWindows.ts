@@ -12,20 +12,69 @@ function position(point: AnalysisDataPoint): Position | null {
     ? { x: point.PositionX, z: point.PositionZ } : null;
 }
 
-function nearestPosition(points: AnalysisDataPoint[], target: Position): number {
-  // Require the comparison trace to pass within 30 m of each checkpoint.
-  let best = 30 ** 2;
-  let index = -1;
-  points.forEach((point, i) => {
-    const pos = position(point);
-    if (!pos) return;
-    const distance = (pos.x - target.x) ** 2 + (pos.z - target.z) ** 2;
-    if (distance < best) {
-      best = distance;
-      index = i;
+const MAX_CHECKPOINT_RADIUS_SQ = 30 ** 2;
+const MAX_PROGRESS_DELTA = 0.35;
+const PASS_GAP_PROGRESS = 0.03;
+
+function lapProgress(points: AnalysisDataPoint[], distances: number[] | null): number[] {
+  if (distances) {
+    const total = distances[distances.length - 1];
+    if (total > 0) return distances.map(distance => distance / total);
+  }
+  const last = Math.max(1, points.length - 1);
+  return points.map((_, index) => index / last);
+}
+
+function nearestPosition(
+  points: AnalysisDataPoint[],
+  comparisonProgress: number[],
+  target: Position,
+  targetProgress: number,
+  minIndex = 0,
+): number {
+  // Require the comparison trace to pass within 30 m and stay near the target lap progress
+  // so repeated passes over the same coordinates do not resolve to the wrong half of a lap.
+  const passes: Array<{ index: number; distSq: number; progressDiff: number }> = [];
+  let passBestIndex = -1;
+  let passBestDistSq = MAX_CHECKPOINT_RADIUS_SQ;
+  let lastInsideProgress = -1;
+  let sawOutside = false;
+
+  for (let i = minIndex; i < points.length; i++) {
+    const progress = comparisonProgress[i];
+    const progressDiff = Math.abs(progress - targetProgress);
+    const pos = position(points[i]);
+    const distSq = pos ? (pos.x - target.x) ** 2 + (pos.z - target.z) ** 2 : Infinity;
+    if (progressDiff <= MAX_PROGRESS_DELTA && distSq < MAX_CHECKPOINT_RADIUS_SQ) {
+      if (passBestIndex !== -1 && sawOutside && progress - lastInsideProgress >= PASS_GAP_PROGRESS) {
+        passes.push({
+          index: passBestIndex,
+          distSq: passBestDistSq,
+          progressDiff: Math.abs(comparisonProgress[passBestIndex] - targetProgress),
+        });
+        passBestIndex = -1;
+        passBestDistSq = MAX_CHECKPOINT_RADIUS_SQ;
+      }
+      sawOutside = false;
+      lastInsideProgress = progress;
+      if (distSq < passBestDistSq) {
+        passBestDistSq = distSq;
+        passBestIndex = i;
+      }
+      continue;
     }
-  });
-  return index;
+    if (passBestIndex !== -1) sawOutside = true;
+  }
+  if (passBestIndex !== -1) {
+    passes.push({
+      index: passBestIndex,
+      distSq: passBestDistSq,
+      progressDiff: Math.abs(comparisonProgress[passBestIndex] - targetProgress),
+    });
+  }
+  if (passes.length === 0) return -1;
+  passes.sort((a, b) => (a.progressDiff - b.progressDiff) || (a.distSq - b.distSq));
+  return passes[0].index;
 }
 
 /** Accept cumulative distance or a distance channel already zero-based within the lap. */
@@ -59,16 +108,22 @@ export function matchLapCheckpoints(
   if (start < 0 || start >= end || end >= primary.length || comparison.length < 2) return null;
   const from = position(primary[start]);
   const to = position(primary[end]);
+  const primaryDistances = lapDistances(primary);
+  const comparisonDistances = lapDistances(comparison);
   let first: number;
   let last: number;
   let method: "position" | "distance";
   if (from && to && comparison.some(point => position(point) !== null)) {
-    first = start === 0 ? 0 : nearestPosition(comparison, from);
-    last = end === primary.length - 1 ? comparison.length - 1 : nearestPosition(comparison, to);
+    const primaryProgress = lapProgress(primary, primaryDistances);
+    const comparisonProgress = lapProgress(comparison, comparisonDistances);
+    first = start === 0 ? 0 : nearestPosition(comparison, comparisonProgress, from, primaryProgress[start]);
+    last = end === primary.length - 1
+      ? comparison.length - 1
+      : first >= 0
+        ? nearestPosition(comparison, comparisonProgress, to, primaryProgress[end], first + 1)
+        : -1;
     method = "position";
   } else {
-    const primaryDistances = lapDistances(primary);
-    const comparisonDistances = lapDistances(comparison);
     if (!primaryDistances || !comparisonDistances) return null;
     first = start === 0 ? 0 : nearestDistance(comparisonDistances, primaryDistances[start]);
     last = end === primary.length - 1 ? comparison.length - 1 : nearestDistance(comparisonDistances, primaryDistances[end]);
