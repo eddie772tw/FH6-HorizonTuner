@@ -62,7 +62,7 @@ fn safe_path_and_json_files_block_base_junctions_symlinks_and_non_dir_segments()
         br#"{"__language_name__":"Leak","secret":"1"}"#,
     )
     .unwrap();
-    fs::remove_dir(root.join("lang")).unwrap();
+    fs::remove_dir_all(root.join("lang")).unwrap();
     link_dir(&out, &root.join("lang"));
     let langs = req("GET", "/api/languages", &Value::Null).unwrap();
     assert!(!langs
