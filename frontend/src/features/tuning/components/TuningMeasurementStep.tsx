@@ -39,6 +39,7 @@ export function TuningMeasurementStep({ carId, enabled, offline = false }: { car
   const extraReason = pendingSave ? t('Saving engine data…') : blockedReason ?? (!canFinishExtra ? t(guidanceText[guidance]) : undefined);
   const controlReason = pendingSave ? t('Saving engine data…') : blockedReason;
   const exportReason = isSaving ? t('Saving...') : !measurement.sampleCount ? t('No capture data available to download') : undefined;
+  const actionReason = saveReason ?? extraReason ?? controlReason;
   const renderAction = (
     label: string,
     variant: string,
@@ -90,13 +91,19 @@ export function TuningMeasurementStep({ carId, enabled, offline = false }: { car
         {' · '}{t('Not a physical slip percentage')}
       </p>}
       <div className="d-flex gap-2 flex-wrap">
-        {measurement.phase === 'complete' && renderAction(t('Collect more without restarting'), 'btn-outline-secondary', saveReason, measurement.collectMore, { describedBy: saveReason ? `${id}-status` : undefined })}
-        {!measurement.autoFinish && measurement.phase !== 'complete' && renderAction(t('Finish additional collection'), 'btn-outline-primary', extraReason, measurement.finishAdditional, { describedBy: extraReason ? `${id}-status` : undefined })}
-        {measurement.phase !== 'complete' && measurement.phase !== 'invalidated' && renderAction(t(measurement.phase === 'paused' ? 'Resume collection' : 'Pause collection'), 'btn-outline-secondary', controlReason, measurement.pauseOrResume, { describedBy: controlReason ? `${id}-status` : undefined })}
-        {renderAction(t('Restart collection'), 'btn-outline-secondary', controlReason, () => measurement.restart(enabled), { describedBy: controlReason ? `${id}-status` : undefined })}
-        {renderAction(t('Export collected frames'), 'btn-outline-secondary', exportReason, () => void save(captureSaveRequest(measurement.captureSnapshot(), 'engine-attempt.json')), { busy: isSaving })}
-        {renderAction(t(pendingSave ? 'Saving engine data…' : 'Save engine data & calculate'), 'btn-primary', saveReason, measurement.complete, { busy: pendingSave, describedBy: saveReason ? `${id}-status` : undefined })}
+        {measurement.phase === 'complete' && renderAction(t('Collect more without restarting'), 'btn-outline-secondary', saveReason, measurement.collectMore, { describedBy: saveReason ? `${id}-action-reason` : undefined })}
+        {!measurement.autoFinish && measurement.phase !== 'complete' && renderAction(t('Finish additional collection'), 'btn-outline-primary', extraReason, measurement.finishAdditional, { describedBy: extraReason ? `${id}-action-reason` : undefined })}
+        {measurement.phase !== 'complete' && measurement.phase !== 'invalidated' && renderAction(t(measurement.phase === 'paused' ? 'Resume collection' : 'Pause collection'), 'btn-outline-secondary', controlReason, measurement.pauseOrResume, { describedBy: controlReason ? `${id}-action-reason` : undefined })}
+        {renderAction(t('Restart collection'), 'btn-outline-secondary', controlReason, () => measurement.restart(enabled), { describedBy: controlReason ? `${id}-action-reason` : undefined })}
+        {renderAction(t('Export collected frames'), 'btn-outline-secondary', exportReason, () => void save(captureSaveRequest(measurement.captureSnapshot(), 'engine-attempt.json')), { busy: isSaving, describedBy: exportReason ? `${id}-export-reason` : undefined })}
+        {renderAction(t(pendingSave ? 'Saving engine data…' : 'Save engine data & calculate'), 'btn-primary', saveReason, measurement.complete, { busy: pendingSave, describedBy: saveReason ? `${id}-action-reason` : undefined })}
       </div>
+      {(actionReason || exportReason) && (
+        <div className="mt-2 d-flex flex-column gap-1">
+          {actionReason && <p id={`${id}-action-reason`} className="small text-body-secondary mb-0">{actionReason}</p>}
+          {exportReason && <p id={`${id}-export-reason`} className="small text-body-secondary mb-0">{exportReason}</p>}
+        </div>
+      )}
     </section>
   );
 }

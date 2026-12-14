@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 
 REPO = Path(__file__).resolve().parents[3]
 OUT = Path(__file__).resolve().parent
-PREVIEW_PORT = 4193
+PREVIEW_PORT = int(os.environ.get("PREVIEW_PORT", "4193"))
 PREVIEW_URL = os.environ.get("PREVIEW_URL", f"http://127.0.0.1:{PREVIEW_PORT}/")
 
 CHROME_CANDIDATES = [
@@ -266,7 +266,7 @@ def verify_and_capture(
     page.wait_for_timeout(150)
 
     checks = page.evaluate(
-        """({ headingText, saveText, reuseText, obsDataText }) => {
+        """({ headingText, saveText, exportText, reuseText, obsDataText }) => {
           const headings = Array.from(document.querySelectorAll('section[aria-labelledby] h3'));
           const measureHeading = headings.find(h => h.textContent?.trim() === headingText);
           const measureSection = measureHeading?.closest('section[aria-labelledby]');
@@ -276,14 +276,23 @@ def verify_and_capture(
           );
           const buttons = Array.from(document.querySelectorAll('button'));
           const saveBtn = buttons.find(b => b.textContent?.trim() === saveText);
+          const exportBtn = buttons.find(b => b.textContent?.trim() === exportText);
           const reuseBtn = buttons.find(b => b.textContent?.trim() === reuseText);
+          const describedText = (btn) => {
+            const id = btn?.getAttribute('aria-describedby');
+            return id ? document.getElementById(id)?.textContent?.trim() || null : null;
+          };
           const checkbox = document.querySelector('input[type="checkbox"].form-check-input');
           const pre = document.querySelector(`pre[role="region"][aria-label="${CSS.escape(obsDataText)}"]`);
           return {
             labelledOk,
             saveDisabledTitle: saveBtn?.parentElement?.getAttribute('title') || null,
             saveDescribedBy: saveBtn?.getAttribute('aria-describedby') || null,
+            saveDescribedByText: describedText(saveBtn),
+            exportDisabledTitle: exportBtn?.parentElement?.getAttribute('title') || null,
+            exportDescribedByText: describedText(exportBtn),
             reuseDisabledTitle: reuseBtn?.parentElement?.getAttribute('title') || null,
+            reuseDescribedByText: describedText(reuseBtn),
             hasFormCheckInput: Boolean(checkbox),
             preTabIndex: pre?.getAttribute('tabindex') || null,
             docOverflowX: document.documentElement.scrollWidth > window.innerWidth + 1,
@@ -292,6 +301,7 @@ def verify_and_capture(
         {
             "headingText": heading_text,
             "saveText": translate(language, "Save engine data & calculate"),
+            "exportText": translate(language, "Export collected frames"),
             "reuseText": translate(language, "Reuse the confirmed engine observation"),
             "obsDataText": translate(language, "Observation data"),
         },
@@ -301,7 +311,11 @@ def verify_and_capture(
         not checks["labelledOk"]
         or not checks["saveDisabledTitle"]
         or not checks["saveDescribedBy"]
+        or checks["saveDescribedByText"] != checks["saveDisabledTitle"]
+        or not checks["exportDisabledTitle"]
+        or checks["exportDescribedByText"] != checks["exportDisabledTitle"]
         or not checks["reuseDisabledTitle"]
+        or checks["reuseDescribedByText"] != checks["reuseDisabledTitle"]
         or not checks["hasFormCheckInput"]
         or checks["preTabIndex"] != "0"
         or checks["docOverflowX"]
