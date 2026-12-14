@@ -75,8 +75,10 @@ vi.mock('../analysis/SessionTrimSummaryCard', () => ({
   default: () => <div data-testid="trim-summary">Trim Summary</div>,
 }));
 vi.mock('../analysis/AnalysisSessionToolbar', () => ({
-  default: ({ lapOnly }: { lapOnly?: boolean }) => (
-    <div data-testid="analysis-toolbar" data-lap-only={String(Boolean(lapOnly))}>Analysis Session Toolbar</div>
+  default: ({ lapOnly, onSelectSession }: { lapOnly?: boolean; onSelectSession: (id: string) => void }) => (
+    <div data-testid="analysis-toolbar" data-lap-only={String(Boolean(lapOnly))}>
+      <button type="button" data-testid="select-race" onClick={() => onSelectSession('race-1')}>Select</button>
+    </div>
   ),
 }));
 vi.mock('../analysis/LapCheckpoints', () => ({
@@ -115,6 +117,11 @@ describe('SessionsWorkspace navigation tabs', () => {
 
     const tabs = [...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
     expect(tabs.map(tab => tab.textContent)).toEqual(['Race Recorder', 'Lap Analysis', 'Post-Race Analysis']);
+
+    // Select a saved session so Lap Analysis becomes eligible and renders LapCheckpoints.
+    await act(async () => {
+      host.querySelector<HTMLButtonElement>('[data-testid="select-race"]')?.click();
+    });
 
     // Default panel ("full") shows post-race analysis without lap checkpoints.
     expect(host.querySelector('[data-testid="analysis-toolbar"]')?.getAttribute('data-lap-only')).toBe('false');
