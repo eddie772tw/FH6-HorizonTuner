@@ -621,16 +621,19 @@ impl TelemetryStore {
                          THEN CAST(json_extract(metadata_json, '$.recording_mode') AS TEXT) END
              FROM sessions ORDER BY start_time DESC"
         ).map_err(|error| error.to_string())?;
-        let rows = query.query_map([], |row| {
-            let id: String = row.get(0)?;
-            Ok(serde_json::json!({
-                "filename": id, "session_id": id, "car_name": row.get::<_, String>(1)?,
-                "total_laps": row.get::<_, i64>(2)?, "best_lap_time": row.get::<_, f64>(3)?,
-                "total_distance": row.get::<_, f64>(4)?, "mtime": row.get::<_, f64>(5)?,
-                "recording_mode": row.get::<_, Option<String>>(6)?, "size": 0
-            }))
-        }).map_err(|error| error.to_string())?;
-        rows.map(|row| row.map_err(|error| error.to_string())).collect()
+        let rows = query
+            .query_map([], |row| {
+                let id: String = row.get(0)?;
+                Ok(serde_json::json!({
+                    "filename": id, "session_id": id, "car_name": row.get::<_, String>(1)?,
+                    "total_laps": row.get::<_, i64>(2)?, "best_lap_time": row.get::<_, f64>(3)?,
+                    "total_distance": row.get::<_, f64>(4)?, "mtime": row.get::<_, f64>(5)?,
+                    "recording_mode": row.get::<_, Option<String>>(6)?, "size": 0
+                }))
+            })
+            .map_err(|error| error.to_string())?;
+        rows.map(|row| row.map_err(|error| error.to_string()))
+            .collect()
     }
     pub fn list_sessions_page(&self, limit: i64, offset: i64) -> Result<Vec<Value>, String> {
         let c = self.conn()?;
