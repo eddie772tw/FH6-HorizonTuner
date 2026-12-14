@@ -324,30 +324,137 @@ def verify_and_capture(
         raise RuntimeError(f"Checks failed for {core}-{mode}: {checks} errors={errors}")
 
     page.evaluate(
-        """({ saveText }) => {
-          const btns = Array.from(document.querySelectorAll('button'));
-          const saveBtn = btns.find(b => b.textContent?.trim() === saveText);
-          const btnGroup = saveBtn?.closest('.d-flex.gap-2.flex-wrap') || saveBtn;
+        """({ headingText }) => {
+          const headings = Array.from(document.querySelectorAll('section[aria-labelledby] h3'));
+          const measureHeading = headings.find(h => h.textContent?.trim() === headingText);
+          const measureSection = measureHeading?.closest('section[aria-labelledby]') || measureHeading;
           const wf = document.querySelector('.tuning-workflow');
-          if (btnGroup && wf) {
-            const top = btnGroup.getBoundingClientRect().top - wf.getBoundingClientRect().top + wf.scrollTop - 16;
+          if (measureSection && wf) {
+            const top = measureSection.getBoundingClientRect().top - wf.getBoundingClientRect().top + wf.scrollTop - 12;
             wf.scrollTop = Math.max(0, top);
           }
         }""",
-        {"saveText": translate(language, "Save engine data & calculate")},
+        {"headingText": heading_text},
     )
     page.wait_for_timeout(120)
     filename = f"{core}-{mode}-{language}-{width}-step3.png"
     page.screenshot(path=str(OUT / filename), full_page=True)
+
+    page.evaluate(
+        """({ obsCountText }) => {
+          const summary = Array.from(document.querySelectorAll('details summary')).find(
+            el => el.textContent?.includes(obsCountText)
+          );
+          const details = summary?.closest('details');
+          const wf = document.querySelector('.tuning-workflow');
+          if (details && wf) {
+            const top = details.getBoundingClientRect().top - wf.getBoundingClientRect().top + wf.scrollTop - 12;
+            wf.scrollTop = Math.max(0, top);
+          }
+        }""",
+        {
+            "obsCountText": translate(language, "Saved engine observations ({count})")
+            .split("{count}", 1)[0]
+            .strip()
+        },
+    )
+    page.wait_for_timeout(120)
+    history_filename = f"{core}-{mode}-{language}-{width}-history.png"
+    page.screenshot(path=str(OUT / history_filename), full_page=True)
     context.close()
     return {
         "file": filename,
+        "historyFile": history_filename,
         "core": core,
         "mode": mode,
         "language": language,
         "viewport": f"{width}x{height}",
         "checks": checks,
     }
+
+
+def capture_state_variants(browser) -> list[dict]:
+    palette = PALETTES["default"]["light"]
+    theme = {"halfmoonCore": "default", "mode": "light", **palette, "customCSS": ""}
+    context = browser.new_context(
+        viewport={"width": 1280, "height": 720},
+        reduced_motion="reduce",
+    )
+    wf_state = json.dumps({"schema": "tuning-workflow/v3", "step": 3})
+    context.add_init_script(
+        f"localStorage.setItem('themeSettings', {json.dumps(json.dumps(theme))});"
+        "localStorage.setItem('fh6-data-out-guide/v1', 'skipped');"
+        f"localStorage.setItem('tuning-workflow-state', {json.dumps(wf_state)});"
+    )
+    context.route_web_socket("**/ws/**", lambda ws: None)
+
+    incompat_obs = {
+        **DEMO_OBSERVATIONS[0],
+        "id": "obs-demo-incompat",
+        "dependencyKey": '["42","RWD","NA",400,500]',
+    }
+    pending_routes = []
+    base_handler = make_api_handler("en-us", theme)
+
+    def state_api(route, request):
+        path = route.request.url.split("?", 1)[0].split("://", 1)[-1]
+        path = "/" + path.split("/", 1)[1] if "/" in path else "/"
+        if path == "/api/road/engine-observations":
+            route.fulfill(
+                status=200,
+                content_type="application/json",
+                body=json.dumps([DEMO_OBSERVATIONS[0], incompat_obs]),
+            )
+            return
+        if path.endswith("/capture"):
+            pending_routes.append(route)
+            return
+        base_handler(route, request)
+
+    context.route("**/api/**", state_api)
+    page = context.new_page()
+    page.set_default_timeout(15000)
+    page.goto(PREVIEW_URL)
+    page.locator("nav.workspace-tabs--primary button", has_text="Tune").click()
+    select_el = page.locator("#tune-saved-vehicle")
+    select_el.wait_for()
+    page.wait_for_timeout(150)
+    select_el.select_option("42")
+    page.locator(
+        "nav.tuning-workflow__steps button", has_text="Engine data & gearing"
+    ).click()
+    page.locator(
+        "section[aria-labelledby] h3", has_text="Prepare engine data for gearing"
+    ).wait_for()
+    page.locator("details summary", has_text="Saved engine observations (2)").click()
+    page.wait_for_timeout(150)
+    page.evaluate(
+        """() => {
+          const details = Array.from(document.querySelectorAll('details summary')).find(
+            el => el.textContent?.includes('Saved engine observations')
+          )?.closest('details');
+          const wf = document.querySelector('.tuning-workflow');
+          if (details && wf) {
+            const top = details.getBoundingClientRect().top - wf.getBoundingClientRect().top + wf.scrollTop - 12;
+            wf.scrollTop = Math.max(0, top);
+          }
+        }"""
+    )
+    page.wait_for_timeout(120)
+    incompat_file = "default-light-en-us-1280-incompatible.png"
+    page.screenshot(path=str(OUT / incompat_file), full_page=True)
+
+    page.locator("button", has_text="Export recorded frames").click()
+    page.locator("button[aria-busy='true'] .spinner-border").wait_for()
+    spinner_file = "default-light-en-us-1280-saving-spinner.png"
+    page.screenshot(path=str(OUT / spinner_file), full_page=True)
+    for route in pending_routes:
+        route.abort()
+    context.close()
+    return [
+        {"file": incompat_file, "state": "incompatible-review-only"},
+        {"file": spinner_file, "state": "saving-spinner-aria-busy"},
+    ]
 
 
 def main():
@@ -382,6 +489,7 @@ def main():
                     verify_and_capture(browser, core, mode, lang, width)
                     for core, mode, lang, width in CASES
                 ]
+                manifest.extend(capture_state_variants(browser))
             finally:
                 browser.close()
         (OUT / "manifest.json").write_text(

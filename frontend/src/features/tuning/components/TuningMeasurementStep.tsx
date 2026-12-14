@@ -26,7 +26,8 @@ export function TuningMeasurementStep({ carId, enabled, offline = false }: { car
       measurement.hasReadySnapshot, state.status)
     && !['car-mismatch', 'identity-incomplete'].includes(state.guidance);
   const guidance = measurement.phase === 'invalidated' ? 'identity-changed'
-    : measurement.phase === 'complete' ? 'ready'
+    : measurement.phase === 'complete'
+      ? (state.status === 'blocked' || state.carId !== carId ? state.guidance : 'ready')
       : ['timestamp-stalled', 'rpm-coverage-low', 'rpm-coverage-high', 'bins-insufficient'].includes(readiness?.guidance ?? '')
         ? readiness!.guidance : state.guidance;
   const pendingSave = session.engine.pendingSave;
@@ -98,12 +99,10 @@ export function TuningMeasurementStep({ carId, enabled, offline = false }: { car
         {renderAction(t('Export collected frames'), 'btn-outline-secondary', exportReason, () => void save(captureSaveRequest(measurement.captureSnapshot(), 'engine-attempt.json')), { busy: isSaving, describedBy: exportReason ? `${id}-export-reason` : undefined })}
         {renderAction(t(pendingSave ? 'Saving engine data…' : 'Save engine data & calculate'), 'btn-primary', saveReason, measurement.complete, { busy: pendingSave, describedBy: saveReason ? `${id}-action-reason` : undefined })}
       </div>
-      {(actionReason || exportReason) && (
-        <div className="mt-2 d-flex flex-column gap-1">
-          {actionReason && <p id={`${id}-action-reason`} className="small text-body-secondary mb-0">{actionReason}</p>}
-          {exportReason && <p id={`${id}-export-reason`} className="small text-body-secondary mb-0">{exportReason}</p>}
-        </div>
-      )}
+      <div className="mt-2 d-flex flex-column gap-1" style={{ minHeight: '2.5rem' }}>
+        <p id={`${id}-action-reason`} className="small text-body-secondary mb-0" hidden={!actionReason}>{actionReason ?? ''}</p>
+        <p id={`${id}-export-reason`} className="small text-body-secondary mb-0" hidden={!exportReason}>{exportReason ?? ''}</p>
+      </div>
     </section>
   );
 }
