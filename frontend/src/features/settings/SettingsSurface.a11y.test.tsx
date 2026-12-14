@@ -72,6 +72,7 @@ describe('SettingsSurface, Discord & UpdateSettingsCard a11y', () => {
     vi.mocked(backendFetch).mockImplementation(async (p) => {
       if (p === '/api/settings') return json({ language: 'en-us', race_recording: false });
       if (p === '/api/languages') return json([{ code: 'en-us', name: 'English' }]);
+      if (p === '/api/settings/storage-overview') return json({ format: 'fh6-settings/v2', schema_version: 2, data_root: 'AppData', total_bytes: 1024, entries: [], last_backup: null, capabilities: {} });
       return json({});
     });
 
