@@ -9,8 +9,7 @@ import type { ValidationReviewSlotHostProps } from "./validationReviewSlot";
 
 const panels = [
   ["recorder", "Race Recorder"],
-  ["lap", "Lap Analysis"],
-  ["full", "Full Run Analysis"],
+  ["full", "Post-Race Analysis"],
 ] as const;
 
 export function SessionsWorkspace({

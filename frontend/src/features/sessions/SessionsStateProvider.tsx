@@ -264,7 +264,7 @@ export const SessionsStateProvider: React.FC<{ children: React.ReactNode }> = ({
       cancelPrimaryLoad,
       refreshCurrent,
     };
-  }, [applySessionIntent, beginSelectionOperation, cancelPrimaryLoad, loadPrimaryLap, refreshCurrent, selectCurrent, selectSaved, setCompareLap, setImportedSession, setMetric, setPrimaryLap, state]);
+  }, [applySessionIntent, beginSelectionOperation, cancelPrimaryLoad, loadPrimaryLap, refreshCurrent, selectCurrent, selectSaved, setCompareLap, setImportedSession, setMetric, setPanel, setPrimaryLap, state]);
 
   return <SessionsStateContext.Provider value={value}>{children}</SessionsStateContext.Provider>;
 };

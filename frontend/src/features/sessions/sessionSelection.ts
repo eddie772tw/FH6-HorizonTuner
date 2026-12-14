@@ -1,6 +1,6 @@
 import type { AnalysisDataPoint } from "../../context/TelemetryRecorderContext";
 
-export type AnalysisPanel = "recorder" | "lap" | "full";
+export type AnalysisPanel = "recorder" | "full";
 
 /**
  * Analysis data has four mutually exclusive origins.  Keeping this type local
