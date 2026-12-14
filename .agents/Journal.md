@@ -5,7 +5,7 @@
 - 分析分頁保留已儲存紀錄的 ID，時間窗只改變本機分析選取，不修改紀錄或 MoTeC 匯出範圍。全段摘要、地圖與曲線共用同一批時間窗樣本。
 - 錄製中的遙測整秒和樣本數使用同一狀態快照。靜止於同一錄製秒時維持上一個樣本數，切換錄製 ID 後重新計數。
 - 單圈沿用既有完整性證據和錄製模式。Lap 遞增與遊戲單圈時間歸零的混合判斷留待 FH6 實錄驗證。
-- 驗證：Vitest 1857 passed，Cargo 392 passed／7 ignored，LAN 與 Windows 前端構建通過。Chromium 以合成資料驗證兩種分析範圍與錄製秒數節奏。
+- 驗證：Vitest 1857 passed，Cargo 392 passed／7 ignored（預設桌面／Windows 功能集；`--no-default-features` 為 380 passed／6 ignored），LAN 與 Windows 前端構建通過。Chromium 以合成資料驗證兩種分析範圍與錄製秒數節奏（僅作行為確認，尚待補齊 `.agents/rules/ui-visual-review.md` 跨主題與響應式截圖）。
 
 ## 2026-11-29 / 內建 HUD 共通行為（Aster as Codex）
 
