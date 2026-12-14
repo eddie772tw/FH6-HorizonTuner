@@ -55,7 +55,7 @@ export function useAnalysisSessionData({
       .then((meta) => { if (active) setSessionMetadata(meta ?? null); })
       .catch(() => { if (active) setSessionMetadata(null); });
     return () => { active = false; };
-  }, [enabled,selectedSessionId, selection.kind, isRecording, currentSessionId]);
+  }, [enabled, selectedSessionId, selection.kind, isRecording, currentSessionId]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -84,12 +84,12 @@ export function useAnalysisSessionData({
     };
     void loadSupportingData();
     return () => { active = false; controller.abort(); };
-  }, [enabled,fetchSessionDebrief, loadSessionLaps, loadedSession, selectedSessionId, selection, isRecording, currentSessionId]);
+  }, [enabled, fetchSessionDebrief, loadSessionLaps, loadedSession, selectedSessionId, selection, isRecording, currentSessionId]);
 
   useEffect(() => {
     if (!enabled) return;
     if (!isRecording && selection.kind === "current") void refreshCurrent(true);
-  }, [enabled,isRecording, currentSessionId, refreshCurrent, selection.kind]);
+  }, [enabled, isRecording, currentSessionId, refreshCurrent, selection.kind]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -98,10 +98,11 @@ export function useAnalysisSessionData({
       void refreshCurrent().then((d) => { if (d && d.length > 0) setDebriefData(calculateFrontendDebrief(d)); });
     }, 4000);
     return () => window.clearInterval(interval);
-  }, [enabled,isRecording, refreshCurrent, selection.kind]);
+  }, [enabled, isRecording, refreshCurrent, selection.kind]);
 
   const rawActiveSession = loadedSession || currentSession;
   const activeSession = useMemo(() => {
+    if (!enabled) return [];
     let pts = rawActiveSession;
     if (selection.kind === "local" && primaryLap > 0) {
       pts = pts.filter((p) => (p.LapNumber ?? 1) === primaryLap);
@@ -113,7 +114,7 @@ export function useAnalysisSessionData({
       }
     }
     return pts;
-  }, [enabled,rawActiveSession, selection.kind, primaryLap, showRawData, sessionMetadata]);
+  }, [enabled, rawActiveSession, selection.kind, primaryLap, showRawData, sessionMetadata]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -122,7 +123,7 @@ export function useAnalysisSessionData({
       summary.valid_laps = lapsList.filter((lap) => lap.complete === true || Number(lap.complete) === 1).length;
     }
     setDebriefData(summary);
-  }, [enabled,activeSession, lapsList, sessionMetadata, selection.kind]);
+  }, [enabled, activeSession, lapsList, sessionMetadata, selection.kind]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -147,7 +148,7 @@ export function useAnalysisSessionData({
     };
     void fetchCompare();
     return () => { active = false; controller.abort(); };
-  }, [enabled,compareLap, loadedSession, selection]);
+  }, [enabled, compareLap, loadedSession, selection]);
 
   const fallbackDebrief: SessionDebriefData = debriefData || {
     total_samples: activeSession.length, valid_laps: null,
