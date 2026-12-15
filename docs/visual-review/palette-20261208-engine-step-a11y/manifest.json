@@ -1,0 +1,98 @@
+[
+  {
+    "file": "default-light-en-us-1280-step3.png",
+    "core": "default",
+    "mode": "light",
+    "language": "en-us",
+    "viewport": "1280x720",
+    "checks": {
+      "labelledOk": true,
+      "saveDisabledTitle": "Offline selection does not supply live telemetry. Follow Data Out to collect new data.",
+      "saveDescribedBy": "_r_e_-status",
+      "reuseDisabledTitle": "Suspension and tire edits preserve engine observations. Reuse requires confirmation that the powertrain configuration is unchanged.",
+      "hasFormCheckInput": true,
+      "preTabIndex": "0",
+      "docOverflowX": false
+    }
+  },
+  {
+    "file": "default-dark-zh-tw-320-step3.png",
+    "core": "default",
+    "mode": "dark",
+    "language": "zh-tw",
+    "viewport": "320x800",
+    "checks": {
+      "labelledOk": true,
+      "saveDisabledTitle": "離線選車不提供即時遙測。請跟隨 Data Out 以採集新資料。",
+      "saveDescribedBy": "_r_e_-status",
+      "reuseDisabledTitle": "修改懸吊與輪胎資料會保留引擎觀測；沿用前需確認動力配置未變。",
+      "hasFormCheckInput": true,
+      "preTabIndex": "0",
+      "docOverflowX": false
+    }
+  },
+  {
+    "file": "swiss-light-zh-tw-1280-step3.png",
+    "core": "swiss",
+    "mode": "light",
+    "language": "zh-tw",
+    "viewport": "1280x720",
+    "checks": {
+      "labelledOk": true,
+      "saveDisabledTitle": "離線選車不提供即時遙測。請跟隨 Data Out 以採集新資料。",
+      "saveDescribedBy": "_r_e_-status",
+      "reuseDisabledTitle": "修改懸吊與輪胎資料會保留引擎觀測；沿用前需確認動力配置未變。",
+      "hasFormCheckInput": true,
+      "preTabIndex": "0",
+      "docOverflowX": false
+    }
+  },
+  {
+    "file": "swiss-dark-ja-jp-1280-step3.png",
+    "core": "swiss",
+    "mode": "dark",
+    "language": "ja-jp",
+    "viewport": "1280x720",
+    "checks": {
+      "labelledOk": true,
+      "saveDisabledTitle": "オフライン選択はライブテレメトリを供給しません。Data Out に追従して新しいデータを収集してください。",
+      "saveDescribedBy": "_r_e_-status",
+      "reuseDisabledTitle": "サスペンションやタイヤの編集後もエンジン観測は保持されます。再利用するにはパワートレイン構成が未変更であることを確認してください。",
+      "hasFormCheckInput": true,
+      "preTabIndex": "0",
+      "docOverflowX": false
+    }
+  },
+  {
+    "file": "rhine-lab-light-ja-jp-1280-step3.png",
+    "core": "rhine-lab",
+    "mode": "light",
+    "language": "ja-jp",
+    "viewport": "1280x720",
+    "checks": {
+      "labelledOk": true,
+      "saveDisabledTitle": "オフライン選択はライブテレメトリを供給しません。Data Out に追従して新しいデータを収集してください。",
+      "saveDescribedBy": "_r_e_-status",
+      "reuseDisabledTitle": "サスペンションやタイヤの編集後もエンジン観測は保持されます。再利用するにはパワートレイン構成が未変更であることを確認してください。",
+      "hasFormCheckInput": true,
+      "preTabIndex": "0",
+      "docOverflowX": false
+    }
+  },
+  {
+    "file": "rhine-lab-dark-en-us-1280-step3.png",
+    "core": "rhine-lab",
+    "mode": "dark",
+    "language": "en-us",
+    "viewport": "1280x720",
+    "checks": {
+      "labelledOk": true,
+      "saveDisabledTitle": "Offline selection does not supply live telemetry. Follow Data Out to collect new data.",
+      "saveDescribedBy": "_r_e_-status",
+      "reuseDisabledTitle": "Suspension and tire edits preserve engine observations. Reuse requires confirmation that the powertrain configuration is unchanged.",
+      "hasFormCheckInput": true,
+      "preTabIndex": "0",
+      "docOverflowX": false
+    }
+  }
+]
