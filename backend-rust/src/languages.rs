@@ -3,10 +3,25 @@ use serde_json::{json, Map, Value};
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     fs,
-    path::PathBuf,
+    io::Read,
+    path::{Path, PathBuf},
     sync::{Mutex, OnceLock},
     time::SystemTime,
 };
+
+const MAX_LANGUAGE_FILE_BYTES: u64 = 2 * 1024 * 1024;
+
+fn regular_meta(path: &Path, expect_dir: bool) -> Option<fs::Metadata> {
+    // Reject symlinks/junctions and oversized language files (CWE-59, CWE-400).
+    let meta = fs::symlink_metadata(path).ok()?;
+    let valid = !meta.file_type().is_symlink()
+        && if expect_dir {
+            meta.is_dir()
+        } else {
+            meta.is_file() && meta.len() <= MAX_LANGUAGE_FILE_BYTES
+        };
+    valid.then_some(meta)
+}
 
 static EMBEDDED_LANGUAGES: OnceLock<BTreeMap<String, Value>> = OnceLock::new();
 
@@ -48,7 +63,10 @@ impl Languages {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
 
-        if let Ok(entries) = fs::read_dir(self.root.join("lang")) {
+        let lang_dir = self.root.join("lang");
+        if let Some(entries) =
+            regular_meta(&lang_dir, true).and_then(|_| fs::read_dir(&lang_dir).ok())
+        {
             let mut paths: Vec<_> = entries.flatten().map(|entry| entry.path()).collect();
             paths.sort();
             for path in paths {
@@ -64,12 +82,9 @@ impl Languages {
                 if code == "iso639" || code == "en-us" {
                     continue;
                 }
-                let Ok(metadata) = fs::metadata(&path) else {
+                let Some(metadata) = regular_meta(&path, false) else {
                     continue;
                 };
-                if !metadata.is_file() {
-                    continue;
-                }
                 local_codes.insert(code.clone());
                 let version = FileVersion {
                     modified: metadata.modified().ok(),
@@ -109,18 +124,15 @@ impl Languages {
     pub(crate) fn get(&self, code: &str) -> Value {
         let code = code.to_ascii_lowercase();
         let lang_dir = self.root.join("lang");
-        let target_path = if lang_dir.is_dir() {
-            storage::safe_path(&lang_dir, &format!("{code}.json")).ok()
-        } else {
-            None
-        };
+        let target_path = regular_meta(&lang_dir, true)
+            .and_then(|_| storage::safe_path(&lang_dir, &format!("{code}.json")).ok());
         let mut cache = self
             .overrides
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
 
-        match target_path.as_deref().map(fs::metadata) {
-            Some(Ok(metadata)) if metadata.is_file() => {
+        match target_path.as_deref().and_then(|p| regular_meta(p, false)) {
+            Some(metadata) => {
                 let version = FileVersion {
                     modified: metadata.modified().ok(),
                     len: metadata.len(),
@@ -167,15 +179,26 @@ impl Languages {
     }
 }
 
-fn read_json(path: &std::path::Path) -> Result<Value, ()> {
-    let bytes = fs::read(path).map_err(|_| ())?;
+fn read_json(path: &Path) -> Result<Value, ()> {
+    regular_meta(path, false).ok_or(())?;
+    let file = fs::File::open(path).map_err(|_| ())?;
+    if file.metadata().map_err(|_| ())?.len() > MAX_LANGUAGE_FILE_BYTES {
+        return Err(());
+    }
+    let mut bytes = Vec::new();
+    file.take(MAX_LANGUAGE_FILE_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| ())?;
+    if bytes.len() as u64 > MAX_LANGUAGE_FILE_BYTES {
+        return Err(());
+    }
     serde_json::from_slice(&bytes).map_err(|_| ())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::Languages;
-    use serde_json::json;
+    use super::{Languages, MAX_LANGUAGE_FILE_BYTES};
+    use serde_json::{json, Value};
     use std::{fs, path::Path};
     use tempfile::tempdir;
 
@@ -284,5 +307,36 @@ mod tests {
                 "traversal {traversal} must be rejected"
             );
         }
+    }
+
+    #[test]
+    fn rejects_symlinks_and_oversized_language_files() {
+        let (outside, temp) = (tempdir().unwrap(), tempdir().unwrap());
+        let leak = outside.path().join("leak.json");
+        write_language(&leak, json!({"__language_name__":"Leak","secret":"1"}));
+        let has =
+            |l: &Languages, c: &str| l.list().as_array().unwrap().iter().any(|e| e["code"] == c);
+        let not_found = json!({"error":"Language not found"});
+        #[cfg(unix)]
+        {
+            let linked = tempdir().unwrap();
+            std::os::unix::fs::symlink(outside.path(), linked.path().join("lang")).unwrap();
+            let linked_langs = Languages::new(linked.path().to_owned());
+            assert_eq!(linked_langs.get("leak"), not_found);
+            assert!(!has(&linked_langs, "leak"));
+            fs::create_dir_all(temp.path().join("lang")).unwrap();
+            std::os::unix::fs::symlink(&leak, temp.path().join("lang/leak.json")).unwrap();
+            std::os::unix::fs::symlink(&leak, temp.path().join("lang/zh-tw.json")).unwrap();
+        }
+        fs::create_dir_all(temp.path().join("lang")).unwrap();
+        fs::File::create(temp.path().join("lang/huge.json"))
+            .unwrap()
+            .set_len(MAX_LANGUAGE_FILE_BYTES + 1)
+            .unwrap();
+        let langs = Languages::new(temp.path().to_owned());
+        assert_eq!(langs.get("leak"), not_found);
+        assert_eq!(langs.get("huge"), not_found);
+        assert_eq!(langs.get("zh-tw")["secret"], Value::Null);
+        assert!(!has(&langs, "leak") && !has(&langs, "huge"));
     }
 }

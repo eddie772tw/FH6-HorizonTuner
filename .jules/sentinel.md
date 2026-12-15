@@ -164,3 +164,9 @@
 **學習 (Learning):** 跨平台路徑沙盒不可只驗證「相對於 `base` 的尾端解析結果」：`base` 本身（如 `tunings/`、`sessions/`、`lang/`）必須以 `fs::symlink_metadata` 驗證為真實非符號連結目錄，且對 `safe_path` 逐段走訪的既有節點（包含 dangling symlink 與非目錄的中間檔名片段）皆須使用 `symlink_metadata` 明確拒絕為 `400 Invalid path`。此外，`storage::initialize` 支援資料根目錄本身為合法連結時，應對 `root.join("lang")` 傳入 `safe_path` 而非對 `root` 檢查。
 **預防 (Prevention):** 所有存取可寫子目錄與列舉目錄內容的 Rust 模組應一律同時以 `fs::symlink_metadata` 驗證基底目錄與子項目，禁止透過 `Path::is_dir()` / `Path::is_file()` / `Path::exists()` 隱式穿透符號連結或 NTFS Junction。
 **署名:** Sentinel as Antigravity
+
+## 2026-12-14 - Languages 目錄列舉、無界 JSON 讀取與 HUD Styles 之 Symlink/Junction 逃逸防禦 (CWE-59 / CWE-400)
+**漏洞/脆弱點 (Vulnerability):** 雖先前已對 `storage::safe_path` 與 `config_service::json_files` 加入 `symlink_metadata` 防護，但同樣暴露於 LAN/USB Companion HTTP 路由的 `backend-rust/src/languages.rs`（`GET /api/languages`、`GET /api/languages/{code}`）與 `backend-rust/src/config_service.rs::hud_styles`（`GET /api/hud/styles`）仍存在遺漏：`Languages::list` 未驗證 `<root>/lang` 目錄本體且對條目使用會穿透符號連結的 `fs::metadata`，`Languages::get` 以 `lang_dir.is_dir()` 與 `fs::metadata` 檢查檔案且 `read_json` 呼叫無大小上限的 `fs::read`（可導致符號連結指向任意外部 `.json` 被列舉/快取或因超大檔案造成 OOM DoS）；`hud_styles` 亦以 `fs::read_dir` 與 `Path::is_file()` 列舉 `hud_overlay/*` 及 `index.html`。
+**學習 (Learning):** 即使單項讀取端已使用 `safe_path`，同模組中的列舉端（`list`）與輔助靜態資源探測（`hud_styles`）若仍使用 `fs::read_dir` + `fs::metadata` / `Path::is_file()`，仍會暴露目錄外檔案存在性、中繼資料（如 `__language_name__`）或觸發記憶體快取與 OOM 放大；且 `fs::read` 必須改以 `File::take(MAX + 1)` 配合先後 `symlink_metadata` 與 `file.metadata()` 檢驗，避免 TOCTOU 與無界配置。
+**預防 (Prevention):** 在 `languages.rs` 抽出共用 `regular_meta(path, expect_dir)` 統一以 `fs::symlink_metadata` 拒絕符號連結／Junction 與超過 `MAX_LANGUAGE_FILE_BYTES`（2 MiB）的語系檔並於 `read_json` 以 `File::take` 強制有界讀取；在 `config_service.rs::hud_styles` 對 `hud_overlay`、各樣式目錄與 `index.html` 全面採用 `fs::symlink_metadata` 非符號連結驗證，並補齊回歸測試。
+**署名:** Sentinel as Antigravity
