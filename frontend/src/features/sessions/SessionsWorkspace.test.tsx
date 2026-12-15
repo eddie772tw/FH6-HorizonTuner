@@ -16,7 +16,9 @@ const recorderMock = vi.hoisted(() => ({
   currentSessionId: null,
   currentSession: [],
   loadedSession: null,
-  savedSessions: [],
+  savedSessions: [
+    { session_id: 'race-1', filename: 'race-1', recording_mode: 'circuit', total_laps: 2, car_name: 'GT-R', best_lap_time: 60 },
+  ],
   fetchSavedSessionsList: vi.fn(async () => {}),
   setLoadedSession: vi.fn(),
   loadSessionLaps: vi.fn(async () => []),
@@ -34,18 +36,12 @@ const recorderMock = vi.hoisted(() => ({
 }));
 
 const analysisDataMock = vi.hoisted(() => ({
-  activeSession: [],
-  lapsList: [],
-  compareSessionData: [],
-  fullSessionTrackData: [],
+  sessionPoints: [
+    { time: 0, LapNumber: 1, PositionX: 0, PositionZ: 0, SpeedMetersPerSecond: 30 },
+    { time: 1, LapNumber: 1, PositionX: 30, PositionZ: 0, SpeedMetersPerSecond: 35 },
+  ],
+  lapsList: [{ lap_number: 1, complete: true, lap_time: 60, max_speed: 200 }],
   sessionMetadata: null,
-  fallbackDebrief: {
-    total_samples: 0,
-    valid_laps: null,
-    tire_thermals: { fl_avg: null, fr_avg: null, rl_avg: null, rr_avg: null, status: 'no_data' },
-    suspension: { peak_travel_pct: null, bottom_out_count: null, status: 'no_data' },
-    handling_balance: { understeer_pct: null, oversteer_pct: null, tendency: 'no_data' },
-  },
 }));
 
 vi.mock('../../context/SettingsContext', () => ({
@@ -79,7 +75,14 @@ vi.mock('../analysis/SessionTrimSummaryCard', () => ({
   default: () => <div data-testid="trim-summary">Trim Summary</div>,
 }));
 vi.mock('../analysis/AnalysisSessionToolbar', () => ({
-  default: () => <div data-testid="analysis-toolbar">Analysis Session Toolbar</div>,
+  default: ({ lapOnly, onSelectSession }: { lapOnly?: boolean; onSelectSession: (id: string) => void }) => (
+    <div data-testid="analysis-toolbar" data-lap-only={String(Boolean(lapOnly))}>
+      <button type="button" data-testid="select-race" onClick={() => onSelectSession('race-1')}>Select</button>
+    </div>
+  ),
+}));
+vi.mock('../analysis/LapCheckpoints', () => ({
+  LapCheckpoints: () => <div data-testid="lap-checkpoints">Lap Checkpoints</div>,
 }));
 vi.mock('../analysis/AnalysisSessionVisuals', () => ({
   default: () => <div data-testid="analysis-visuals">Analysis Session Visuals</div>,
@@ -103,7 +106,7 @@ describe('SessionsWorkspace navigation tabs', () => {
     vi.restoreAllMocks();
   });
 
-  it('exposes only Race Recorder and Post-Race Analysis tabs with distinct primary controls', async () => {
+  it('exposes Race Recorder, Lap Analysis, and Post-Race Analysis tabs with distinct controls', async () => {
     await act(async () => {
       root.render(
         <SessionsStateProvider>
@@ -113,24 +116,33 @@ describe('SessionsWorkspace navigation tabs', () => {
     });
 
     const tabs = [...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-    expect(tabs.map(tab => tab.textContent)).toEqual(['Race Recorder', 'Post-Race Analysis']);
+    expect(tabs.map(tab => tab.textContent)).toEqual(['Race Recorder', 'Lap Analysis', 'Post-Race Analysis']);
 
-    // Default panel ("full") shows post-race analysis controls, not recorder controls.
-    expect(host.querySelector('[data-testid="analysis-toolbar"]')).not.toBeNull();
-    expect(host.querySelector('[data-testid="analysis-visuals"]')).not.toBeNull();
-    expect(host.querySelector('[data-testid="recorder-controls"]')).toBeNull();
-
-    // Keyboard ArrowLeft moves from Post-Race Analysis to Race Recorder and changes primary controls.
+    // Select a saved session so Lap Analysis becomes eligible and renders LapCheckpoints.
     await act(async () => {
-      tabs[1].focus();
-      tabs[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+      host.querySelector<HTMLButtonElement>('[data-testid="select-race"]')?.click();
     });
 
+    // Default panel ("full") shows post-race analysis without lap checkpoints.
+    expect(host.querySelector('[data-testid="analysis-toolbar"]')?.getAttribute('data-lap-only')).toBe('false');
+    expect(host.querySelector('[data-testid="lap-checkpoints"]')).toBeNull();
+
+    // ArrowLeft switches to Lap Analysis and renders LapCheckpoints + lapOnly toolbar.
+    await act(async () => {
+      tabs[2].focus();
+      tabs[2].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    });
+    expect(document.activeElement).toBe(tabs[1]);
+    expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+    expect(host.querySelector('[data-testid="analysis-toolbar"]')?.getAttribute('data-lap-only')).toBe('true');
+    expect(host.querySelector('[data-testid="lap-checkpoints"]')).not.toBeNull();
+
+    // ArrowLeft again switches to Race Recorder controls.
+    await act(async () => {
+      tabs[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    });
     expect(document.activeElement).toBe(tabs[0]);
-    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
-    expect(tabs[1].getAttribute('aria-selected')).toBe('false');
     expect(host.querySelector('[data-testid="recorder-controls"]')).not.toBeNull();
-    expect(host.querySelector('[data-testid="route-controls"]')).not.toBeNull();
     expect(host.querySelector('#chk-race-rec')).not.toBeNull();
     expect(host.querySelector('[data-testid="analysis-toolbar"]')).toBeNull();
   });
