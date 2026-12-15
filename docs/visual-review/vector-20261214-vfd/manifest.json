@@ -70,7 +70,7 @@
     },
     {
       "file": "vfd-dpr2-scale20-noglow.png",
-      "description": "DPR 2 · scale=2.0 聯合縮放（3360×1560 · [1,3] 鉗位）+ glowIntensity=0 無發光對照（7200 RPM、235 KM/H、Gear 4）",
+      "description": "DPR 2 · scale=2.0 聯合縮放（2520×1170 · hudScale 1.125）+ glowIntensity=0 無發光對照（7200 RPM、235 KM/H、Gear 4）",
       "viewport": "1360x680",
       "dpr": 2,
       "scaleSetting": 2.0,
