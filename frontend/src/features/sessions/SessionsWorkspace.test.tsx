@@ -8,6 +8,7 @@ import { SessionsWorkspace } from './SessionsWorkspace';
 const recorderMock = vi.hoisted(() => ({
   isRecording: false,
   recordingCount: 0,
+  recordingSeconds: 0,
   manualMode: 'circuit' as const,
   recordingMode: 'circuit' as const,
   armed: false,
@@ -48,7 +49,11 @@ const analysisDataMock = vi.hoisted(() => ({
 }));
 
 vi.mock('../../context/SettingsContext', () => ({
-  useSettings: () => ({ t: (k: string) => k, settings: { language: 'en-us', motec_native_enabled: false } }),
+  useSettings: () => ({
+    t: (k: string) => k,
+    settings: { language: 'en-us', motec_native_enabled: false, race_recording: false },
+    updateSettings: vi.fn(async () => {}),
+  }),
 }));
 vi.mock('../../context/TelemetryRecorderContext', () => ({ useTelemetryRecorder: () => recorderMock }));
 vi.mock('../../hooks/useTelemetry', () => ({ useTelemetry: () => ({ data: null }) }));
@@ -126,6 +131,7 @@ describe('SessionsWorkspace navigation tabs', () => {
     expect(tabs[1].getAttribute('aria-selected')).toBe('false');
     expect(host.querySelector('[data-testid="recorder-controls"]')).not.toBeNull();
     expect(host.querySelector('[data-testid="route-controls"]')).not.toBeNull();
+    expect(host.querySelector('#chk-race-rec')).not.toBeNull();
     expect(host.querySelector('[data-testid="analysis-toolbar"]')).toBeNull();
   });
 });

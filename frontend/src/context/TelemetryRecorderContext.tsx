@@ -53,6 +53,7 @@ export interface LapSummary {
 interface TelemetryRecorderContextType {
   isRecording: boolean;
   recordingCount: number;
+  recordingSeconds: number;
   manualMode: boolean;
   recordingMode: string;
   armed: boolean;
@@ -98,7 +99,7 @@ export const TelemetryRecorderProvider: React.FC<{
 }> = ({ children }) => {
   const { save, isSaving: isExporting } = useFileSave();
   const [isRecording, setIsRecording] = useState(false);
-  const [recordingCount, setRecordingCount] = useState(0);
+  const [recording, setRecording] = useState({ id: null as string | null, seconds: 0, count: 0 });
   const [manualMode, setManualMode] = useState(false);
   const [recordingMode, setRecordingMode] = useState("circuit");
   const [armed, setArmed] = useState(false);
@@ -111,21 +112,27 @@ export const TelemetryRecorderProvider: React.FC<{
 
   const currentSession: AnalysisDataPoint[] = [];
 
-  // Poll recording status from backend every 2 seconds
+  // Sample the backend once per second during a capture and less often while idle.
   useEffect(() => {
     let active = true;
-    let inFlight = false;
+    let capturing = false;
+    let timer: ReturnType<typeof setTimeout>;
     const controller = new AbortController();
     const checkStatus = async () => {
-      if (!active || inFlight) return;
-      inFlight = true;
+      if (!active) return;
       try {
         const res = await backendFetch("/api/analysis/status", { signal: controller.signal });
         if (!res.ok) return;
         const data = await res.json();
         if (active && data) {
-          setIsRecording(Boolean(data.isRecording));
-          setRecordingCount(typeof data.recordingCount === "number" ? data.recordingCount : 0);
+          capturing = Boolean(data.isRecording);
+          setIsRecording(capturing);
+          const seconds = Number.isSafeInteger(data.recordingSeconds) ? data.recordingSeconds : 0;
+          const count = Number.isSafeInteger(data.recordingCount) ? data.recordingCount : 0;
+          const id = capturing && typeof data.currentSessionId === "string" ? data.currentSessionId : null;
+          setRecording(previous => previous.id === id && (id === null || previous.seconds >= seconds)
+            ? previous
+            : { id, seconds: id ? seconds : 0, count: id ? count : 0 });
           setCurrentSessionId(data.currentSessionId || null);
           setManualMode(Boolean(data.manualMode));
           setRecordingMode(data.recordingMode || "circuit");
@@ -140,16 +147,15 @@ export const TelemetryRecorderProvider: React.FC<{
           );
         }
       } finally {
-        inFlight = false;
+        if (active) timer = setTimeout(checkStatus, capturing ? 1000 : 2000);
       }
     };
 
     checkStatus();
-    const interval = setInterval(checkStatus, 2000);
 
     return () => {
       active = false;
-      clearInterval(interval);
+      clearTimeout(timer);
       controller.abort();
     };
   }, []);
@@ -194,7 +200,6 @@ export const TelemetryRecorderProvider: React.FC<{
         method: "POST",
       });
       setLoadedSession(null);
-      setRecordingCount(0);
     } catch (e) {
       console.error("Failed to clear current session on backend:", e);
     }
@@ -451,7 +456,8 @@ export const TelemetryRecorderProvider: React.FC<{
     <TelemetryRecorderContext.Provider
       value={{
         isRecording,
-        recordingCount,
+        recordingCount: recording.count,
+        recordingSeconds: recording.seconds,
         manualMode,
         recordingMode,
         armed,
