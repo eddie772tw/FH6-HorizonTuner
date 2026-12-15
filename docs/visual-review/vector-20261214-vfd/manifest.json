@@ -1,0 +1,92 @@
+{
+  "target": "hud_overlay/vfd/index.html",
+  "renderer": "hud_overlay/vfd/index.html -> HUDCore.handleMessage",
+  "capturedAt": "2026-12-14T16:11:58.454079Z",
+  "browser": "Chrome/159.0.8154.6",
+  "platform": "linux",
+  "background": "#0b111b (neutral dark composite backdrop for transparent HUD canvas)",
+  "telemetrySource": "Synthetic canonical frames dispatched via HUDCore.handleMessage",
+  "scopeNote": "Element clip of #vfdCanvas with 16px margin in 1360x680 viewport; live game & native Windows overlay not tested here.",
+  "captures": [
+    {
+      "file": "vfd-dpr1-cruise.png",
+      "description": "DPR 1 · 1120×520 基準縮放（6200 RPM、184 KM/H、Gear 4、MEDIA: ON、32 段 EQ）",
+      "viewport": "1360x680",
+      "dpr": 1,
+      "scaleSetting": 1.0,
+      "glowIntensity": 1.0,
+      "canvas": {
+        "width": 1120,
+        "height": 520,
+        "hudScale": 0.5625,
+        "rect": {
+          "x": 700,
+          "y": 357.5,
+          "width": 630,
+          "height": 292.5
+        }
+      },
+      "clipPaddingPx": 16
+    },
+    {
+      "file": "vfd-dpr2-redline.png",
+      "description": "DPR 2 · 2240×1040 HiDPI 等比發光（8100 RPM 紅線與 SHIFT、ABS/TCS/TUR 全亮、268 KM/H、Gear 5）",
+      "viewport": "1360x680",
+      "dpr": 2,
+      "scaleSetting": 1.0,
+      "glowIntensity": 1.0,
+      "canvas": {
+        "width": 2240,
+        "height": 1040,
+        "hudScale": 0.5625,
+        "rect": {
+          "x": 700,
+          "y": 357.5,
+          "width": 630,
+          "height": 292.5
+        }
+      },
+      "clipPaddingPx": 16
+    },
+    {
+      "file": "vfd-dpr2-mph-mediaoff.png",
+      "description": "DPR 2 · 2240×1040 MPH + MEDIA: OFF（驗證 VU L/R 標籤維持 1.0 Alpha 不受 MEDIA: OFF 暗淡殘留影響）",
+      "viewport": "1360x680",
+      "dpr": 2,
+      "scaleSetting": 1.0,
+      "glowIntensity": 1.0,
+      "canvas": {
+        "width": 2240,
+        "height": 1040,
+        "hudScale": 0.5625,
+        "rect": {
+          "x": 700,
+          "y": 357.5,
+          "width": 630,
+          "height": 292.5
+        }
+      },
+      "clipPaddingPx": 16
+    },
+    {
+      "file": "vfd-dpr2-scale20-noglow.png",
+      "description": "DPR 2 · scale=2.0 聯合縮放（2520×1170 · hudScale 1.125）+ glowIntensity=0 無發光對照（7200 RPM、235 KM/H、Gear 4）",
+      "viewport": "1360x680",
+      "dpr": 2,
+      "scaleSetting": 2.0,
+      "glowIntensity": 0.0,
+      "canvas": {
+        "width": 2520,
+        "height": 1170,
+        "hudScale": 1.125,
+        "rect": {
+          "x": 70,
+          "y": 65,
+          "width": 1260,
+          "height": 585
+        }
+      },
+      "clipPaddingPx": 16
+    }
+  ]
+}
