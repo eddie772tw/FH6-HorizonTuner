@@ -416,8 +416,8 @@ impl App {
     fn recording_api(&self, request: &ApiRequest, data: &Value) -> ApiResult<Option<Value>> {
         let parts: Vec<&str> = request.path.trim_matches('/').split('/').collect();
         let method = request.method.as_str();
-        let value=match(method,parts.as_slice()) {
-            ("GET",["api","analysis","status"])=>{
+        let value = match (method, parts.as_slice()) {
+            ("GET", ["api", "analysis", "status"]) => {
                 let engine = lock(&self.engine);
                 let s = engine.race.status();
                 json!({
@@ -431,37 +431,87 @@ impl App {
                     "currentSessionId": s.current_session_id
                 })
             }
-            ("POST",["api","analysis","clear"])=>{let mut engine=lock(&self.engine);engine.race.save_latest_and_clear("manual-clear");self.persist_commands(&mut engine.race)?;drop(engine);self.persistence.flush().map_err(database_error)?;json!({"message":"Current recording session cleared."})}
-            ("POST",["api","analysis","recorder","start"])=>{
+            ("POST", ["api", "analysis", "clear"]) => {
                 let mut engine = lock(&self.engine);
-                let ordinal = data.get("car_ordinal").or_else(|| data.get("ordinal")).and_then(Value::as_i64).unwrap_or(0);
-                let car_name = data.get("car_name").and_then(Value::as_str).unwrap_or("Manual Session").to_string();
+                engine.race.save_latest_and_clear("manual-clear");
+                self.persist_commands(&mut engine.race)?;
+                drop(engine);
+                self.persistence.flush().map_err(database_error)?;
+                json!({"message":"Current recording session cleared."})
+            }
+            ("POST", ["api", "analysis", "recorder", "start"]) => {
+                let mut engine = lock(&self.engine);
+                let ordinal = data
+                    .get("car_ordinal")
+                    .or_else(|| data.get("ordinal"))
+                    .and_then(Value::as_i64)
+                    .unwrap_or(0);
+                let car_name = data
+                    .get("car_name")
+                    .and_then(Value::as_str)
+                    .unwrap_or("Manual Session")
+                    .to_string();
                 let car_class = data.get("car_class").and_then(Value::as_i64).unwrap_or(0);
                 let car_pi = data.get("car_pi").and_then(Value::as_i64).unwrap_or(0);
-                let mode = data.get("mode").and_then(Value::as_str).unwrap_or("circuit");
+                let mode = data
+                    .get("mode")
+                    .and_then(Value::as_str)
+                    .unwrap_or("circuit");
                 if mode != "circuit" {
-                    return Err(ApiError::invalid("Custom recordings must be armed and started by a subsequent gate crossing"));
+                    return Err(ApiError::invalid(
+                        "Custom recordings must be armed and started by a subsequent gate crossing",
+                    ));
                 }
                 let route_id = data.get("route_id").and_then(Value::as_str);
                 let route = if let Some(rid) = route_id {
-                    let doc = self.database.get_route(rid).map_err(database_error)?
+                    let doc = self
+                        .database
+                        .get_route(rid)
+                        .map_err(database_error)?
                         .ok_or_else(|| ApiError::invalid("Route not found"))?;
-                    Some(serde_json::from_value::<crate::telemetry::ActiveRoute>(doc)
-                        .map_err(|_| ApiError::invalid("Invalid route"))?)
+                    Some(
+                        serde_json::from_value::<crate::telemetry::ActiveRoute>(doc)
+                            .map_err(|_| ApiError::invalid("Invalid route"))?,
+                    )
                 } else {
                     None
                 };
-                let id = engine.race.start_manual_with_mode(ordinal, car_name, car_class, car_pi, diagnostics::now(), mode, route).map_err(ApiError::invalid)?;
+                let id = engine
+                    .race
+                    .start_manual_with_mode(
+                        ordinal,
+                        car_name,
+                        car_class,
+                        car_pi,
+                        diagnostics::now(),
+                        mode,
+                        route,
+                    )
+                    .map_err(ApiError::invalid)?;
                 self.persist_commands(&mut engine.race)?;
                 drop(engine);
                 self.persistence.flush().map_err(database_error)?;
                 json!({"message":"Manual recording started successfully","sessionId":id})
             }
-            ("POST",["api","analysis","recorder","stop"])=>{let mut engine=lock(&self.engine);let s=engine.race.status();if !s.is_recording||!s.manual_mode{json!({"error":"Manual recording is not active"})}else{engine.race.save_latest_and_clear("manual-stop");self.persist_commands(&mut engine.race)?;drop(engine);self.persistence.flush().map_err(database_error)?;json!({"message":"Manual recording stopped and saved successfully"})}}
-            ("POST",["api","analysis","sessions","save_latest"])=>{
+            ("POST", ["api", "analysis", "recorder", "stop"]) => {
+                let mut engine = lock(&self.engine);
+                let s = engine.race.status();
+                if !s.is_recording || !s.manual_mode {
+                    json!({"error":"Manual recording is not active"})
+                } else {
+                    engine.race.save_latest_and_clear("manual-stop");
+                    self.persist_commands(&mut engine.race)?;
+                    drop(engine);
+                    self.persistence.flush().map_err(database_error)?;
+                    json!({"message":"Manual recording stopped and saved successfully"})
+                }
+            }
+            ("POST", ["api", "analysis", "sessions", "save_latest"]) => {
                 let mut engine = lock(&self.engine);
                 let status = engine.race.status();
-                let id = status.current_session_id.filter(|_| status.is_recording)
+                let id = status
+                    .current_session_id
+                    .filter(|_| status.is_recording)
                     .ok_or_else(|| ApiError::invalid("No active recording to save"))?;
                 engine.race.save_latest_and_clear("manual-save");
                 self.persist_commands(&mut engine.race)?;
@@ -476,14 +526,22 @@ impl App {
                 let mut route_doc = data.clone();
                 let route_id = match route_doc.get("route_id") {
                     None | Some(Value::Null) => uuid::Uuid::new_v4().to_string(),
-                    Some(Value::String(id)) if uuid::Uuid::parse_str(id).is_ok() => uuid::Uuid::parse_str(id).unwrap().to_string(),
+                    Some(Value::String(id)) if uuid::Uuid::parse_str(id).is_ok() => {
+                        uuid::Uuid::parse_str(id).unwrap().to_string()
+                    }
                     _ => return Err(ApiError::invalid("route_id must be a valid UUID")),
                 };
                 if let Some(obj) = route_doc.as_object_mut() {
                     obj.insert("route_id".into(), Value::String(route_id.clone()));
                 }
-                self.database.save_route(&route_doc).map_err(database_error)?;
-                let saved = self.database.get_route(&route_id).map_err(database_error)?.unwrap_or(route_doc);
+                self.database
+                    .save_route(&route_doc)
+                    .map_err(database_error)?;
+                let saved = self
+                    .database
+                    .get_route(&route_id)
+                    .map_err(database_error)?
+                    .unwrap_or(route_doc);
                 json!({"success": true, "message": "Route saved successfully", "route": saved})
             }
             ("GET", ["api", "analysis", "routes", id]) => {
@@ -500,26 +558,47 @@ impl App {
                 json!({"message": "Route deleted successfully", "success": true})
             }
             ("POST", ["api", "analysis", "routes", "arm"]) => {
-                let route_id = data.get("route_id").and_then(Value::as_str).ok_or_else(|| ApiError::invalid("route_id is required"))?;
-                let route_val = self.database.get_route(route_id).map_err(database_error)?.ok_or_else(|| ApiError::new(404, "Route not found"))?;
-                let route = serde_json::from_value::<crate::telemetry::ActiveRoute>(route_val).map_err(|e| ApiError::invalid(e.to_string()))?;
-                if data.get("mode").and_then(Value::as_str).is_some_and(|mode| mode != route.mode) {
-                    return Err(ApiError::invalid("Route mode does not match recording mode"));
+                let route_id = data
+                    .get("route_id")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| ApiError::invalid("route_id is required"))?;
+                let route_val = self
+                    .database
+                    .get_route(route_id)
+                    .map_err(database_error)?
+                    .ok_or_else(|| ApiError::new(404, "Route not found"))?;
+                let route = serde_json::from_value::<crate::telemetry::ActiveRoute>(route_val)
+                    .map_err(|e| ApiError::invalid(e.to_string()))?;
+                if data
+                    .get("mode")
+                    .and_then(Value::as_str)
+                    .is_some_and(|mode| mode != route.mode)
+                {
+                    return Err(ApiError::invalid(
+                        "Route mode does not match recording mode",
+                    ));
                 }
-                lock(&self.engine).race.arm_route(route).map_err(ApiError::invalid)?;
+                lock(&self.engine)
+                    .race
+                    .arm_route(route)
+                    .map_err(ApiError::invalid)?;
                 json!({"success": true, "message": "Route armed successfully", "route_id": route_id})
             }
             ("POST", ["api", "analysis", "routes", "disarm"]) => {
                 let mut engine = lock(&self.engine);
                 if engine.race.status().is_recording {
-                    return Err(ApiError::invalid("Stop the current recording before disarming a route"));
+                    return Err(ApiError::invalid(
+                        "Stop the current recording before disarming a route",
+                    ));
                 }
                 engine.race.disarm_route();
                 json!({"success": true, "message": "Disarmed successfully"})
             }
             ("POST", ["api", "analysis", "routes", "import"]) => {
                 if data.get("schema").and_then(Value::as_str) != Some("fh6-custom-route/v1") {
-                    return Err(ApiError::invalid("Unsupported or missing route schema; expected fh6-custom-route/v1"));
+                    return Err(ApiError::invalid(
+                        "Unsupported or missing route schema; expected fh6-custom-route/v1",
+                    ));
                 }
                 let routes_to_import: Vec<Value> = if let Some(arr) = data.as_array() {
                     arr.clone()
@@ -536,25 +615,43 @@ impl App {
                     return Err(ApiError::invalid("No route data found in payload"));
                 }
                 for r in &routes_to_import {
-                    r.get("route_id").and_then(Value::as_str).and_then(|id| uuid::Uuid::parse_str(id).ok()).ok_or_else(|| ApiError::invalid("Shared routes must contain a valid route_id UUID"))?;
+                    r.get("route_id")
+                        .and_then(Value::as_str)
+                        .and_then(|id| uuid::Uuid::parse_str(id).ok())
+                        .ok_or_else(|| {
+                            ApiError::invalid("Shared routes must contain a valid route_id UUID")
+                        })?;
                     crate::telemetry::validate_custom_route(r).map_err(ApiError::invalid)?;
                 }
                 let mut prepared_routes = Vec::new();
                 let mut batch_ids = std::collections::BTreeSet::new();
                 for mut r in routes_to_import {
-                    let rid = uuid::Uuid::parse_str(r["route_id"].as_str().unwrap()).unwrap().to_string();
+                    let rid = uuid::Uuid::parse_str(r["route_id"].as_str().unwrap())
+                        .unwrap()
+                        .to_string();
                     r["route_id"] = Value::String(rid.clone());
                     if !batch_ids.insert(rid.clone()) {
                         return Err(ApiError::invalid("Duplicate route_id in import batch"));
                     }
-                    let exists = self.database.get_route(&rid).map_err(database_error)?.is_some();
-                    if exists { return Err(ApiError::invalid("route_id already exists; importing cannot overwrite or relabel an existing route")); }
+                    let exists = self
+                        .database
+                        .get_route(&rid)
+                        .map_err(database_error)?
+                        .is_some();
+                    if exists {
+                        return Err(ApiError::invalid("route_id already exists; importing cannot overwrite or relabel an existing route"));
+                    }
                     prepared_routes.push(r);
                 }
-                self.database.save_routes_batch(&prepared_routes).map_err(database_error)?;
+                self.database
+                    .save_routes_batch(&prepared_routes)
+                    .map_err(database_error)?;
                 let mut saved_routes = Vec::new();
                 for r in &prepared_routes {
-                    let rid = r.get("route_id").and_then(Value::as_str).unwrap_or_default();
+                    let rid = r
+                        .get("route_id")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default();
                     if let Some(saved) = self.database.get_route(rid).map_err(database_error)? {
                         saved_routes.push(saved);
                     }
@@ -562,13 +659,40 @@ impl App {
                 json!({"success": true, "imported": saved_routes.len(), "routes": saved_routes})
             }
             ("GET", ["api", "analysis", "routes", id, "export"]) => {
-                let r = self.database.get_route(id).map_err(database_error)?.ok_or_else(|| ApiError::new(404, "Route not found"))?;
+                let r = self
+                    .database
+                    .get_route(id)
+                    .map_err(database_error)?
+                    .ok_or_else(|| ApiError::new(404, "Route not found"))?;
                 json!({"schema": "fh6-custom-route/v1", "route": r})
             }
-            ("GET",["api","analysis","sessions"])=>Value::Array(self.database.list_analysis_sessions().map_err(database_error)?),
-            ("DELETE",["api","analysis","sessions",id])=>{self.database.delete_session(id).map_err(database_error)?;json!({"message":"Session deleted successfully"})},
-            ("GET",["api","analysis","sessions",id,"laps"])=>Value::Array(match self.session_id(id)?{Some(id)=>self.database.get_session_laps(&id).map_err(database_error)?,None=>vec![]}),
-            ("GET",["api","analysis","sessions",id,"metadata"])=>match self.session_id(id)?{Some(id)=>self.database.get_session_metadata(&id).map_err(database_error)?,None=>serde_json::Value::Null},
+            ("GET", ["api", "analysis", "sessions"]) => Value::Array(
+                self.database
+                    .list_analysis_sessions()
+                    .map_err(database_error)?,
+            ),
+            ("DELETE", ["api", "analysis", "sessions", id]) => {
+                self.database.delete_session(id).map_err(database_error)?;
+                json!({"message":"Session deleted successfully"})
+            }
+            ("GET", ["api", "analysis", "sessions", id, "laps"]) => {
+                Value::Array(match self.session_id(id)? {
+                    Some(id) => self
+                        .database
+                        .get_session_laps(&id)
+                        .map_err(database_error)?,
+                    None => vec![],
+                })
+            }
+            ("GET", ["api", "analysis", "sessions", id, "metadata"]) => {
+                match self.session_id(id)? {
+                    Some(id) => self
+                        .database
+                        .get_session_metadata(&id)
+                        .map_err(database_error)?,
+                    None => serde_json::Value::Null,
+                }
+            }
             ("GET", ["api", "analysis", "sessions", id, "debrief"]) => {
                 // [PERF] Project only the 8 channels consumed by motec::debrief and complete-lap counting.
                 static DEBRIEF_CH: std::sync::LazyLock<std::collections::HashSet<String>> =
@@ -577,36 +701,66 @@ impl App {
                             .split_whitespace().map(str::to_owned).collect()
                     });
                 let points = match self.session_id(id)? {
-                    Some(id) => self.database.get_telemetry_points_filtered(&id, None, 1, Some(&DEBRIEF_CH)).map_err(database_error)?,
+                    Some(id) => self
+                        .database
+                        .get_telemetry_points_filtered(&id, None, 1, Some(&DEBRIEF_CH))
+                        .map_err(database_error)?,
                     None => vec![],
                 };
                 motec::debrief(&points)
             }
-            ("POST",["api","drag","prepare"])=>{lock(&self.engine).drag.prepare();json!({"message":"Drag recorder prepared, waiting for launch."})}
-            ("POST",["api","drag","clear"])=>{lock(&self.engine).drag.clear();json!({"message":"Drag recorder cleared."})}
-            ("GET",["api","drag","status"])=>{let engine=lock(&self.engine);json!({"status":engine.drag.status(),"points_count":engine.drag.point_count()})}
-            ("GET",["api","drag","data"])=>lock(&self.engine).drag.data(),
-            ("GET",["api","drag","analysis"])=>lock(&self.engine).drag.analysis(),
-            ("POST",["api","drag","sessions","save"])=>{
+            ("POST", ["api", "drag", "prepare"]) => {
+                lock(&self.engine).drag.prepare();
+                json!({"message":"Drag recorder prepared, waiting for launch."})
+            }
+            ("POST", ["api", "drag", "clear"]) => {
+                lock(&self.engine).drag.clear();
+                json!({"message":"Drag recorder cleared."})
+            }
+            ("GET", ["api", "drag", "status"]) => {
+                let engine = lock(&self.engine);
+                json!({"status":engine.drag.status(),"points_count":engine.drag.point_count()})
+            }
+            ("GET", ["api", "drag", "data"]) => lock(&self.engine).drag.data(),
+            ("GET", ["api", "drag", "analysis"]) => lock(&self.engine).drag.analysis(),
+            ("POST", ["api", "drag", "sessions", "save"]) => {
                 let (points, analysis) = {
-                    let engine=lock(&self.engine);
+                    let engine = lock(&self.engine);
                     (engine.drag.data(), engine.drag.analysis())
                 };
-                if points.as_array().is_none_or(Vec::is_empty){json!({"error":"No data to save"})}else{
-                    let timestamp=diagnostics::now()as i64;
-                    let filename=format!("drag_session_{timestamp}.json");
-                    let mut payload=json!({"metadata":{"filename":filename,"timestamp":timestamp,"car_id":analysis.get("car_id").unwrap_or(&json!("0")),"car_name":analysis.get("car_name").unwrap_or(&json!("Unknown Car")),"max_speed_kmh":analysis.get("max_speed_kmh").unwrap_or(&json!(0.0)),"duration":analysis.get("duration").unwrap_or(&json!(0.0)),"launch_slip_percent":analysis.get("launch_slip_percent").unwrap_or(&json!(0.0))}});
+                if points.as_array().is_none_or(Vec::is_empty) {
+                    json!({"error":"No data to save"})
+                } else {
+                    let timestamp = diagnostics::now() as i64;
+                    let filename = format!("drag_session_{timestamp}.json");
+                    let mut payload = json!({"metadata":{"filename":filename,"timestamp":timestamp,"car_id":analysis.get("car_id").unwrap_or(&json!("0")),"car_name":analysis.get("car_name").unwrap_or(&json!("Unknown Car")),"max_speed_kmh":analysis.get("max_speed_kmh").unwrap_or(&json!(0.0)),"duration":analysis.get("duration").unwrap_or(&json!(0.0)),"launch_slip_percent":analysis.get("launch_slip_percent").unwrap_or(&json!(0.0))}});
                     payload["data"] = points;
                     payload["analysis"] = analysis;
-                    storage::atomic_json(&self.config.root.join("drag_sessions").join(&filename),&payload)?;
+                    storage::atomic_json(
+                        &self.config.root.join("drag_sessions").join(&filename),
+                        &payload,
+                    )?;
                     json!({"message":"Drag session saved successfully","filename":filename})
                 }
             }
-            _=>{if let Some(path)=request.path.strip_prefix("/api/road"){return lock(&self.engine).road.handle(method,path,Some(data)).map(Some).map_err(|error| {
-                // Python's read-only Road adapter maps missing/wrong-type saved
-                // documents to 422; mutation conflicts retain their 409 contract.
-                if method == "GET" && error.status == 409 { ApiError::invalid("Invalid request parameters") } else { error }
-            });}return Ok(None);}
+            _ => {
+                if let Some(path) = request.path.strip_prefix("/api/road") {
+                    return lock(&self.engine)
+                        .road
+                        .handle(method, path, Some(data))
+                        .map(Some)
+                        .map_err(|error| {
+                            // Python's read-only Road adapter maps missing/wrong-type saved
+                            // documents to 422; mutation conflicts retain their 409 contract.
+                            if method == "GET" && error.status == 409 {
+                                ApiError::invalid("Invalid request parameters")
+                            } else {
+                                error
+                            }
+                        });
+                }
+                return Ok(None);
+            }
         };
         Ok(Some(value))
     }

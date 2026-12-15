@@ -1,5 +1,11 @@
 # Agent 開發經驗日誌 (Journal) - FH6-HorizonTuner
 
+## 2026-12-15 / V1.8.8 LTS（Codex as Codex）
+
+- Windows 的 `cmd /C mklink /J` 會將混用分隔符的 `/linked_hud` 當作選項。以兩次 `Path::join` 組合目錄和子項，讓測試使用原生分隔符。
+- 整合 #791 時保留 #800 的數值縮放及兩組回歸案例，補上首檔與末檔目標順序檢查。使用 `physics-tuning-math`、`portable-release-validation`。
+- 執行版本 11.45.30。前端建置成功，Vitest 通過 1880 項，Rust 預設組態通過 399 項、略過 7 項。發布及平台工具通過 18 項。依本版範圍略過人工審查與實機驗證。
+
 ## 2026-12-07 / 遙測錄製、單圈與全段分析的狀態邊界（Codex as Codex）
 
 - 分析分頁保留已儲存紀錄的 ID，時間窗只改變本機分析選取，不修改紀錄或 MoTeC 匯出範圍。全段摘要、地圖與曲線共用同一批時間窗樣本。
