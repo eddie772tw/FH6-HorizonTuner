@@ -428,6 +428,7 @@ pub fn respects_hard_targets(result: &GearingResult, d: &serde_json::Value) -> b
         return false;
     };
     if result.unsupported == Some(true)
+        || first <= top
         || d["modelVersion"] != "aego-road-launch-envelope/v3"
         || d["status"] != "available"
         || !(4..=10).contains(&count)
