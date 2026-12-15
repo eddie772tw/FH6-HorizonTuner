@@ -183,6 +183,12 @@ impl RaceRecorder {
             self.car_database = m.clone()
         }
     }
+    /// Duration represented by the active telemetry, independent of polling cadence.
+    pub fn recorded_seconds(&self) -> u64 {
+        self.first_timestamp
+            .zip(self.last_timestamp)
+            .map_or(0, |(start, last)| ((last - start) / 1000.0) as u64)
+    }
     pub fn status(&self) -> RaceRecorderStatus {
         let mut s = self.status.clone();
         s.pending_commands = self.commands.len();

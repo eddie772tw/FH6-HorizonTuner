@@ -9,9 +9,11 @@ import type { SessionDebriefData } from "./sessionDebriefMath";
 export interface AnalysisSessionVisualsProps {
   readonly t: (text: string) => string;
   readonly isLoading: boolean;
+  readonly lapOnly?: boolean;
+  readonly emptyMessage?: string;
   readonly activeSession: AnalysisDataPoint[];
   readonly activeCanvasData: Array<{ x: number; z: number; val: number; raw: AnalysisDataPoint }>;
-  readonly baseCanvasData: Array<{ x: number; z: number; val: number; raw: AnalysisDataPoint }>;
+  readonly baseCanvasData?: Array<{ x: number; z: number; val: number; raw: AnalysisDataPoint }>;
   readonly compareSessionData: AnalysisDataPoint[];
   readonly fallbackDebrief: SessionDebriefData;
   readonly selectedMetric: AnalysisMetric;
@@ -25,6 +27,8 @@ export interface AnalysisSessionVisualsProps {
 const AnalysisSessionVisuals: React.FC<AnalysisSessionVisualsProps> = ({
   t,
   isLoading,
+  lapOnly,
+  emptyMessage,
   activeSession,
   activeCanvasData,
   baseCanvasData,
@@ -50,14 +54,14 @@ const AnalysisSessionVisuals: React.FC<AnalysisSessionVisualsProps> = ({
   if (activeSession.length === 0) {
     return (
       <div className="glass-panel analysis-empty-state" role="status" aria-live="polite">
-        {t("No data recorded. Start racing to record telemetry.")}
+        {emptyMessage ?? t("No data recorded. Start racing to record telemetry.")}
       </div>
     );
   }
 
   return (
     <>
-      <SessionHealthDebrief debrief={fallbackDebrief} />
+      <SessionHealthDebrief debrief={fallbackDebrief} showLapCount={lapOnly !== false} />
       <div className="analysis-charts">
         <section className="glass-panel" aria-labelledby={`${id}-heatmap-title`} style={{ height: "360px", display: "flex", flexDirection: "column", padding: "1rem" }}>
           <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
@@ -85,6 +89,8 @@ const AnalysisSessionVisuals: React.FC<AnalysisSessionVisualsProps> = ({
           </div>
         </section>
         <LapDeltaCanvas
+          lapOnly={lapOnly}
+          fullRun={lapOnly === false}
           primaryLapData={activeSession}
           compareLapData={compareSessionData}
           primaryLapNumber={primaryLap}

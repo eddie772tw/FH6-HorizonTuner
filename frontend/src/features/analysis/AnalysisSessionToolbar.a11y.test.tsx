@@ -8,12 +8,12 @@ const t = (s: string) => s;
 let host: HTMLDivElement, root: Root, onDeleteSession: ReturnType<typeof vi.fn<() => Promise<boolean>>>;
 const renderToolbar = async (overrides: Partial<AnalysisSessionToolbarProps> = {}) => {
   const props: AnalysisSessionToolbarProps = {
-    t, isRecording: false, recordingCount: 0, activeSessionLength: 42,
+    t, activeSessionLength: 42,
     selectedFilename: 'session_1.csv', savedSessions: [], lapsList: [], primaryLap: 0, compareLap: -1,
     isSavedSelection: true, motecActionMsg: null, fileInputRef: { current: null },
     onSelectSession: vi.fn(), onSelectPrimaryLap: vi.fn(), onSelectCompareLap: vi.fn(),
     onOpenInMoTec: vi.fn(), onExportMoTec: vi.fn(), onImportFile: vi.fn(), onOpenImport: vi.fn(),
-    onDownloadTemplate: vi.fn(), onDeleteSession, onCloseMessage: vi.fn(), onLatestAnalysis: vi.fn(),
+    onDownloadTemplate: vi.fn(), onDeleteSession, onCloseMessage: vi.fn(),
     ...overrides,
   };
   await act(async () => root.render(<AnalysisSessionToolbar {...props} />));
@@ -60,7 +60,7 @@ it('guards async deletion, announces failure or completion, and focuses session 
   await act(async () => finish(false));
   expect(host.querySelector('[role="alert"]')?.textContent).toBe('Failed to delete session.');
   expect(document.activeElement).toBe(trigger());
-  onDeleteSession.mockImplementation(async () => { await renderToolbar({ selectedFilename: 'current', isSavedSelection: false }); return true; });
+  onDeleteSession.mockImplementation(async () => { await renderToolbar({ selectedFilename: '', isSavedSelection: false }); return true; });
   await act(async () => trigger().click()); await act(async () => confirmBtn().click());
   expect(host.querySelector('[role="status"]')?.textContent).toBe('Session deleted.');
   expect(document.activeElement).toBe(host.querySelector('select[aria-label="Select Session"]'));

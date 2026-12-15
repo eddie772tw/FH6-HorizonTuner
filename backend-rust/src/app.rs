@@ -418,7 +418,8 @@ impl App {
         let method = request.method.as_str();
         let value=match(method,parts.as_slice()) {
             ("GET",["api","analysis","status"])=>{
-                let s = lock(&self.engine).race.status();
+                let engine = lock(&self.engine);
+                let s = engine.race.status();
                 json!({
                     "isRecording": s.is_recording,
                     "manualMode": s.manual_mode,
@@ -426,6 +427,7 @@ impl App {
                     "armed": s.armed,
                     "armedRouteId": s.armed_route_id,
                     "recordingCount": s.total_count,
+                    "recordingSeconds": engine.race.recorded_seconds(),
                     "currentSessionId": s.current_session_id
                 })
             }
@@ -563,7 +565,7 @@ impl App {
                 let r = self.database.get_route(id).map_err(database_error)?.ok_or_else(|| ApiError::new(404, "Route not found"))?;
                 json!({"schema": "fh6-custom-route/v1", "route": r})
             }
-            ("GET",["api","analysis","sessions"])=>Value::Array(self.database.list_all_sessions().map_err(database_error)?.iter().map(|s|json!({"filename":s["session_id"],"session_id":s["session_id"],"car_name":s["car_name"],"total_laps":s["total_laps"],"best_lap_time":s["best_lap_time"],"total_distance":s["total_distance"],"mtime":s["start_time"],"size":0})).collect()),
+            ("GET",["api","analysis","sessions"])=>Value::Array(self.database.list_analysis_sessions().map_err(database_error)?),
             ("DELETE",["api","analysis","sessions",id])=>{self.database.delete_session(id).map_err(database_error)?;json!({"message":"Session deleted successfully"})},
             ("GET",["api","analysis","sessions",id,"laps"])=>Value::Array(match self.session_id(id)?{Some(id)=>self.database.get_session_laps(&id).map_err(database_error)?,None=>vec![]}),
             ("GET",["api","analysis","sessions",id,"metadata"])=>match self.session_id(id)?{Some(id)=>self.database.get_session_metadata(&id).map_err(database_error)?,None=>serde_json::Value::Null},

@@ -67,4 +67,32 @@ describe('SettingsSurface, Discord & UpdateSettingsCard a11y', () => {
     expect([viewBtn.getAttribute('aria-expanded'), host.querySelector('.text-warning'), host.querySelector('.text-warning-emphasis')?.textContent?.includes('1.9.0')]).toEqual(['false', null, true]);
     expect(host.querySelector('code')?.className).toMatch(/\btext-primary-emphasis\b.*\btext-break\b/);
   });
+
+  it('keeps the race_recording switch in Lite settings while Full moves it to Race Recorder', async () => {
+    vi.mocked(backendFetch).mockImplementation(async (p) => {
+      if (p === '/api/settings') return json({ language: 'en-us', race_recording: false });
+      if (p === '/api/languages') return json([{ code: 'en-us', name: 'English' }]);
+      if (p === '/api/settings/storage-overview') return json({ format: 'fh6-settings/v2', schema_version: 2, data_root: 'AppData', total_bytes: 1024, entries: [], last_backup: null, capabilities: {} });
+      return json({});
+    });
+
+    await wrap(<SettingsSurface variant="full" />);
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(host.querySelector('#chk-race-rec')).toBeNull();
+
+    await wrap(<SettingsSurface variant="lite" />);
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    const toggle = host.querySelector<HTMLInputElement>('#chk-race-rec');
+    expect(toggle).not.toBeNull();
+    expect(toggle?.checked).toBe(false);
+
+    await act(async () => { toggle?.click(); });
+    expect(vi.mocked(backendFetch)).toHaveBeenCalledWith(
+      '/api/settings',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ race_recording: true }),
+      }),
+    );
+  });
 });

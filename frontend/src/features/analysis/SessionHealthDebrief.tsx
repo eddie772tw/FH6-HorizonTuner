@@ -5,6 +5,7 @@ import { useSettings } from "../../context/SettingsContext";
 interface SessionHealthDebriefProps {
   debrief: DisplaySessionDebriefData;
   isLoading?: boolean;
+  showLapCount?: boolean;
 }
 
 type DisplaySessionDebriefData = Omit<SessionDebriefData, "tire_thermals" | "suspension" | "handling_balance"> & {
@@ -25,7 +26,7 @@ type DisplaySessionDebriefData = Omit<SessionDebriefData, "tire_thermals" | "sus
   };
 };
 
-const SessionHealthDebrief: React.FC<SessionHealthDebriefProps> = ({ debrief, isLoading = false }) => {
+const SessionHealthDebrief: React.FC<SessionHealthDebriefProps> = ({ debrief, isLoading = false, showLapCount = true }) => {
   const { t } = useSettings();
   const id = useId();
 
@@ -192,19 +193,16 @@ const SessionHealthDebrief: React.FC<SessionHealthDebriefProps> = ({ debrief, is
             <span id={`${id}-signal`} role="heading" aria-level={3} className="workspace-panel-title" style={{ fontWeight: "bold", color: "var(--text-primary)", fontSize: "0.95rem" }}>
               {t("Signal Integrity")}
             </span>
-            <span className="badge text-bg-success text-wrap text-start" style={{ fontSize: "0.75rem", padding: "0.3rem 0.6rem" }}>
-              60 Hz {t("Active")}
-            </span>
           </div>
 
-          <dl className="m-0" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", alignItems: "center", gap: "0.75rem", backgroundColor: "var(--surface-1)", padding: "0.75rem", borderRadius: "var(--panel-radius)", flex: 1 }}>
-            <div style={{ textAlign: "center" }}>
+          <dl className="m-0" style={{ display: "grid", gridTemplateColumns: showLapCount ? "repeat(2, minmax(0, 1fr))" : "1fr", alignItems: "center", gap: "0.75rem", backgroundColor: "var(--surface-1)", padding: "0.75rem", borderRadius: "var(--panel-radius)", flex: 1 }}>
+            {showLapCount && <div style={{ textAlign: "center" }}>
               <dt className="fw-normal" style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>{t("Valid Laps")}</dt>
               <dd className="m-0 text-primary-emphasis" style={{ fontSize: "1.25rem", fontWeight: "bold" }}>
                 {formatCount(valid_laps)}
               </dd>
-            </div>
-            <div style={{ textAlign: "center", borderLeft: "1px solid var(--divider)", paddingLeft: "0.75rem" }}>
+            </div>}
+            <div style={{ textAlign: "center", borderLeft: showLapCount ? "1px solid var(--divider)" : undefined, paddingLeft: showLapCount ? "0.75rem" : undefined }}>
               <dt className="fw-normal" style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>{t("Total Samples")}</dt>
               <dd className="m-0" style={{ fontSize: "1.25rem", fontWeight: "bold", color: "var(--text-primary)" }}>
                 {formatCount(total_samples)}
