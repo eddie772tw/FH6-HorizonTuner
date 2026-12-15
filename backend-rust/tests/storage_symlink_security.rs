@@ -79,7 +79,10 @@ fn safe_path_and_json_files_block_base_junctions_symlinks_and_non_dir_segments()
     fs::write(out.join("ext_hud/index.html"), b"<html></html>").unwrap();
     fs::create_dir_all(root.join("hud_overlay/ok_hud")).unwrap();
     fs::write(root.join("hud_overlay/ok_hud/index.html"), b"<html></html>").unwrap();
-    link_dir(&out.join("ext_hud"), &root.join("hud_overlay/linked_hud"));
+    link_dir(
+        &out.join("ext_hud"),
+        &root.join("hud_overlay").join("linked_hud"),
+    );
     #[cfg(unix)]
     {
         fs::create_dir_all(root.join("hud_overlay/link_index")).unwrap();
