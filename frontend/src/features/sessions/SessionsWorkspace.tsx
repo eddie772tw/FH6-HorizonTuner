@@ -10,13 +10,12 @@ import type { ValidationReviewSlotHostProps } from "./validationReviewSlot";
 const panels = [
   ["recorder", "Race Recorder"],
   ["lap", "Lap Analysis"],
-  ["full", "Post-Race Analysis"],
+  ["full", "Full Run Analysis"],
 ] as const;
 
 export function SessionsWorkspace({
   reviewSlot,
   renderReviewSlot,
-  onOpenSessions,
 }: WorkspaceProps & ValidationReviewSlotHostProps) {
   const { t } = useSettings();
   const { state: { panel }, setPanel } = useSessionsState();
@@ -36,7 +35,7 @@ export function SessionsWorkspace({
   const renderPanel = (value: AnalysisPanel) => (
     <>
       {value === "recorder" ? <RaceRecorderView /> : (
-        <AnalysisView key={value} onLatestAnalysis={() => onOpenSessions({ kind: "latest-analysis" })} />
+        <AnalysisView key={value} />
       )}
       {value === "full" && reviewSlot && renderReviewSlot ? renderReviewSlot(reviewSlot) : null}
     </>

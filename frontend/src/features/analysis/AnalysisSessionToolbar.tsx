@@ -5,8 +5,6 @@ import type { SavedSessionHeader, LapSummary } from "../../context/TelemetryReco
 export interface AnalysisSessionToolbarProps {
   readonly lapOnly?: boolean;
   readonly t: (text: string, params?: Record<string, string | number>) => string;
-  readonly isRecording: boolean;
-  readonly recordingCount: number;
   readonly activeSessionLength: number;
   readonly selectedFilename: string;
   readonly savedSessions: SavedSessionHeader[];
@@ -29,7 +27,7 @@ export interface AnalysisSessionToolbarProps {
   readonly onOpenChannelMapping?: () => void;
   readonly onDeleteSession: () => Promise<boolean | void> | boolean | void;
   readonly onCloseMessage: () => void;
-  readonly onLatestAnalysis: () => void;
+  readonly fullRunExport?: { raw: boolean; onChange: (value: boolean) => void };
 }
 
 function formatBestLapTime(t: AnalysisSessionToolbarProps["t"], bestLapTime?: number): string {
@@ -49,8 +47,6 @@ function formatLapTime(t: AnalysisSessionToolbarProps["t"], lap: LapSummary): st
 const AnalysisSessionToolbar: React.FC<AnalysisSessionToolbarProps> = ({
   t,
   lapOnly = false,
-  isRecording,
-  recordingCount,
   activeSessionLength,
   selectedFilename,
   savedSessions,
@@ -73,7 +69,7 @@ const AnalysisSessionToolbar: React.FC<AnalysisSessionToolbarProps> = ({
   onOpenChannelMapping,
   onDeleteSession,
   onCloseMessage,
-  onLatestAnalysis,
+  fullRunExport,
 }) => {
   const deleteId = useId();
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -119,15 +115,8 @@ const AnalysisSessionToolbar: React.FC<AnalysisSessionToolbarProps> = ({
       <div className="visually-hidden" role="status" aria-live="polite">{deleteStatus}</div>
       <div className="analysis-toolbar__status" role="status" aria-live="polite">
         <div style={{ fontSize: "0.85rem", color: "var(--text-secondary)" }}>
-          {t("Status")}: {isRecording ? (
-            <span className="text-danger fw-bold">
-              {t("Recording... ({count} samples)", { count: recordingCount })}
-            </span>
-          ) : (
-            t("Idle ({count} samples)", { count: activeSessionLength })
-          )}
-          {selectedFilename !== "current" && selectedFilename !== "local" &&
-            ` | ${t("Loaded Session: {filename}", { filename: selectedFilename })}`}
+          {t("{count} telemetry samples", { count: activeSessionLength })}
+          {canExport && ` | ${t("Loaded Session: {filename}", { filename: selectedFilename })}`}
         </div>
       </div>
 
@@ -139,24 +128,22 @@ const AnalysisSessionToolbar: React.FC<AnalysisSessionToolbarProps> = ({
           <select ref={sessionSelectRef} className="form-select" value={selectedFilename} onChange={event => onSelectSession(event.target.value)} aria-label={t("Select Session")}>
             {selectedFilename === "local" && <option value="local">{t("MoTeC CSV Import")}</option>}
             {noSession && <option value="" disabled>{t("Select Session")}</option>}
-            {!lapOnly && <option value="current">{t("Current / Latest Session")}</option>}
             {savedSessions.map(session => (
               <option key={session.filename} value={session.filename}>
-                {t("{car} ({laps} Laps | Best: {best})", {
+                {lapOnly ? t("{car} ({laps} Laps | Best: {best})", {
                   car: session.car_name || session.filename,
                   laps: session.total_laps ?? 0,
                   best: formatBestLapTime(t, session.best_lap_time),
-                })}
+                }) : (session.car_name || session.filename)}
               </option>
             ))}
           </select>
         </label>
 
-        {lapsList.length > 0 && (
+        {lapOnly && lapsList.length > 0 && (
           <label>
             <span style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>{t("Primary Lap")}:</span>
             <select className="form-select" value={primaryLap} onChange={event => onSelectPrimaryLap(parseInt(event.target.value, 10))} aria-label={t("Primary Lap")}>
-              {!lapOnly && <option value={0}>{t("All Laps")}</option>}
               {lapsList.map(lap => (
                 <option key={lap.lap_number} value={lap.lap_number}>
                   {t("Lap {lap} ({time} | Max: {maxSpeed})", {
@@ -172,7 +159,7 @@ const AnalysisSessionToolbar: React.FC<AnalysisSessionToolbarProps> = ({
           </label>
         )}
 
-        {lapsList.length > 0 && (
+        {lapOnly && lapsList.length > 0 && (
           <label>
             <span style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>{t("Compare Lap")}:</span>
             <select className="form-select" value={compareLap} onChange={event => onSelectCompareLap(parseInt(event.target.value, 10))} aria-label={t("Compare Lap")}>
@@ -189,9 +176,6 @@ const AnalysisSessionToolbar: React.FC<AnalysisSessionToolbarProps> = ({
           </label>
         )}
 
-        {!lapOnly && <button type="button" onClick={onLatestAnalysis} className="btn btn-primary">
-          {t('Post-Race Analysis')}
-        </button>}
       </div>
       <div className="analysis-toolbar__actions">
         {nativeMotecEnabled && getRuntimeCapabilities().localMotecLaunch && (
@@ -278,6 +262,16 @@ const AnalysisSessionToolbar: React.FC<AnalysisSessionToolbarProps> = ({
         </div>
       )}
     </div>
+    {fullRunExport && (
+      <div className="d-flex flex-wrap align-items-center gap-3 small">
+        <label className="form-check d-flex align-items-center gap-2 m-0">
+          <input className="form-check-input" type="checkbox" checked={fullRunExport.raw}
+            onChange={event => fullRunExport.onChange(event.target.checked)} />
+          {t("Export Raw Data Without Trimming")}
+        </label>
+        <span className="text-body-secondary">{t("MoTeC uses the selected recording regardless of the analysis time range.")}</span>
+      </div>
+    )}
     {selectedFilename === "local" && <p className="text-muted small">{t("Imported CSV is previewed locally; use the original file in MoTeC.")}</p>}
 
     {motecActionMsg && (

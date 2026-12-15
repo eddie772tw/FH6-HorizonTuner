@@ -6,6 +6,7 @@ import { useCanvasTheme } from '../../utils/canvasTheme';
 
 interface LapDeltaCanvasProps {
   lapOnly?: boolean;
+  fullRun?: boolean;
   primaryLapData: AnalysisDataPoint[];
   compareLapData?: AnalysisDataPoint[];
   primaryLapNumber: number;
@@ -14,6 +15,7 @@ interface LapDeltaCanvasProps {
 
 const LapDeltaCanvas: React.FC<LapDeltaCanvasProps> = ({
   lapOnly = false,
+  fullRun = false,
   primaryLapData,
   compareLapData = [],
   primaryLapNumber,
@@ -56,7 +58,7 @@ const LapDeltaCanvas: React.FC<LapDeltaCanvasProps> = ({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [hoverInfo, setHoverInfo] = useState<{
-    pct: number;
+    position: string;
     primarySpeed: number;
     compareSpeed?: number;
     throttle: number;
@@ -274,9 +276,14 @@ const LapDeltaCanvas: React.FC<LapDeltaCanvasProps> = ({
     ctx.fillStyle = theme.muted;
     ctx.font = `9px ${theme.font}`;
     ctx.textAlign = "center";
-    ctx.fillText("0% " + t(axis.useDistance ? "Lap Distance" : "Elapsed time"), padding.left + 20, height - 6);
-    ctx.fillText("50%", padding.left + chartW / 2, height - 6);
-    ctx.fillText("100%", padding.left + chartW - 20, height - 6);
+    const from = primaryPoints[0].time;
+    const to = primaryPoints[primaryPoints.length - 1].time;
+    const axisLabels = fullRun
+      ? [from, (from + to) / 2, to].map(time => `${time.toFixed(2)} s`)
+      : [`0% ${t(axis.useDistance ? "Lap Distance" : "Elapsed time")}`, "50%", "100%"];
+    ctx.fillText(axisLabels[0], padding.left + 20, height - 6);
+    ctx.fillText(axisLabels[1], padding.left + chartW / 2, height - 6);
+    ctx.fillText(axisLabels[2], padding.left + chartW - 20, height - 6);
     };
 
     draw();
@@ -295,7 +302,7 @@ const LapDeltaCanvas: React.FC<LapDeltaCanvasProps> = ({
         observer.disconnect();
       }
     };
-  }, [axis, primaryPoints, comparePoints, t, theme]);
+  }, [axis, fullRun, primaryPoints, comparePoints, t, theme]);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -319,7 +326,7 @@ const LapDeltaCanvas: React.FC<LapDeltaCanvasProps> = ({
     }
 
     setHoverInfo({
-      pct: Math.round(ratio * 100),
+      position: fullRun ? `${pPoint.time.toFixed(2)} s` : `${Math.round(ratio * 100)}%`,
       primarySpeed: Math.round(pPoint.SpeedMetersPerSecond * 3.6),
       compareSpeed: cSpeed !== undefined ? Math.round(cSpeed) : undefined,
       throttle: Math.round((pPoint.AccelInput / 255) * 100),
@@ -347,11 +354,11 @@ const LapDeltaCanvas: React.FC<LapDeltaCanvasProps> = ({
       <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
         <div className="d-flex align-items-center flex-wrap gap-2">
           <span style={{ fontWeight: "bold", color: "var(--text-primary)", fontSize: "0.95rem" }}>
-            {t("Speed & Input Delta")}
+            {t(fullRun ? "Speed & Driver Inputs" : "Speed & Input Delta")}
           </span>
           <span style={{ fontSize: "0.75rem", color: "var(--primary)", display: "flex", alignItems: "center", gap: "4px" }}>
             <span style={{ width: "10px", height: "3px", background: "var(--primary)", display: "inline-block" }} />
-            {!lapOnly && primaryLapNumber === 0 ? t("Current Session") : t("Lap {lap}", { lap: primaryLapNumber })}
+            {fullRun ? t("Selected recording") : !lapOnly && primaryLapNumber === 0 ? t("Current Session") : t("Lap {lap}", { lap: primaryLapNumber })}
           </span>
           {comparePoints.length > 0 && compareLapNumber >= 0 && (
             <span style={{ fontSize: "0.75rem", color: "var(--secondary)", display: "flex", alignItems: "center", gap: "4px" }}>
@@ -364,7 +371,7 @@ const LapDeltaCanvas: React.FC<LapDeltaCanvasProps> = ({
         {/* Hover Snapshot Badge */}
         {hoverInfo && (
           <div style={{ fontSize: "0.8rem", color: "var(--text-primary)", background: "var(--surface-1)", padding: "0.2rem 0.6rem", borderRadius: "4px", border: "1px solid var(--glass-border)" }}>
-            <span style={{ color: "var(--text-secondary)" }}>{hoverInfo.pct}% | </span>
+            <span style={{ color: "var(--text-secondary)" }}>{hoverInfo.position} | </span>
             <span style={{ color: "var(--primary)" }}>{hoverInfo.primarySpeed} km/h </span>
             {hoverInfo.compareSpeed !== undefined && (
               <span style={{ color: "var(--secondary)" }}>

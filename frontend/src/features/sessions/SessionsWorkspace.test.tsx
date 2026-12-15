@@ -84,6 +84,9 @@ vi.mock('../analysis/AnalysisSessionToolbar', () => ({
 vi.mock('../analysis/LapCheckpoints', () => ({
   LapCheckpoints: () => <div data-testid="lap-checkpoints">Lap Checkpoints</div>,
 }));
+vi.mock('../analysis/FullRunTimeline', () => ({
+  FullRunTimeline: () => <div data-testid="full-run-timeline">Full Run Timeline</div>,
+}));
 vi.mock('../analysis/AnalysisSessionVisuals', () => ({
   default: () => <div data-testid="analysis-visuals">Analysis Session Visuals</div>,
 }));
@@ -106,7 +109,7 @@ describe('SessionsWorkspace navigation tabs', () => {
     vi.restoreAllMocks();
   });
 
-  it('exposes Race Recorder, Lap Analysis, and Post-Race Analysis tabs with distinct controls', async () => {
+  it('exposes Race Recorder, Lap Analysis, and Full Run Analysis tabs with distinct controls', async () => {
     await act(async () => {
       root.render(
         <SessionsStateProvider>
@@ -116,18 +119,19 @@ describe('SessionsWorkspace navigation tabs', () => {
     });
 
     const tabs = [...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-    expect(tabs.map(tab => tab.textContent)).toEqual(['Race Recorder', 'Lap Analysis', 'Post-Race Analysis']);
+    expect(tabs.map(tab => tab.textContent)).toEqual(['Race Recorder', 'Lap Analysis', 'Full Run Analysis']);
 
-    // Select a saved session so Lap Analysis becomes eligible and renders LapCheckpoints.
+    // Select a saved session so timeline / checkpoints render in their respective panels.
     await act(async () => {
       host.querySelector<HTMLButtonElement>('[data-testid="select-race"]')?.click();
     });
 
-    // Default panel ("full") shows post-race analysis without lap checkpoints.
+    // Default panel ("full") shows FullRunTimeline, not LapCheckpoints.
     expect(host.querySelector('[data-testid="analysis-toolbar"]')?.getAttribute('data-lap-only')).toBe('false');
+    expect(host.querySelector('[data-testid="full-run-timeline"]')).not.toBeNull();
     expect(host.querySelector('[data-testid="lap-checkpoints"]')).toBeNull();
 
-    // ArrowLeft switches to Lap Analysis and renders LapCheckpoints + lapOnly toolbar.
+    // ArrowLeft switches to Lap Analysis and renders LapCheckpoints without FullRunTimeline.
     await act(async () => {
       tabs[2].focus();
       tabs[2].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
@@ -136,6 +140,7 @@ describe('SessionsWorkspace navigation tabs', () => {
     expect(tabs[1].getAttribute('aria-selected')).toBe('true');
     expect(host.querySelector('[data-testid="analysis-toolbar"]')?.getAttribute('data-lap-only')).toBe('true');
     expect(host.querySelector('[data-testid="lap-checkpoints"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="full-run-timeline"]')).toBeNull();
 
     // ArrowLeft again switches to Race Recorder controls.
     await act(async () => {

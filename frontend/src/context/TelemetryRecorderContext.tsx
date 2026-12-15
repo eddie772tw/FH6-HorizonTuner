@@ -10,6 +10,7 @@ export interface AnalysisDataPoint {
   CurrentLap?: number | null;
   LastLap?: number | null;
   lap_distance?: number | null;
+  DistanceTraveled?: number | null;
   SpeedMetersPerSecond: number | null;
   CurrentEngineRpm: number | null;
   Gear: number | null;
@@ -457,8 +458,8 @@ export const TelemetryRecorderProvider: React.FC<{
     <TelemetryRecorderContext.Provider
       value={{
         isRecording,
-        recordingCount: recording.count,
-        recordingSeconds: recording.seconds,
+        recordingCount: recording.id === currentSessionId ? recording.count : 0,
+        recordingSeconds: recording.id === currentSessionId ? recording.seconds : 0,
         manualMode,
         recordingMode,
         armed,
