@@ -1,0 +1,113 @@
+{
+  "target": "hud_overlay/fh5_arc/index.html",
+  "renderer": "hud_overlay/fh5_arc/index.html -> HUDCore.handleMessage",
+  "capturedAt": "2026-12-07T07:10:26.278Z",
+  "baseCommit": "55c1e3e",
+  "browser": "Chrome/158.0.8127.36",
+  "platform": "linux",
+  "background": "#0b111b (neutral dark composite backdrop for transparent HUD canvas)",
+  "telemetrySource": "Synthetic canonical frames dispatched via HUDCore.handleMessage",
+  "scopeNote": "Element clip of #fh5ArcCanvas with 20px margin in 1280x720 fixture viewport; live game & native Windows overlay not tested here.",
+  "captures": [
+    {
+      "file": "fh5-arc-dpr1-highspeed.png",
+      "description": "DPR 1 · 380×380 基準縮放（6200/8500 RPM、214 KM/H、Gear 4、ForzaFont 刻度）",
+      "viewport": "1280x720",
+      "dpr": 1,
+      "scaleSetting": 1,
+      "glowIntensity": 1,
+      "hudScale": 0.75,
+      "canvas": {
+        "width": 380,
+        "height": 380,
+        "hudScale": 0.75,
+        "cssRect": {
+          "x": 965,
+          "y": 405,
+          "width": 285,
+          "height": 285
+        }
+      },
+      "loadedFonts": [
+        "ForzaFont",
+        "ForzaGear"
+      ],
+      "clipPaddingPx": 20
+    },
+    {
+      "file": "fh5-arc-dpr2-redline-pedals.png",
+      "description": "DPR 2 · 760×760 HiDPI 紅線警戒與煞車油門條（7950/8500 RPM、248 KM/H、Gear 5）",
+      "viewport": "1280x720",
+      "dpr": 2,
+      "scaleSetting": 1,
+      "glowIntensity": 1,
+      "hudScale": 0.75,
+      "canvas": {
+        "width": 760,
+        "height": 760,
+        "hudScale": 0.75,
+        "cssRect": {
+          "x": 965,
+          "y": 405,
+          "width": 285,
+          "height": 285
+        }
+      },
+      "loadedFonts": [
+        "ForzaFont",
+        "ForzaGear"
+      ],
+      "clipPaddingPx": 20
+    },
+    {
+      "file": "fh5-arc-dpr2-mph-handbrake.png",
+      "description": "DPR 2 · 760×760 HiDPI MPH 單位、手煞車與倒檔（2800/8500 RPM、12 MPH、Gear R）",
+      "viewport": "1280x720",
+      "dpr": 2,
+      "scaleSetting": 1,
+      "glowIntensity": 1,
+      "hudScale": 0.75,
+      "canvas": {
+        "width": 760,
+        "height": 760,
+        "hudScale": 0.75,
+        "cssRect": {
+          "x": 965,
+          "y": 405,
+          "width": 285,
+          "height": 285
+        }
+      },
+      "loadedFonts": [
+        "ForzaFont",
+        "ForzaGear"
+      ],
+      "clipPaddingPx": 20
+    },
+    {
+      "file": "fh5-arc-dpr2-scale15-noglow.png",
+      "description": "DPR 2 · scale=1.5 聯合縮放（855×855 · 2.25×）+ glowIntensity=0 無發光對照（8100/8500 RPM、296 KM/H、Gear 6）",
+      "viewport": "1280x720",
+      "dpr": 2,
+      "scaleSetting": 1.5,
+      "glowIntensity": 0,
+      "hudScale": 1.125,
+      "canvas": {
+        "width": 855,
+        "height": 855,
+        "hudScale": 1.125,
+        "cssRect": {
+          "x": 822.5,
+          "y": 262.5,
+          "width": 427.5,
+          "height": 427.5
+        }
+      },
+      "loadedFonts": [
+        "ForzaFont",
+        "ForzaGear"
+      ],
+      "clipPaddingPx": 20
+    }
+  ]
+}

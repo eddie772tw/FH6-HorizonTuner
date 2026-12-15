@@ -1,0 +1,250 @@
+{
+  "captureDate": "2026-12-07",
+  "components": [
+    "frontend/src/features/tuning/components/SetupVerificationStep.tsx",
+    "frontend/src/features/tuning/components/LegacyTuningHistory.tsx",
+    "frontend/src/features/tuning/components/WorkflowGuide.tsx",
+    "frontend/src/features/tuning/TuningView.tsx"
+  ],
+  "mockedBackend": true,
+  "cases": [
+    {
+      "name": "default-light-en-us-1280-step4.png",
+      "core": "default",
+      "mode": "light",
+      "language": "en-us",
+      "width": 1280,
+      "height": 720,
+      "scenario": "step4-snapshots",
+      "innerWidth": 1280,
+      "scrollWidth": 1280,
+      "horizontalOverflow": false,
+      "navLabel": "Tuning workflow steps",
+      "tabs": [
+        "1. Goal & Setup",
+        "2. Chassis & Tires",
+        "3. Engine data & gearing",
+        "4. Setup verification"
+      ],
+      "heading": "Setup verification · Rally",
+      "tableRowCount": 12,
+      "firstRows": [
+        "Front Cold Pressure28.5 psiEstimate",
+        "Rear Cold Pressure27.5 psiEstimate",
+        "Front Springs82.4 kgf/mmEstimate",
+        "Rear Springs74.1 kgf/mmEstimate"
+      ],
+      "legacySummary": null,
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4195/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4195/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)"
+      ]
+    },
+    {
+      "name": "default-dark-zh-tw-1280-step4.png",
+      "core": "default",
+      "mode": "dark",
+      "language": "zh-tw",
+      "width": 1280,
+      "height": 720,
+      "scenario": "step4-snapshots",
+      "innerWidth": 1280,
+      "scrollWidth": 1280,
+      "horizontalOverflow": false,
+      "navLabel": "調校工作流步驟",
+      "tabs": [
+        "1. 目標與參數設定",
+        "2. 底盤與輪胎",
+        "3. 動力與傳動",
+        "4. 實際設定確認與驗證"
+      ],
+      "heading": "實際設定確認與驗證 · 拉力",
+      "tableRowCount": 12,
+      "firstRows": [
+        "前冷胎壓28.5 psi推估值",
+        "後冷胎壓27.5 psi推估值",
+        "前彈簧82.4 kgf/mm推估值",
+        "後彈簧74.1 kgf/mm推估值"
+      ],
+      "legacySummary": null,
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4195/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4195/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)"
+      ]
+    },
+    {
+      "name": "swiss-light-ja-jp-1280-step4.png",
+      "core": "swiss",
+      "mode": "light",
+      "language": "ja-jp",
+      "width": 1280,
+      "height": 720,
+      "scenario": "step4-snapshots",
+      "innerWidth": 1280,
+      "scrollWidth": 1280,
+      "horizontalOverflow": false,
+      "navLabel": "チューニング手順ステップ",
+      "tabs": [
+        "1. 目標と基礎設定",
+        "2. シャシーとタイヤ",
+        "3. エンジンデータとギア比",
+        "4. セットアップ検証"
+      ],
+      "heading": "セットアップ検証 · ラリー",
+      "tableRowCount": 12,
+      "firstRows": [
+        "フロント冷間空気圧28.5 psi推定値",
+        "リア冷間空気圧27.5 psi推定値",
+        "フロントスプリング82.4 kgf/mm推定値",
+        "リアスプリング74.1 kgf/mm推定値"
+      ],
+      "legacySummary": null,
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4195/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4195/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)"
+      ]
+    },
+    {
+      "name": "swiss-dark-ja-jp-1280-nav-guide.png",
+      "core": "swiss",
+      "mode": "dark",
+      "language": "ja-jp",
+      "width": 1280,
+      "height": 720,
+      "scenario": "nav-guide",
+      "innerWidth": 1280,
+      "scrollWidth": 1280,
+      "horizontalOverflow": false,
+      "navLabel": "チューニング手順ステップ",
+      "tabs": [
+        "1. 目標と基礎設定",
+        "2. シャシーとタイヤ",
+        "3. エンジンデータとギア比",
+        "4. セットアップ検証"
+      ],
+      "heading": null,
+      "tableRowCount": 0,
+      "firstRows": [],
+      "legacySummary": "旧バージョンの保存済みセットアップ",
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4195/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4195/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)"
+      ]
+    },
+    {
+      "name": "rhine-lab-light-zh-tw-1280-legacy.png",
+      "core": "rhine-lab",
+      "mode": "light",
+      "language": "zh-tw",
+      "width": 1280,
+      "height": 720,
+      "scenario": "step3-legacy",
+      "innerWidth": 1280,
+      "scrollWidth": 1280,
+      "horizontalOverflow": false,
+      "navLabel": "調校工作流步驟",
+      "tabs": [
+        "1. 目標與參數設定",
+        "2. 底盤與輪胎",
+        "3. 動力與傳動",
+        "4. 實際設定確認與驗證"
+      ],
+      "heading": null,
+      "tableRowCount": 0,
+      "firstRows": [],
+      "legacySummary": "舊版已存設定",
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4195/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4195/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)"
+      ]
+    },
+    {
+      "name": "rhine-lab-dark-ja-jp-1280-step4.png",
+      "core": "rhine-lab",
+      "mode": "dark",
+      "language": "ja-jp",
+      "width": 1280,
+      "height": 720,
+      "scenario": "step4-snapshots",
+      "innerWidth": 1280,
+      "scrollWidth": 1280,
+      "horizontalOverflow": false,
+      "navLabel": "チューニング手順ステップ",
+      "tabs": [
+        "1. 目標と基礎設定",
+        "2. シャシーとタイヤ",
+        "3. エンジンデータとギア比",
+        "4. セットアップ検証"
+      ],
+      "heading": "セットアップ検証 · ラリー",
+      "tableRowCount": 12,
+      "firstRows": [
+        "フロント冷間空気圧28.5 psi推定値",
+        "リア冷間空気圧27.5 psi推定値",
+        "フロントスプリング82.4 kgf/mm推定値",
+        "リアスプリング74.1 kgf/mm推定値"
+      ],
+      "legacySummary": null,
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4195/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4195/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)"
+      ]
+    },
+    {
+      "name": "default-dark-zh-tw-320-narrow.png",
+      "core": "default",
+      "mode": "dark",
+      "language": "zh-tw",
+      "width": 320,
+      "height": 800,
+      "scenario": "step4-snapshots",
+      "innerWidth": 320,
+      "scrollWidth": 320,
+      "horizontalOverflow": false,
+      "navLabel": "調校工作流步驟",
+      "tabs": [
+        "1. 目標與參數設定",
+        "2. 底盤與輪胎",
+        "3. 動力與傳動",
+        "4. 實際設定確認與驗證"
+      ],
+      "heading": "實際設定確認與驗證 · 拉力",
+      "tableRowCount": 12,
+      "firstRows": [
+        "前冷胎壓28.5 psi推估值",
+        "後冷胎壓27.5 psi推估值",
+        "前彈簧82.4 kgf/mm推估值",
+        "後彈簧74.1 kgf/mm推估值"
+      ],
+      "legacySummary": null,
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4195/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4195/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)"
+      ]
+    },
+    {
+      "name": "default-dark-ja-jp-320-narrow.png",
+      "core": "default",
+      "mode": "dark",
+      "language": "ja-jp",
+      "width": 320,
+      "height": 800,
+      "scenario": "step4-snapshots",
+      "innerWidth": 320,
+      "scrollWidth": 320,
+      "horizontalOverflow": false,
+      "navLabel": "チューニング手順ステップ",
+      "tabs": [
+        "1. 目標と基礎設定",
+        "2. シャシーとタイヤ",
+        "3. エンジンデータとギア比",
+        "4. セットアップ検証"
+      ],
+      "heading": "セットアップ検証 · ラリー",
+      "tableRowCount": 12,
+      "firstRows": [
+        "フロント冷間空気圧28.5 psi推定値",
+        "リア冷間空気圧27.5 psi推定値",
+        "フロントスプリング82.4 kgf/mm推定値",
+        "リアスプリング74.1 kgf/mm推定値"
+      ],
+      "legacySummary": null,
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4195/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4195/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)"
+      ]
+    }
+  ]
+}

@@ -297,6 +297,60 @@ fn stack_rpm_bins_fallback_preserves_noncanonical_state_and_blocked_ready() {
 }
 
 #[test]
+fn sample_frame_fast_path_matches_capture_frame_and_evidence_qualify() {
+    use fh6_backend::tuning::evidence::{qualify, EvidenceRequest};
+    use fh6_backend::tuning::measurement::{analyze, batch, capture_frame};
+    let base = json!({"timestampMS":2000.0,"isRaceOn":1,"carOrdinal":1435,"carClass":0,"performanceIndex":400,"engineMaxRpm":6000.0,"rpm":3000.0,"speedMps":25.0,"gear":2,"powerWatts":100000.0,"torqueNewtons":300.0,"accelInput":255,"brakeInput":0,"clutchInput":0,"handBrakeInput":0});
+    let with = |ts: f64, patch: &[(&str, Value)]| {
+        let mut s = base.clone();
+        s["timestampMS"] = json!(ts);
+        for (k, v) in patch {
+            s[*k] = v.clone();
+        }
+        s
+    };
+    let samples = vec![
+        with(2000.0, &[("tireSlipRatio", json!([0.0, 0.0, 0.0, 0.0]))]),
+        with(
+            2020.0,
+            &[
+                ("missingChannels", json!(["TireSlipRatio"])),
+                ("tireSlipRatio", json!([0.1, -0.35, 0.2, 0.1])),
+            ],
+        ),
+        with(2040.0, &[("tireSlipRatio", json!([0.9, 0.9]))]),
+        with(2060.0, &[("tireSlipRatio", json!([0.9, null, 0.9, 0.9]))]),
+        with(2080.0, &[("missingChannels", json!(["BrakeInput"]))]),
+        with(2100.0, &[("brakeInput", Value::Null)]),
+    ];
+    let st = json!({"carId":"1435","analysisVersion":"engine-loaded-sweep/v4","status":"collecting","guidance":"collecting","acceptedMs":0,"bins":[],"lastObservedGear":2,"lastTimestampMs":1980.0,"loadedSinceMs":0.0,"lastAcceptedTimestampMs":1980.0,"lastMorphologyTimestampMs":1980.0,"lowestRpm":1500.0,"highestRpm":4000.0});
+    let s0 = batch(&json!({"schemaVersion":"engine-batch/v1","carId":"1435","state":&st,"samples":&samples[..1],"nowMs":2000.0,"connected":true})).unwrap();
+    assert_eq!(s0["state"]["maxObservedNormalizedSlip"], json!(0.0));
+    let b = batch(&json!({"schemaVersion":"engine-batch/v1","carId":"1435","state":&st,"samples":&samples,"nowMs":2100.0,"connected":true})).unwrap();
+    let expected = samples
+        .iter()
+        .fold(st, |acc, s| advance(&acc, &capture_frame(s), true, 2100.0));
+    assert_eq!(b["state"], expected);
+    assert_eq!(b["state"]["maxObservedNormalizedSlip"], json!(0.35));
+    assert_eq!(b["state"]["guidance"], json!("control-input-active"));
+
+    let (car_id, s) = beetle_capture();
+    let f0 = &s[0];
+    let expected = json!({"identity":{"ordinal":f0["carOrdinal"],"carClass":f0["carClass"],"performanceIndex":f0["performanceIndex"]},"engineMaxRpm":f0["engineMaxRpm"]});
+    let obs = json!({"id":"obs-parity","schema":"engine-observation/v1","source":"measured","carId":&car_id,"dependencyKey":"dep-1","data":&expected});
+    let cap = json!({"schemaVersion":"tuning-capture/v1","metadata":{"carId":&car_id},"references":{"engineObservationId":"obs-parity","dependencyKey":"dep-1"},"samples":&s});
+    let q = qualify(&EvidenceRequest::EngineCapture {
+        observation: obs,
+        capture: cap,
+    })
+    .unwrap();
+    let a = analyze(
+        &json!({"observationId":"obs-parity","carId":&car_id,"capture":{"samples":&s},"expected":&expected}),
+    );
+    assert_eq!(serde_json::to_value(&q).unwrap()["summary"], a);
+}
+
+#[test]
 #[ignore = "release-only microbenchmark; no timing pass threshold"]
 fn bench_measurement_batch_release() {
     use fh6_backend::tuning::measurement::batch;

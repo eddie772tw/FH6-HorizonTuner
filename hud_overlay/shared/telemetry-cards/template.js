@@ -10,6 +10,7 @@
  * @param {number} initialOpacity - Wrapper opacity (0??)
  */
 export function getClusterHTML(initialScale, initialOpacity) {
+    const radarLabel = "Combined slip. Dashed ring 1.0, outer ring 2.0+. Approximate values are marked ≈.";
     return `
         <style>
             /* ---- Telemetry Cluster CSS Variables ---- */
@@ -286,14 +287,12 @@ export function getClusterHTML(initialScale, initialOpacity) {
                         </div>
                         <div id="tcSlipBlockFL" class="tc-sub-card">
                             <div class="tc-sub-header">
-                                <span>SLIP</span>
-                                <span style="font-family:monospace; color:#aaa; font-size:calc(var(--card-font-sm, 0.65rem) * 0.9); white-space:nowrap;">
-                                    A:<span id="tcTireAngFL" style="color:#fff;">0.0°</span> R:<span id="tcTireRatFL" style="color:#fff;">0.00</span>
-                                </span>
+                                <span>SLIP</span><span id="tcTireCombinedFL" style="font-family:monospace;">—</span>
                             </div>
                             <div style="display:flex; align-items:center; justify-content:center; flex:1; width:100%;">
-                                <canvas id="tcTireRadarFL" width="400" height="400" class="tc-sub-canvas" style="aspect-ratio:1/1; height:10.5vh; max-width:100%;"></canvas>
+                                <canvas id="tcTireRadarFL" width="400" height="400" role="img" aria-label="${radarLabel}" title="${radarLabel}" class="tc-sub-canvas" style="aspect-ratio:1/1; height:10.5vh; max-width:100%;"></canvas>
                             </div>
+                            <div class="tc-sub-footer">A <span id="tcTireAngFL">—</span> R <span id="tcTireRatFL">—</span></div>
                         </div>
                     </div>
                     <div id="tcTempBlockFL" class="tc-sub-card" style="width:100%;">
@@ -339,14 +338,12 @@ export function getClusterHTML(initialScale, initialOpacity) {
                         </div>
                         <div id="tcSlipBlockFR" class="tc-sub-card">
                             <div class="tc-sub-header">
-                                <span>SLIP</span>
-                                <span style="font-family:monospace; color:#aaa; font-size:calc(var(--card-font-sm, 0.65rem) * 0.9); white-space:nowrap;">
-                                    A:<span id="tcTireAngFR" style="color:#fff;">0.0°</span> R:<span id="tcTireRatFR" style="color:#fff;">0.00</span>
-                                </span>
+                                <span>SLIP</span><span id="tcTireCombinedFR" style="font-family:monospace;">—</span>
                             </div>
                             <div style="display:flex; align-items:center; justify-content:center; flex:1; width:100%;">
-                                <canvas id="tcTireRadarFR" width="400" height="400" class="tc-sub-canvas" style="aspect-ratio:1/1; height:10.5vh; max-width:100%;"></canvas>
+                                <canvas id="tcTireRadarFR" width="400" height="400" role="img" aria-label="${radarLabel}" title="${radarLabel}" class="tc-sub-canvas" style="aspect-ratio:1/1; height:10.5vh; max-width:100%;"></canvas>
                             </div>
+                            <div class="tc-sub-footer">A <span id="tcTireAngFR">—</span> R <span id="tcTireRatFR">—</span></div>
                         </div>
                     </div>
                     <div id="tcTempBlockFR" class="tc-sub-card" style="width:100%;">
@@ -461,14 +458,12 @@ export function getClusterHTML(initialScale, initialOpacity) {
                         </div>
                         <div id="tcSlipBlockRL" class="tc-sub-card">
                             <div class="tc-sub-header">
-                                <span>SLIP</span>
-                                <span style="font-family:monospace; color:#aaa; font-size:calc(var(--card-font-sm, 0.65rem) * 0.9); white-space:nowrap;">
-                                    A:<span id="tcTireAngRL" style="color:#fff;">0.0°</span> R:<span id="tcTireRatRL" style="color:#fff;">0.00</span>
-                                </span>
+                                <span>SLIP</span><span id="tcTireCombinedRL" style="font-family:monospace;">—</span>
                             </div>
                             <div style="display:flex; align-items:center; justify-content:center; flex:1; width:100%;">
-                                <canvas id="tcTireRadarRL" width="400" height="400" class="tc-sub-canvas" style="aspect-ratio:1/1; height:10.5vh; max-width:100%;"></canvas>
+                                <canvas id="tcTireRadarRL" width="400" height="400" role="img" aria-label="${radarLabel}" title="${radarLabel}" class="tc-sub-canvas" style="aspect-ratio:1/1; height:10.5vh; max-width:100%;"></canvas>
                             </div>
+                            <div class="tc-sub-footer">A <span id="tcTireAngRL">—</span> R <span id="tcTireRatRL">—</span></div>
                         </div>
                     </div>
                     <div id="tcTempBlockRL" class="tc-sub-card" style="width:100%;">
@@ -514,14 +509,12 @@ export function getClusterHTML(initialScale, initialOpacity) {
                         </div>
                         <div id="tcSlipBlockRR" class="tc-sub-card">
                             <div class="tc-sub-header">
-                                <span>SLIP</span>
-                                <span style="font-family:monospace; color:#aaa; font-size:calc(var(--card-font-sm, 0.65rem) * 0.9); white-space:nowrap;">
-                                    A:<span id="tcTireAngRR" style="color:#fff;">0.0°</span> R:<span id="tcTireRatRR" style="color:#fff;">0.00</span>
-                                </span>
+                                <span>SLIP</span><span id="tcTireCombinedRR" style="font-family:monospace;">—</span>
                             </div>
                             <div style="display:flex; align-items:center; justify-content:center; flex:1; width:100%;">
-                                <canvas id="tcTireRadarRR" width="400" height="400" class="tc-sub-canvas" style="aspect-ratio:1/1; height:10.5vh; max-width:100%;"></canvas>
+                                <canvas id="tcTireRadarRR" width="400" height="400" role="img" aria-label="${radarLabel}" title="${radarLabel}" class="tc-sub-canvas" style="aspect-ratio:1/1; height:10.5vh; max-width:100%;"></canvas>
                             </div>
+                            <div class="tc-sub-footer">A <span id="tcTireAngRR">—</span> R <span id="tcTireRatRR">—</span></div>
                         </div>
                     </div>
                     <div id="tcTempBlockRR" class="tc-sub-card" style="width:100%;">

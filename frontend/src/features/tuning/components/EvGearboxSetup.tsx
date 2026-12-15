@@ -2,7 +2,7 @@ import { useId } from 'react';
 import type { EvGearboxSetup as Setup } from '../../../domain/tuning/ev/types';
 
 export function EvGearboxSetup({ value, onChange, disabled, t }: {
-  value?: Setup; onChange: (value: Setup) => void; disabled: boolean; t: (key: string) => string;
+  value?: Setup; onChange: (value: Setup) => void; disabled: boolean; t: (key: string, params?: Record<string, string | number>) => string;
 }) {
   const id = useId();
   const setup: Setup = value ?? { finalDrive: null, gearRatios: [null],
@@ -26,7 +26,7 @@ export function EvGearboxSetup({ value, onChange, disabled, t }: {
     </div>
     {setup.gearRatios.map((ratio, i) => <div className="row g-2 align-items-end" key={i}>
       <div className="col-sm-6">
-        <label htmlFor={id + '-gear-' + i} className="form-label">{t('Gear')} {i + 1} · {t('Ratio if shown')}</label>
+        <label htmlFor={id + '-gear-' + i} className="form-label">{t('Gear {gear} · Ratio if shown', { gear: i + 1 })}</label>
         <input id={id + '-gear-' + i} type="number" min="0.01" max="20" step="0.01" className="form-control"
           placeholder={t('Unknown / not shown')} value={ratio ?? ''}
           onChange={e => edit({ gearRatios: setup.gearRatios.map((r, index) => index === i ? (e.target.value === '' ? null : Number(e.target.value)) : r) })} />
@@ -34,7 +34,7 @@ export function EvGearboxSetup({ value, onChange, disabled, t }: {
       <div className="col-sm-6 form-check">
         <input id={id + '-gear-edit-' + i} type="checkbox" className="form-check-input" checked={setup.gearAdjustable[i] === true}
           onChange={e => edit({ gearAdjustable: setup.gearRatios.map((_, index) => index === i ? e.target.checked : setup.gearAdjustable[index] === true) })} />
-        <label htmlFor={id + '-gear-edit-' + i} className="form-check-label">{t('Gear')} {i + 1} · {t('Ratio adjustable in game')}</label>
+        <label htmlFor={id + '-gear-edit-' + i} className="form-check-label">{t('Gear {gear} · Ratio adjustable in game', { gear: i + 1 })}</label>
       </div>
     </div>)}
     <div className="d-flex gap-2">

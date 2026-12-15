@@ -50,7 +50,19 @@ fn endpoint_ticks(
     speed: f64,
     tolerance: f64,
 ) -> Option<(i64, i64)> {
-    let lo_est = k / (fd * (speed + tolerance)) * 100.0;
+    let scale_tick = |delta: f64| {
+        let target_v = speed + delta;
+        let denom = fd * target_v;
+        let est = k / denom * 100.0;
+        if k.is_normal() && denom.is_normal() && est.is_normal() {
+            est
+        } else if target_v.is_normal() {
+            (rpm / target_v) * (2.0 * PI * radius * 6.0 / fd)
+        } else {
+            ((rpm / speed) / (1.0 + delta / speed)) * (2.0 * PI * radius * 6.0 / fd)
+        }
+    };
+    let lo_est = scale_tick(tolerance);
     let mut lo = lo_est
         .is_finite()
         .then(|| range.0.max((lo_est.floor() as i64).saturating_sub(1)))?;
@@ -59,7 +71,7 @@ fn endpoint_ticks(
         false => range.1,
     };
     let speed_hi = if speed > tolerance {
-        cap(k / (fd * (speed - tolerance)) * 100.0)
+        cap(scale_tick(-tolerance))
     } else {
         range.1
     };
@@ -94,8 +106,11 @@ fn endpoint_ticks(
 
 /// Recheck an adjusted result against backend-produced diagnostics. Callers must
 /// reconstruct these diagnostics from qualified inputs, never accept client JSON.
-pub fn respects_hard_targets(result: &GearingResult, diagnostics: &Value) -> bool {
-    let Some(count) = diagnostics["gearCount"].as_u64().map(|n| n as usize) else {
+fn respects_constraints(result: &GearingResult, diagnostics: &Value) -> bool {
+    let Some(count) = diagnostics["gearCount"]
+        .as_u64()
+        .and_then(|n| usize::try_from(n).ok())
+    else {
         return false;
     };
     if diagnostics["modelVersion"] != MODEL_VERSION
@@ -163,10 +178,24 @@ pub fn respects_hard_targets(result: &GearingResult, diagnostics: &Value) -> boo
         && end(finish, finish_tolerance, result.gears[count - 1])
 }
 
+/// Recheck an adjusted result against backend-produced diagnostics. Callers must
+/// reconstruct these diagnostics from qualified inputs, never accept client JSON.
+pub fn respects_hard_targets(result: &GearingResult, diagnostics: &Value) -> bool {
+    diagnostics["status"] == "available" && respects_constraints(result, diagnostics)
+}
+
 /// Refresh all selected-result fields after equivalent ratio allocation. The
 /// original diagnostics must be reconstructed by this backend model, not supplied
 /// by the client. Targets, provenance and tolerances are deliberately immutable.
 pub fn adjusted_diagnostics(result: &GearingResult, original: &Value) -> Value {
+    if !original.is_object() {
+        return json!({
+            "modelId": MODEL_ID,
+            "modelVersion": MODEL_VERSION,
+            "status": "unavailable",
+            "reason": "Drag adjustment requires backend model diagnostics"
+        });
+    }
     let mut d = original.clone();
     let number = |key: &str| original[key].as_f64().filter(|v| v.is_finite() && *v > 0.0);
     let actual = number("referenceRpm")
@@ -308,7 +337,13 @@ pub fn solve_candidate(
             d,
         );
     };
-    let circumference = (width * aspect / 100.0 * 2.0 + rim * 25.4) * PI / 1000.0;
+    let raw_sidewall = width * aspect / 100.0;
+    let sidewall = if raw_sidewall.is_normal() {
+        raw_sidewall
+    } else {
+        width * (aspect / 100.0)
+    };
+    let circumference = (sidewall * 2.0 + rim * 25.4) * PI / 1000.0;
     let aero = params.aero_efficiency.unwrap_or(0.5);
     if !circumference.is_finite()
         || circumference <= 0.0
@@ -344,7 +379,13 @@ pub fn solve_candidate(
     {
         return unavailable("Drag finish speed requires a positive finite value and paired manual/telemetry provenance", d);
     }
-    let prior = 410.0 * (hp / weight).powf(0.30) * (1.0 + 0.12 * aero);
+    let pw = hp / weight;
+    let prior_scale = if pw.is_normal() {
+        pw.powf(0.30)
+    } else {
+        hp.powf(0.30) / weight.powf(0.30)
+    };
+    let prior = 410.0 * prior_scale * (1.0 + 0.12 * aero);
     let mut target = finish_value.unwrap_or(prior);
     d["targetSpeedKmh"] = json!(target);
     d["priorTargetSpeedKmh"] = json!(prior);
@@ -398,9 +439,18 @@ pub fn solve_candidate(
         return unavailable("Drag finish target conflicts with the launch endpoint under this model's engineering constraints", d);
     }
     let k = rpm * circumference * 60.0 / 1000.0;
-    let first_total = k / launch;
-    let top_total = k / target;
-    if !k.is_finite() || !first_total.is_finite() || !top_total.is_finite() || top_total <= 0.0 {
+    let scale_total = |speed: f64| {
+        let total = k / speed;
+        if k.is_normal() && total.is_normal() {
+            total
+        } else {
+            (rpm / speed) * (circumference * (60.0 / 1000.0))
+        }
+    };
+    let first_total = scale_total(launch);
+    let top_total = scale_total(target);
+    if !first_total.is_finite() || first_total <= 0.0 || !top_total.is_finite() || top_total <= 0.0
+    {
         return unavailable(
             "Drag endpoint totals exceed the finite engineering domain",
             d,
@@ -453,7 +503,7 @@ pub fn solve_candidate(
     let ratio = top_total / first_total;
     let totals: Vec<f64> = (0..count)
         .map(|i| match i as f64 / (count - 1) as f64 {
-            a if ratio > 0.0 => first_total * ratio.powf(a),
+            a if ratio.is_normal() => first_total * ratio.powf(a),
             a => ((1.0 - a) * first_total.ln() + a * top_total.ln()).exp(),
         })
         .collect();
@@ -521,7 +571,7 @@ pub fn solve_candidate(
             unsupported: None,
             unsupported_reason: None,
         };
-        if !respects_hard_targets(&result, &d) {
+        if !respects_constraints(&result, &d) {
             continue;
         }
         let score = result
@@ -542,6 +592,7 @@ pub fn solve_candidate(
     let Some((_, gearing)) = best else {
         return unavailable("No allocation meets both Drag endpoints, rounding and observed/model ranges under this model's constraints", d);
     };
+    d["status"] = json!("available");
     d = adjusted_diagnostics(&gearing, &d);
     CandidateGearingResult {
         gearing,

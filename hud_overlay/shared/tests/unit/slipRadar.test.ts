@@ -14,7 +14,7 @@ function createSurface(width = 76, height = 76) {
         shadowBlur: 3, shadowColor: '#abcdef', strokeStyle: '#123456', fillStyle: '#654321', lineWidth: 5,
         save() { stack.push({ shadowBlur: ctx.shadowBlur, shadowColor: ctx.shadowColor, strokeStyle: ctx.strokeStyle, fillStyle: ctx.fillStyle, lineWidth: ctx.lineWidth }); },
         restore() { Object.assign(ctx, stack.pop() || {}); },
-        clearRect: () => {}, beginPath: () => {}, stroke: () => {},
+        clearRect: () => {}, setLineDash: () => {}, fillText: () => {}, closePath: () => {}, beginPath: () => {}, stroke: () => {},
         fill: () => { lastFillStyle = String(ctx.fillStyle); },
         moveTo: (x: number, y: number) => track(x, y), lineTo: (x: number, y: number) => track(x, y),
         arc: (x: number, y: number, r: number) => { track(x - r, y - r); track(x + r, y + r); },
@@ -72,8 +72,8 @@ describe('Corner tire slip radar renderer', () => {
         const angEl = { textContent: '' }, ratEl = { textContent: '' };
         renderCorners({ slip_angle_fl: Number.NaN, slip_fl: Infinity }, false, true, false, [[], [], [], []], [[], [], [], []], emptyMinMax(), 0, makeDomCache(s.canvas, '#00f0ff', { angEl, ratEl }));
         expect(s.bounds.nonFinite).toBe(false);
-        expect(angEl.textContent).toBe('0.0°');
-        expect(ratEl.textContent).toBe('0.00');
+        expect(angEl.textContent).toBe('—');
+        expect(ratEl.textContent).toBe('—');
         expect(() => renderCorners({}, false, true, false, [[], [], [], []], [[], [], [], []], emptyMinMax(), 1, { corners: { FL: { rCanvas: { clientWidth: 0, clientHeight: 0, getContext: () => null } }, FR: {}, RL: {}, RR: {} } })).not.toThrow();
     });
 });

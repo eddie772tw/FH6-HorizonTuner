@@ -50,6 +50,7 @@
     <script src="../shared/artwork-effects.js"></script>
     <script>
         (function() {
+            var W = 918, H = 120;
             var canvas = document.getElementById('mclarenCanvas');
             var ctx = canvas.getContext('2d');
             var container = document.getElementById('mclarenContainer');
@@ -58,6 +59,8 @@
 
             var isSweeping = false;
             var sweepRafId = null;
+            var hudScale = 1, pixelRatio = 1, scaleX = 1, scaleY = 1;
+            var normalGrad = null, redGrad = null;
 
             var telemetry = {
                 speedKmh: 0,
@@ -71,26 +74,54 @@
             var effects = HUDArtworkEffects.create(document.getElementById('artworkMotion'));
             var destroyed = false;
 
+            function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+            function finiteOr(v, fb) { var n = (v === null || v === undefined || v === '') ? NaN : Number(v); return Number.isFinite(n) ? n : fb; }
+            function syncBackingStore() {
+                if (!canvas || destroyed) return;
+                var d = finiteOr(window.devicePixelRatio, 1), factor = clamp((d > 0 ? d : 1) * Math.max(1, hudScale), 1, 3);
+                var pw = Math.max(1, Math.round(W * factor)), ph = Math.max(1, Math.round(H * factor));
+                if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
+                scaleX = (canvas.width || pw) / W; scaleY = (canvas.height || ph) / H; pixelRatio = scaleX;
+            }
+            function getTrackGrad(redZone) {
+                if (redZone ? redGrad : normalGrad) return redZone ? redGrad : normalGrad;
+                var g = ctx.createLinearGradient(0, 44, 1, 44);
+                g.addColorStop(0, 'rgba(255, 255, 255, 0.04)');
+                if (redZone) { g.addColorStop(0.7, 'rgba(255, 110, 40, 0.22)'); g.addColorStop(1, 'rgba(255, 34, 51, 0.68)'); return (redGrad = g); }
+                g.addColorStop(1, 'rgba(226, 232, 240, 0.32)'); return (normalGrad = g);
+            }
+
             function destroy() {
+                if (destroyed) return;
                 destroyed = true;
                 effects.destroy();
                 if (sweepRafId !== null) cancelAnimationFrame(sweepRafId);
                 sweepRafId = null;
                 isSweeping = false;
+                window.removeEventListener('resize', onResize);
                 window.removeEventListener('message', onLifecycleMessage);
-                window.removeEventListener('pagehide', destroy);
+                window.removeEventListener('pagehide', onPageHide);
             }
+            function onResize() { syncBackingStore(); render(); }
+            function onPageHide(event) { if (!event || !event.persisted) destroy(); }
             function onLifecycleMessage(event) {
                 if (event.data && event.data.type === 'hud:destroy') destroy();
             }
+            window.addEventListener('resize', onResize);
             window.addEventListener('message', onLifecycleMessage);
-            window.addEventListener('pagehide', destroy);
+            window.addEventListener('pagehide', onPageHide);
 
             function render() {
                 if (destroyed) return;
-                var w = 918;
-                var h = 120;
-                ctx.clearRect(0, 0, w, h);
+                ctx.save();
+                try { drawFrame(); } finally { ctx.restore(); }
+            }
+
+            function drawFrame() {
+                ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+                ctx.shadowBlur = 0;
+                ctx.shadowColor = 'transparent';
+                ctx.clearRect(0, 0, W, H);
 
                 // 1. Clean D3D11 base (includes '1..8' RPM scale numbers and 'KMH' label)
                 if (baseImg.complete && baseImg.naturalWidth > 0) {
@@ -99,29 +130,24 @@
 
                 // 2. Linear Tachometer Track & Vertical Cursor Blade
                 // Scale ticks 1..8 are spaced by 70.7px starting at x=211.0 (so 0 RPM is at x=140.3, 8,000 RPM is at x=706.0)
-                var clampedRpm = Math.min(8600, Math.max(0, telemetry.rpm));
+                var clampedRpm = Math.min(8600, Math.max(0, finiteOr(telemetry.rpm, 0)));
                 var needleX = 140.3 + (clampedRpm / 1000.0) * 70.7;
                 var isRedZone = clampedRpm >= 6800;
 
-                ctx.save();
                 if (needleX > 142) {
-                    var trackGrad = ctx.createLinearGradient(140, 44, needleX, 44);
-                    trackGrad.addColorStop(0, 'rgba(255, 255, 255, 0.04)');
-                    if (isRedZone) {
-                        trackGrad.addColorStop(0.7, 'rgba(255, 110, 40, 0.22)');
-                        trackGrad.addColorStop(1, 'rgba(255, 34, 51, 0.68)');
-                    } else {
-                        trackGrad.addColorStop(1, 'rgba(226, 232, 240, 0.32)');
-                    }
-                    ctx.fillStyle = trackGrad;
-                    ctx.fillRect(140, 38, needleX - 140, 14);
+                    ctx.save();
+                    ctx.translate(140, 0);
+                    ctx.scale(needleX - 140, 1);
+                    ctx.fillStyle = getTrackGrad(isRedZone);
+                    ctx.fillRect(0, 38, 1, 14);
+                    ctx.restore();
                 }
 
                 // Vertical diamond-tipped cursor blade (matching D3D11 shader cursor geometry)
                 var bladeColor = isRedZone ? '#ff2636' : effects.accent('#e2e8f0');
                 ctx.fillStyle = bladeColor;
                 ctx.shadowColor = isRedZone ? 'rgba(255, 38, 54, 0.95)' : effects.accent('rgba(255, 255, 255, 0.75)');
-                ctx.shadowBlur = effects.glow(isRedZone ? 10 : 6);
+                ctx.shadowBlur = effects.glow(isRedZone ? 10 : 6) * pixelRatio;
                 ctx.beginPath();
                 ctx.moveTo(needleX, 23);
                 ctx.lineTo(needleX + 4, 29);
@@ -133,18 +159,16 @@
                 ctx.fill();
 
                 // Bright inner highlight core
-                ctx.shadowBlur = effects.glow(0);
+                ctx.shadowBlur = 0;
                 ctx.fillStyle = '#ffffff';
                 ctx.fillRect(needleX - 0.9, 27, 1.8, 43);
-                ctx.restore();
 
                 // 3. Papaya Orange Gear Indicator (Left box: x=56, y=82)
-                ctx.save();
                 ctx.fillStyle = effects.accent('#ff7300');
                 ctx.font = 'bold 68px "Consolas", "Segoe UI", sans-serif';
                 ctx.textAlign = 'center';
                 ctx.shadowColor = effects.accent('rgba(255, 115, 0, 0.55)');
-                ctx.shadowBlur = effects.glow(8);
+                ctx.shadowBlur = effects.glow(8) * pixelRatio;
                 ctx.fillText(telemetry.gear, 58, 82);
 
                 // 4. Digital Speedometer in KMH (Right box above native 'KMH' label)
@@ -152,9 +176,8 @@
                 ctx.font = 'bold 60px "Consolas", "Segoe UI", sans-serif';
                 ctx.textAlign = 'right';
                 ctx.shadowColor = 'rgba(255, 255, 255, 0.4)';
-                ctx.shadowBlur = effects.glow(6);
-                ctx.fillText(String(Math.round(telemetry.speedKmh)), 898, 69);
-                ctx.restore();
+                ctx.shadowBlur = effects.glow(6) * pixelRatio;
+                ctx.fillText(String(Math.round(Math.max(0, finiteOr(telemetry.speedKmh, 0)))), 898, 69);
             }
 
             baseImg.onload = render;
@@ -163,11 +186,18 @@
                 containerId: 'mclarenContainer',
                 scaleBaseline: 1.575,
                 scaleMultiplier: 0.95,
-                onScale: HUDArtwork.watchCanvas(canvas, render),
+                onScale: function(scale) {
+                    if (destroyed) return;
+                    var s = finiteOr(scale, NaN);
+                    if (s > 0) hudScale = s;
+                    syncBackingStore();
+                    render();
+                },
 
                 onInit: function() {
                     if (destroyed) return;
                     effects.sync();
+                    syncBackingStore();
                     render();
                 },
 
@@ -180,15 +210,15 @@
                 },
 
                 onFrame: function(data) {
-                    if (destroyed) return;
+                    if (destroyed || !data) return;
                     effects.update(data);
-                    if (data.speed_kmh !== undefined) {
-                        liveTelemetry.speedKmh = Math.abs(Number(data.speed_kmh)) || 0;
-                    } else if (data.speed !== undefined) {
-                        liveTelemetry.speedKmh = Math.abs(Number(data.speed)) || 0;
-                    }
-                    if (data.rpm !== undefined) liveTelemetry.rpm = Math.max(0, Number(data.rpm) || 0);
-                    if (data.maxRpm !== undefined && data.maxRpm > 0) liveTelemetry.maxRpm = Number(data.maxRpm);
+                    var sk = finiteOr(data.speed_kmh, NaN), sp = finiteOr(data.speed, NaN);
+                    if (Number.isFinite(sk)) liveTelemetry.speedKmh = Math.abs(sk);
+                    else if (Number.isFinite(sp)) liveTelemetry.speedKmh = Math.abs(sp);
+                    var r = finiteOr(data.rpm, NaN);
+                    if (Number.isFinite(r)) liveTelemetry.rpm = Math.max(0, r);
+                    var mr = finiteOr(data.maxRpm, NaN);
+                    if (mr > 0) liveTelemetry.maxRpm = mr;
                     liveTelemetry.gear = HUDCore.gearLabel(data, liveTelemetry.gear);
                     if (!isSweeping) {
                         telemetry = liveTelemetry;
@@ -204,6 +234,7 @@
                     var start = performance.now();
                     var duration = 1200;
                     function sweep(t) {
+                        if (destroyed || !isSweeping) return;
                         var progress = Math.min(1, (t - start) / duration);
                         var wave = Math.sin(progress * Math.PI);
                         telemetry.rpm = wave * 8400;
@@ -220,10 +251,12 @@
                         }
                     }
                     sweepRafId = requestAnimationFrame(sweep);
-                }
+                },
+                onDestroy: destroy
             });
 
             HUDCore.init('mclaren_720s');
+            syncBackingStore();
             render();
         })();
     </script>

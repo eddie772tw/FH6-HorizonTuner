@@ -37,7 +37,7 @@ describe('Forza Horizon 5 Arc HUD contract', () => {
     }
   });
 
-  it('invokes onFrame safely with canonical telemetry data', () => {
+  it('invokes onFrame safely with canonical telemetry data', async () => {
     const html = readFileSync(indexPath, 'utf8');
     const scriptMatch = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)]
       .map((m) => m[1])
@@ -54,7 +54,10 @@ describe('Forza Horizon 5 Arc HUD contract', () => {
     };
 
     const visibleText: string[] = [];
-    const mockCtx = {
+    let saveDepth = 0, maxNeedleBlur = 0, dialCreations = 0, throwOnce = false;
+    const mockCtx: any = {
+      save: () => { saveDepth += 1; },
+      restore: () => { saveDepth -= 1; },
       setTransform: () => {},
       clearRect: () => {},
       fillRect: () => {},
@@ -64,9 +67,9 @@ describe('Forza Horizon 5 Arc HUD contract', () => {
       rect: () => {},
       roundRect: () => {},
       fill: () => {},
-      stroke: () => {},
+      stroke: () => { maxNeedleBlur = Math.max(maxNeedleBlur, mockCtx.shadowBlur || 0); },
       fillText: (text: string) => { visibleText.push(text); },
-      strokeText: () => {},
+      strokeText: () => { if (throwOnce) { throwOnce = false; throw new Error('draw failure'); } },
       drawImage: () => {},
       moveTo: () => {},
       lineTo: () => {},
@@ -81,24 +84,26 @@ describe('Forza Horizon 5 Arc HUD contract', () => {
       textAlign: '',
     };
 
-    const mockCanvas = {
-      getContext: () => mockCtx,
-      width: 380,
-      height: 380,
-    };
+    const mockCanvas = { getContext: () => mockCtx, width: 380, height: 380 };
+    const listeners = new Map<string, Set<Function>>();
+    let resolveFonts!: () => void;
+    const fontPromise = new Promise<void>((r) => { resolveFonts = r; });
+    const loadedFontQueries: string[] = [];
 
     const mockDocument = {
-      createElement: () => ({ ...mockCanvas }),
-      getElementById: (id: string) => {
-        if (id === 'fh5ArcCanvas') return mockCanvas;
-        if (id === 'fh5ArcContainer') return { style: {} };
-        return null;
-      },
+      fonts: { load: (q: string) => { loadedFontQueries.push(q); return fontPromise; } },
+      createElement: () => { dialCreations += 1; return { ...mockCanvas }; },
+      getElementById: (id: string) => (id === 'fh5ArcCanvas' ? mockCanvas : id === 'fh5ArcContainer' ? { style: {} } : null),
     };
 
-    const mockWindow = {
+    let rafId = 0;
+    const canceledRafs: number[] = [];
+    const mockWindow: any = {
       devicePixelRatio: 1,
-      requestAnimationFrame: () => {},
+      addEventListener: (t: string, fn: Function) => { if (!listeners.has(t)) listeners.set(t, new Set()); listeners.get(t)!.add(fn); },
+      removeEventListener: (t: string, fn: Function) => { listeners.get(t)?.delete(fn); },
+      requestAnimationFrame: () => ++rafId,
+      cancelAnimationFrame: (id: number) => { canceledRafs.push(id); },
     };
 
     const mockPerformance = {
@@ -111,9 +116,10 @@ describe('Forza Horizon 5 Arc HUD contract', () => {
       'HUDCore',
       'performance',
       'requestAnimationFrame',
+      'cancelAnimationFrame',
       scriptMatch!
     );
-    runner(mockWindow, mockDocument, mockHUDCore, mockPerformance, mockWindow.requestAnimationFrame);
+    runner(mockWindow, mockDocument, mockHUDCore, mockPerformance, mockWindow.requestAnimationFrame, mockWindow.cancelAnimationFrame);
 
     expect(registeredDef).toBeDefined();
     expect(typeof registeredDef.onFrame).toBe('function');
@@ -133,16 +139,17 @@ describe('Forza Horizon 5 Arc HUD contract', () => {
       );
     }).not.toThrow();
     expect(visibleText).toEqual(expect.arrayContaining(['195', 'KM/H', '4']));
+    expect(saveDepth).toBe(0);
 
     visibleText.length = 0;
     registeredDef.onFrame({ rpm: 2500, max_rpm: 8500, speed_kmh: 100, speed_mph: 62, gear: 11 }, { isMetric: false });
     expect(visibleText).toEqual(expect.arrayContaining(['62', 'MPH', 'N']));
 
-    // Verify reverse gear, handbrake and onMedia
+    // Verify reverse gear speed magnitude, handbrake and onMedia
     expect(() => {
       registeredDef.onFrame({ rpm: 900, max_rpm: 8500, speed_kmh: -10, gear: 0, handbrake: 1 }, { isMetric: true });
     }).not.toThrow();
-    expect(visibleText).toEqual(expect.arrayContaining(['R', '(P) HANDBRAKE']));
+    expect(visibleText).toEqual(expect.arrayContaining(['10', 'R', '(P) HANDBRAKE']));
 
     if (registeredDef.onMedia) {
       expect(() => {
@@ -165,10 +172,41 @@ describe('Forza Horizon 5 Arc HUD contract', () => {
       expect(mockCanvas.height).toBe(mockCanvas.width);
     }
 
-    if (registeredDef.onAnimate) {
-      expect(() => {
-        registeredDef.onAnimate();
-      }).not.toThrow();
-    }
+    // Joint DPR + HUDCore scale backing store and proportional glowIntensity
+    mockWindow.devicePixelRatio = 1;
+    registeredDef.onScale(1.5);
+    expect(mockCanvas.width).toBe(Math.round(380 * 1.5));
+    mockWindow.devicePixelRatio = 2;
+    registeredDef.onScale(1.5);
+    expect(mockCanvas.width).toBe(380 * 3);
+    maxNeedleBlur = 0;
+    mockWindow._currentGlowIntensity = 0;
+    registeredDef.onFrame({ rpm: 4000, max_rpm: 8500, speed_kmh: 120, gear: 3 }, { isMetric: true });
+    expect(maxNeedleBlur).toBe(0);
+    mockWindow._currentGlowIntensity = 1;
+    registeredDef.onFrame({ rpm: 4000, max_rpm: 8500, speed_kmh: 120, gear: 3 }, { isMetric: true });
+    expect(maxNeedleBlur).toBeGreaterThan(3);
+
+    // Context save/restore stays balanced even if a mid-frame draw throws
+    throwOnce = true;
+    expect(() => registeredDef.onFrame({ rpm: 5000, speed_kmh: 214, gear: 4 }, { isMetric: true })).toThrow('draw failure');
+    expect(saveDepth).toBe(0);
+
+    // Font preloading invalidates dial cache and preserves latest telemetry frame
+    const dialsBeforeFonts = dialCreations;
+    visibleText.length = 0;
+    resolveFonts();
+    await fontPromise;
+    await Promise.resolve();
+    expect(loadedFontQueries.some((q) => q.includes('ForzaFont'))).toBe(true);
+    expect(loadedFontQueries.some((q) => q.includes('ForzaGear'))).toBe(true);
+    expect(dialCreations).toBeGreaterThan(dialsBeforeFonts);
+    expect(visibleText).toEqual(expect.arrayContaining(['214', '4']));
+
+    // Lifecycle cleanup cancels active sweep RAF and detaches listeners
+    registeredDef.onAnimate();
+    for (const fn of listeners.get('pagehide') || []) fn({ persisted: false });
+    expect(canceledRafs.length).toBeGreaterThan(0);
+    expect(listeners.get('resize')?.size ?? 0).toBe(0);
   });
 });

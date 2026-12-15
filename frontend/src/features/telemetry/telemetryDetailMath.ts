@@ -193,10 +193,10 @@ export const getTireTrendValues = (sample: TelemetryHistorySample) => ({
     FL: sample.slipRatio[0], FR: sample.slipRatio[1], RL: sample.slipRatio[2], RR: sample.slipRatio[3],
   },
   slipAngle: {
-    FL: radiansToDegrees(sample.slipAngle[0]),
-    FR: radiansToDegrees(sample.slipAngle[1]),
-    RL: radiansToDegrees(sample.slipAngle[2]),
-    RR: radiansToDegrees(sample.slipAngle[3]),
+    FL: sample.slipAngle[0],
+    FR: sample.slipAngle[1],
+    RL: sample.slipAngle[2],
+    RR: sample.slipAngle[3],
   },
   combinedSlip: {
     FL: sample.combinedSlip?.[0] ?? null,
@@ -243,10 +243,10 @@ export const toTireTrendChartData = (
     };
     result.slipAngle[index] = {
       time,
-      FL: radiansToDegrees(sample.slipAngle[0]),
-      FR: radiansToDegrees(sample.slipAngle[1]),
-      RL: radiansToDegrees(sample.slipAngle[2]),
-      RR: radiansToDegrees(sample.slipAngle[3]),
+      FL: sample.slipAngle[0],
+      FR: sample.slipAngle[1],
+      RL: sample.slipAngle[2],
+      RR: sample.slipAngle[3],
     };
     result.combinedSlip[index] = {
       time,

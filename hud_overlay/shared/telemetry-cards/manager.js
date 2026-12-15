@@ -80,6 +80,7 @@ init: function (parentEl) {
                     suspBlock: document.getElementById('tcSuspBlock' + tag),
                     slipBlock: document.getElementById('tcSlipBlock' + tag),
                     tempBlock: document.getElementById('tcTempBlock' + tag),
+                    combinedEl: document.getElementById('tcTireCombined' + tag),
                     angEl: document.getElementById('tcTireAng' + tag),
                     ratEl: document.getElementById('tcTireRat' + tag),
                     rCanvas: document.getElementById('tcTireRadar' + tag),

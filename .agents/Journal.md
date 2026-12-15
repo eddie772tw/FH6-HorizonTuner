@@ -1,5 +1,12 @@
 # Agent 開發經驗日誌 (Journal) - FH6-HorizonTuner
 
+## 2026-12-07 / 遙測錄製、單圈與全段分析的狀態邊界（Codex as Codex）
+
+- 分析分頁保留已儲存紀錄的 ID，時間窗只改變本機分析選取，不修改紀錄或 MoTeC 匯出範圍。全段摘要、地圖與曲線共用同一批時間窗樣本。
+- 錄製中的遙測整秒和樣本數使用同一狀態快照。靜止於同一錄製秒時維持上一個樣本數，切換錄製 ID 後重新計數。
+- 單圈沿用既有完整性證據和錄製模式。Lap 遞增與遊戲單圈時間歸零的混合判斷留待 FH6 實錄驗證。
+- 驗證：Vitest 1857 passed，Cargo 392 passed／7 ignored（預設桌面／Windows 功能集；`--no-default-features` 為 380 passed／6 ignored），LAN 與 Windows 前端構建通過。Chromium 以合成資料驗證兩種分析範圍與錄製秒數節奏（僅作行為確認，尚待補齊 `.agents/rules/ui-visual-review.md` 跨主題與響應式截圖）。
+
 ## 2026-11-29 / 內建 HUD 共通行為（Aster as Codex）
 
 - 採用 `halfmoon-design-system`、`telemetry-udp-protocol` 與 `pr-author-maintainer`。在同一個啟動器停用插值後送入 100、200、150 三個來源時間戳，可分辨 AP1 與 R34 對舊封包的處理。重複繪製同一筆來源時，訊號逾時仍須從最後一次來源時間戳推進起算。
@@ -1567,6 +1574,11 @@
 - Companion 的 USB 反向轉發指向獨立的 loopback listener。停用時中斷其 WebSocket，桌面／HUD 遙測保有自己的生命週期。LAN 配對憑證保留，待用 QR 與指令清除。雙通道測試涵蓋關閉 USB 之後桌面仍回應。
 - 採用 `halfmoon-design-system`、`modular-refactoring`、`pr-author-maintainer`。視覺與實機驗收邊界見 [開發人員選項視覺審查](../docs/visual-review/developer-options/README.md)。
 
+## 2026-11-29 / 輪胎雷達的徑向刻度
+
+- FH6 封包的 TireCombinedSlip 提供每輪標準化合成滑移，其絕對值超過 1.0 即為抓地力警示門檻。桌面及 HUD 依此決定半徑與標記；橫向、縱向滑移提供方向。舊資料缺少合成欄位時，以 ≈ 標出估算。滑移角讀值與趨勢保留正規化數值。[Forza Data Out](https://support.forza.net/hc/en-us/articles/51744149102611-Forza-Horizon-6-Data-Out-Documentation)
+- 放大 0.8–1.2 區間並比較淺色、深色及灰階後，修正窄版負數截斷、淺色格線對比與越界標記的輪廓。Chromium 以合成封包驗證；整合至 main 的 9df8018f 後，前端 1777 passed。提交前對照圖與邊界案例見[視覺審查](../docs/frontend/assets/tire-radar-review/visual-review.pdf)。
+- 使用技能為 `halfmoon-design-system`、`huge-component-refactoring`。
 ## 2026-11-29 / 引擎搜尋提早結束與商店繁簡 OCR（Codex as Codex）
 
 - 使用者回報已找到節氣門仍遍歷，引擎返回後因heading=`升级商店`遭「尚未返回升級商店」拒絕。通用路徑原本只記錄NA候選，必須掃完整個分類才回傳；快速路徑亦會多移動至底部核對模板。

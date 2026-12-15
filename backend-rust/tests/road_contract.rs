@@ -587,3 +587,57 @@ fn road_summary_single_pass_preserves_travel_precedence_null_gaps_and_lap_parity
             < 1e-9
     );
 }
+
+#[test]
+fn capture_sample_and_export_road_capture_preserve_order_missing_and_sqlite_fallback() {
+    use fh6_backend::road::export_road_capture;
+    let mut full_map = serde_json::Map::new();
+    for k in "TelemetrySchema AngularVelocityZ AngularVelocityY AngularVelocityX Roll Pitch Yaw DistanceTraveled LastLap CurrentLap DrivetrainType CarClass CarPerformanceIndex EngineIdleRpm EngineMaxRpm TorqueNewtons PowerWatts CurrentRaceTime LapNumber PositionZ PositionY PositionX VelocityZ VelocityY VelocityX AccelerationZ AccelerationY AccelerationX SteerInput HandBrakeInput ClutchInput BrakeInput AccelInput Gear CurrentEngineRpm SpeedMetersPerSecond CarOrdinal IsRaceOn TimestampMS".split_whitespace() {
+        full_map.insert(k.into(), if k == "TelemetrySchema" { json!("forza-data-out/fh6-324-v2") } else { json!(1) });
+    }
+    for k in "WheelOnRumbleStrip WheelRotationSpeed SuspensionTravelMeters SurfaceRumble TireCombinedSlip TireTemp TireSlipAngle TireSlipRatio NormalizedSuspensionTravel".split_whitespace() {
+        full_map.insert(k.into(), json!([1, 2, 3, 4]));
+    }
+    let out = capture_sample(&Value::Object(full_map));
+    let obj = out.as_object().unwrap();
+    assert_eq!(obj.len(), 47);
+    assert_eq!(obj.keys().next().map(String::as_str), Some("timestampMS"));
+    assert_eq!(obj.keys().last().map(String::as_str), Some("sourceSchema"));
+    assert_eq!(out["missingChannels"], json!([]));
+    assert_eq!(out["sourceSchema"], "forza-data-out/fh6-324-v2");
+    assert_eq!(out["angularVelocity"], json!([1, 1, 1]));
+    let n = capture_sample(&Value::Null);
+    assert_eq!(n["missingChannels"].as_array().unwrap().len(), 74);
+
+    let raw = json!({"TelemetrySchema":null,"TireTemp":"bad","WheelRotationSpeed":[0,null,2,3,99],"AngularVelocityY":null});
+    let edge = capture_sample(&raw);
+    assert_eq!(edge["tireTemp"], json!([0, 0, 0, 0]));
+    assert_eq!(edge["wheelRotationSpeed"], json!([0, null, 2, 3]));
+    assert_eq!(edge["sourceSchema"], "unknown");
+    let m = edge["missingChannels"].as_array().unwrap();
+    assert!(m.iter().any(|v| v == "TireTemp.0") && m.iter().any(|v| v == "WheelRotationSpeed.1"));
+    assert!(
+        m.iter().any(|v| v == "AngularVelocityY") && !m.iter().any(|v| v == "WheelRotationSpeed.0")
+    );
+
+    let dir = tempfile::tempdir().unwrap();
+    let db = Arc::new(TelemetryStore::new(&dir.path().join("t.sqlite")).unwrap());
+    let rs = RoadStore::new(dir.path().join("r.sqlite").to_string_lossy()).unwrap();
+    db.create_session("s", 42, "C", 3, 700, 0.0).unwrap();
+    let pts: Vec<_> = (0..5).map(|i| json!({"TimestampMS":i*100,"IsRaceOn":1,"CarOrdinal":42,"SpeedMetersPerSecond":20.0,"CurrentEngineRpm":5000,"Gear":3,"TelemetrySchema":"decoded-fh6/v1"})).collect();
+    db.insert_points_batch("s", &pts).unwrap();
+    let conn = rusqlite::Connection::open(dir.path().join("t.sqlite")).unwrap();
+    conn.execute_batch("UPDATE telemetry_channels SET raw_json=NULL WHERE id=1;UPDATE telemetry_channels SET raw_json='{broken' WHERE id=2;UPDATE telemetry_channels SET raw_json=' 17 \n' WHERE id=3;UPDATE telemetry_channels SET raw_json='{\"\\u0054imestampMS\":300,\"SpeedMetersPerSecond\":25.0}' WHERE id=4;").unwrap();
+    rs.append("workflow", "w", &json!({}), Some("w")).unwrap();
+    let put = |k, v| rs.append(k, "w", &v, None).unwrap();
+    let s = put("setup", json!({"label":"A"}));
+    let r = put("run", json!({"sessionId":"s","setupId":s["id"]}));
+    let rid = r["id"].as_str().unwrap();
+    let exp = export_road_capture(db.as_ref(), &rs, "w", rid).unwrap();
+    let full_pts = db.get_telemetry_points("s", None).unwrap();
+    let want: Vec<_> = full_pts.iter().map(capture_sample).collect();
+    assert_eq!(exp["samples"], json!(want));
+    conn.execute_batch("UPDATE telemetry_channels SET raw_json=x'FF' WHERE id=5")
+        .unwrap();
+    assert!(export_road_capture(db.as_ref(), &rs, "w", rid).is_err());
+}

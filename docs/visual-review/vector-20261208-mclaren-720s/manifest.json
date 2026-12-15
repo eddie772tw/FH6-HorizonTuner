@@ -1,0 +1,113 @@
+{
+  "target": "hud_overlay/mclaren_720s/index.html",
+  "renderer": "hud_overlay/mclaren_720s/index.html -> HUDCore.handleMessage",
+  "capturedAt": "2026-12-08T16:05:43.265363Z",
+  "baseCommit": "55c1e3e",
+  "browser": "Chrome/158.0.0.0",
+  "platform": "linux",
+  "background": "#0b111b (neutral dark composite backdrop for transparent HUD canvas)",
+  "telemetrySource": "Synthetic canonical frames dispatched via HUDCore.handleMessage",
+  "scopeNote": "Element clip of #mclarenContainer with 16px margin in 1600x420 fixture viewport; live game & native Windows overlay not tested here.",
+  "captures": [
+    {
+      "file": "mclaren-dpr1-normal.png",
+      "description": "DPR 1 · 1030×135 基準縮放（5200 RPM 一般區銀白軌與指針、184 km/h、Gear 4）",
+      "viewport": "1600x420",
+      "dpr": 1,
+      "scaleSetting": 1.0,
+      "glowIntensity": 1.0,
+      "hudScale": 1.1221875,
+      "canvas": {
+        "width": 1030,
+        "height": 135,
+        "hudScale": 1.1221875,
+        "cssRect": {
+          "x": 284.921875,
+          "y": 255.34375,
+          "width": 1030.15625,
+          "height": 134.65625,
+          "top": 255.34375,
+          "right": 1315.078125,
+          "bottom": 390,
+          "left": 284.921875
+        }
+      },
+      "clipPaddingPx": 16
+    },
+    {
+      "file": "mclaren-dpr2-normal.png",
+      "description": "DPR 2 · 2060×269 HiDPI/Zoom 等比發光（5200 RPM、184 km/h、Gear 4）",
+      "viewport": "1600x420",
+      "dpr": 2,
+      "scaleSetting": 1.0,
+      "glowIntensity": 1.0,
+      "hudScale": 1.1221875,
+      "canvas": {
+        "width": 2060,
+        "height": 269,
+        "hudScale": 1.1221875,
+        "cssRect": {
+          "x": 284.921875,
+          "y": 255.34375,
+          "width": 1030.15625,
+          "height": 134.65625,
+          "top": 255.34375,
+          "right": 1315.078125,
+          "bottom": 390,
+          "left": 284.921875
+        }
+      },
+      "clipPaddingPx": 16
+    },
+    {
+      "file": "mclaren-dpr2-redzone.png",
+      "description": "DPR 2 · 2060×269 HiDPI 紅線警戒光暈（7650 RPM 橘紅漸層軌與游標、284 km/h、Gear 5）",
+      "viewport": "1600x420",
+      "dpr": 2,
+      "scaleSetting": 1.0,
+      "glowIntensity": 1.0,
+      "hudScale": 1.1221875,
+      "canvas": {
+        "width": 2060,
+        "height": 269,
+        "hudScale": 1.1221875,
+        "cssRect": {
+          "x": 284.921875,
+          "y": 255.34375,
+          "width": 1030.15625,
+          "height": 134.65625,
+          "top": 255.34375,
+          "right": 1315.078125,
+          "bottom": 390,
+          "left": 284.921875
+        }
+      },
+      "clipPaddingPx": 16
+    },
+    {
+      "file": "mclaren-dpr2-scale15-noglow.png",
+      "description": "DPR 2 · scale=1.5 聯合縮放（2754×360 · [1,3] 鉗位）+ glowIntensity=0 無發光對照（7650 RPM、284 km/h、Gear R）",
+      "viewport": "1600x420",
+      "dpr": 2,
+      "scaleSetting": 1.5,
+      "glowIntensity": 0.0,
+      "hudScale": 1.6832812499999998,
+      "canvas": {
+        "width": 2754,
+        "height": 360,
+        "hudScale": 1.6832812499999998,
+        "cssRect": {
+          "x": 27.375,
+          "y": 188.015625,
+          "width": 1545.25,
+          "height": 201.984375,
+          "top": 188.015625,
+          "right": 1572.625,
+          "bottom": 390,
+          "left": 27.375
+        }
+      },
+      "clipPaddingPx": 16
+    }
+  ]
+}

@@ -1,0 +1,323 @@
+{
+  "captureDate": "2026-12-07",
+  "components": [
+    "frontend/src/features/tuning/components/EvGearboxSetup.tsx",
+    "frontend/src/features/tuning/components/EvPowertrainStep.tsx",
+    "frontend/src/features/tuning/components/EvEvidencePanel.tsx"
+  ],
+  "mockedBackend": true,
+  "cases": [
+    {
+      "name": "default-light-en-us-1280-setup.png",
+      "core": "default",
+      "mode": "light",
+      "language": "en-us",
+      "width": 1280,
+      "height": 720,
+      "scenario": "setup",
+      "innerWidth": 1280,
+      "scrollWidth": 1280,
+      "horizontalOverflow": false,
+      "heading": "EV measurement & gearing Foundation model",
+      "gearLabels": [
+        "Measured final drive",
+        "Final drive is adjustable in game",
+        "Gear 1 · Ratio if shown",
+        "Gear 1 · Ratio adjustable in game",
+        "Gear 2 · Ratio if shown",
+        "Gear 2 · Ratio adjustable in game",
+        "All forward gears and their adjustability match the current game setup.",
+        "General Units",
+        "Power Units",
+        "Spring Units"
+      ],
+      "optionTexts": [
+        "Select saved EV evidence",
+        "42 · PI 795 / Class 4 · ev-saved-1"
+      ],
+      "statusBlocks": [
+        "Following Data Out · Vehicle profile loaded",
+        "Engine measurement is ready. Confirm game settings before recording a validation run.",
+        "Loading archived recommendations…",
+        "Pause collection after all gear runs, then calculate the EV baseline.Collected frames: 0 / 30000 · idle",
+        "Changes saved"
+      ],
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4195/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4195/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)"
+      ]
+    },
+    {
+      "name": "default-dark-zh-tw-1280-setup.png",
+      "core": "default",
+      "mode": "dark",
+      "language": "zh-tw",
+      "width": 1280,
+      "height": 720,
+      "scenario": "setup",
+      "innerWidth": 1280,
+      "scrollWidth": 1280,
+      "horizontalOverflow": false,
+      "heading": "EV 量測與齒比 基礎模型",
+      "gearLabels": [
+        "量測時的終傳比",
+        "遊戲中可調整終傳比",
+        "第 1 檔 · 齒比（若遊戲有顯示）",
+        "第 1 檔 · 遊戲中可調整此檔齒比",
+        "第 2 檔 · 齒比（若遊戲有顯示）",
+        "第 2 檔 · 遊戲中可調整此檔齒比",
+        "已列出所有前進檔，並確認各項可調能力與目前遊戲設定相同。",
+        "通用單位",
+        "馬力單位",
+        "彈簧單位"
+      ],
+      "optionTexts": [
+        "選取已保存 EV 證據",
+        "42 · PI 795 / 級別 4 · ev-saved-1"
+      ],
+      "statusBlocks": [
+        "正在跟隨 Data Out · 車輛設定檔已載入",
+        "引擎量測已就緒。錄製驗證賽事前，請確認遊戲設定。",
+        "正在載入封存推薦…",
+        "完成所有檔位測試後，請暫停收集並計算 EV 基準。已收集影格：0 / 30000 · 待命",
+        "已儲存變更"
+      ],
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4195/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4195/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)"
+      ]
+    },
+    {
+      "name": "swiss-light-ja-jp-1280-setup.png",
+      "core": "swiss",
+      "mode": "light",
+      "language": "ja-jp",
+      "width": 1280,
+      "height": 720,
+      "scenario": "setup",
+      "innerWidth": 1280,
+      "scrollWidth": 1280,
+      "horizontalOverflow": false,
+      "heading": "EV 計測とギア比 基礎モデル",
+      "gearLabels": [
+        "計測時のファイナルドライブ",
+        "ゲーム内でファイナルドライブを調整可能",
+        "1 速 · ギア比（表示されている場合）",
+        "1 速 · ゲーム内でギア比を調整可能",
+        "2 速 · ギア比（表示されている場合）",
+        "2 速 · ゲーム内でギア比を調整可能",
+        "すべての前進ギアと調整可否が現在のゲーム設定と一致しています。",
+        "共通単位",
+        "出力単位",
+        "スプリング単位"
+      ],
+      "optionTexts": [
+        "保存済みEV証拠を選択",
+        "42 · PI 795 / クラス 4 · ev-saved-1"
+      ],
+      "statusBlocks": [
+        "Data Out に追従中 · 車両プロファイルを読み込みました",
+        "Engine measurement is ready. Confirm game settings before recording a validation run.",
+        "アーカイブを読み込み中…",
+        "全ギアの走行後に収集を一時停止し、EV ベースラインを計算してください。収集済みフレーム: 0 / 30000 · 待機中",
+        "変更が保存されました"
+      ],
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4195/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4195/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)"
+      ]
+    },
+    {
+      "name": "swiss-dark-ja-jp-1280-result.png",
+      "core": "swiss",
+      "mode": "dark",
+      "language": "ja-jp",
+      "width": 1280,
+      "height": 720,
+      "scenario": "result",
+      "innerWidth": 1280,
+      "scrollWidth": 1280,
+      "horizontalOverflow": false,
+      "heading": "EV 計測とギア比 基礎モデル",
+      "gearLabels": [
+        "計測時のファイナルドライブ",
+        "ゲーム内でファイナルドライブを調整可能",
+        "1 速 · ギア比（表示されている場合）",
+        "1 速 · ゲーム内でギア比を調整可能",
+        "2 速 · ギア比（表示されている場合）",
+        "2 速 · ゲーム内でギア比を調整可能",
+        "すべての前進ギアと調整可否が現在のゲーム設定と一致しています。",
+        "共通単位",
+        "出力単位",
+        "スプリング単位"
+      ],
+      "optionTexts": [
+        "保存済みEV証拠を選択",
+        "42 · PI 795 / クラス 4 · ev-saved-1"
+      ],
+      "statusBlocks": [
+        "Data Out に追従中 · 車両プロファイルを読み込みました",
+        "Engine measurement is ready. Confirm game settings before recording a validation run.",
+        "アーカイブを読み込み中…",
+        "EV 計算の準備が完了しました。収集済みフレーム: 5 / 30000 · 完了",
+        "変更が保存されました"
+      ],
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4195/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4195/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)"
+      ]
+    },
+    {
+      "name": "rhine-lab-light-zh-tw-1280-result.png",
+      "core": "rhine-lab",
+      "mode": "light",
+      "language": "zh-tw",
+      "width": 1280,
+      "height": 720,
+      "scenario": "result",
+      "innerWidth": 1280,
+      "scrollWidth": 1280,
+      "horizontalOverflow": false,
+      "heading": "EV 量測與齒比 基礎模型",
+      "gearLabels": [
+        "量測時的終傳比",
+        "遊戲中可調整終傳比",
+        "第 1 檔 · 齒比（若遊戲有顯示）",
+        "第 1 檔 · 遊戲中可調整此檔齒比",
+        "第 2 檔 · 齒比（若遊戲有顯示）",
+        "第 2 檔 · 遊戲中可調整此檔齒比",
+        "已列出所有前進檔，並確認各項可調能力與目前遊戲設定相同。",
+        "通用單位",
+        "馬力單位",
+        "彈簧單位"
+      ],
+      "optionTexts": [
+        "選取已保存 EV 證據",
+        "42 · PI 795 / 級別 4 · ev-saved-1"
+      ],
+      "statusBlocks": [
+        "正在跟隨 Data Out · 車輛設定檔已載入",
+        "引擎量測已就緒。錄製驗證賽事前，請確認遊戲設定。",
+        "正在載入封存推薦…",
+        "EV 計算已完成。已收集影格：5 / 30000 · 已完成",
+        "已儲存變更"
+      ],
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4195/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4195/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)"
+      ]
+    },
+    {
+      "name": "rhine-lab-dark-ja-jp-1280-evidence.png",
+      "core": "rhine-lab",
+      "mode": "dark",
+      "language": "ja-jp",
+      "width": 1280,
+      "height": 720,
+      "scenario": "evidence",
+      "innerWidth": 1280,
+      "scrollWidth": 1280,
+      "horizontalOverflow": false,
+      "heading": "EV 計測とギア比 基礎モデル",
+      "gearLabels": [
+        "計測時のファイナルドライブ",
+        "ゲーム内でファイナルドライブを調整可能",
+        "1 速 · ギア比（表示されている場合）",
+        "1 速 · ゲーム内でギア比を調整可能",
+        "2 速 · ギア比（表示されている場合）",
+        "2 速 · ゲーム内でギア比を調整可能",
+        "すべての前進ギアと調整可否が現在のゲーム設定と一致しています。",
+        "共通単位",
+        "出力単位",
+        "スプリング単位"
+      ],
+      "optionTexts": [
+        "保存済みEV証拠を選択",
+        "42 · PI 795 / クラス 4 · ev-saved-1"
+      ],
+      "statusBlocks": [
+        "Data Out に追従中 · 車両プロファイルを読み込みました",
+        "Engine measurement is ready. Confirm game settings before recording a validation run.",
+        "アーカイブを読み込み中…",
+        "全ギアの走行後に収集を一時停止し、EV ベースラインを計算してください。収集済みフレーム: 0 / 30000 · 待機中",
+        "変更が保存されました"
+      ],
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4195/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4195/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)"
+      ]
+    },
+    {
+      "name": "default-dark-zh-tw-320-narrow.png",
+      "core": "default",
+      "mode": "dark",
+      "language": "zh-tw",
+      "width": 320,
+      "height": 800,
+      "scenario": "setup",
+      "innerWidth": 320,
+      "scrollWidth": 320,
+      "horizontalOverflow": false,
+      "heading": "EV 量測與齒比 基礎模型",
+      "gearLabels": [
+        "量測時的終傳比",
+        "遊戲中可調整終傳比",
+        "第 1 檔 · 齒比（若遊戲有顯示）",
+        "第 1 檔 · 遊戲中可調整此檔齒比",
+        "第 2 檔 · 齒比（若遊戲有顯示）",
+        "第 2 檔 · 遊戲中可調整此檔齒比",
+        "已列出所有前進檔，並確認各項可調能力與目前遊戲設定相同。",
+        "通用單位",
+        "馬力單位",
+        "彈簧單位"
+      ],
+      "optionTexts": [
+        "選取已保存 EV 證據",
+        "42 · PI 795 / 級別 4 · ev-saved-1"
+      ],
+      "statusBlocks": [
+        "正在跟隨 Data Out · 車輛設定檔已載入",
+        "引擎量測已就緒。錄製驗證賽事前，請確認遊戲設定。",
+        "正在載入封存推薦…",
+        "完成所有檔位測試後，請暫停收集並計算 EV 基準。已收集影格：0 / 30000 · 待命",
+        "已儲存變更"
+      ],
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4195/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4195/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)"
+      ]
+    },
+    {
+      "name": "default-dark-ja-jp-320-narrow.png",
+      "core": "default",
+      "mode": "dark",
+      "language": "ja-jp",
+      "width": 320,
+      "height": 800,
+      "scenario": "result",
+      "innerWidth": 320,
+      "scrollWidth": 320,
+      "horizontalOverflow": false,
+      "heading": "EV 計測とギア比 基礎モデル",
+      "gearLabels": [
+        "計測時のファイナルドライブ",
+        "ゲーム内でファイナルドライブを調整可能",
+        "1 速 · ギア比（表示されている場合）",
+        "1 速 · ゲーム内でギア比を調整可能",
+        "2 速 · ギア比（表示されている場合）",
+        "2 速 · ゲーム内でギア比を調整可能",
+        "すべての前進ギアと調整可否が現在のゲーム設定と一致しています。",
+        "共通単位",
+        "出力単位",
+        "スプリング単位"
+      ],
+      "optionTexts": [
+        "保存済みEV証拠を選択",
+        "42 · PI 795 / クラス 4 · ev-saved-1"
+      ],
+      "statusBlocks": [
+        "Data Out に追従中 · 車両プロファイルを読み込みました",
+        "Engine measurement is ready. Confirm game settings before recording a validation run.",
+        "アーカイブを読み込み中…",
+        "EV 計算の準備が完了しました。収集済みフレーム: 5 / 30000 · 完了",
+        "変更が保存されました"
+      ],
+      "errors": [
+        "console.error: Failed to fetch available languages AbortError: signal is aborted without reason\n    at AbortSignal.forwardAbort (http://127.0.0.1:4195/src/services/backend.ts:85:40)\n    at http://127.0.0.1:4195/src/context/SettingsContext.tsx:286:27\n    at Object.react_stack_bottom_frame (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:14173:5)\n    at runWithFiberInDEV (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:942:66)\n    at commitHookEffectListUnmount (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6920:149)\n    at commitHookPassiveUnmountEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:6933:55)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8546:6)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)\n    at disconnectPassiveEffect (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8553:14)\n    at recursivelyTraverseDisconnectPassiveEffects (http://127.0.0.1:4195/node_modules/.vite/deps/react-dom_client.js?v=fe60d2b0:8538:65)"
+      ]
+    }
+  ]
+}

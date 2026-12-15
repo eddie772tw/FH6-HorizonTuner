@@ -41,6 +41,13 @@ export function radToDeg(rad) {
     return rad * (180 / Math.PI);
 }
 
+// The standalone HUD uses the same display intervals as the desktop tire radar.
+export function tireRadarRadius(magnitude) {
+    if (magnitude <= 0.8) return magnitude * 0.5;
+    if (magnitude <= 1.2) return 0.4 + (magnitude - 0.8) * 1.25;
+    return Math.min(1, 0.9 + (magnitude - 1.2) * 0.125);
+}
+
 /** Clamps a value between min and max. */
 export function clamp(val, min, max) {
     return Math.max(min, Math.min(max, val));

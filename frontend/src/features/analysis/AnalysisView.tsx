@@ -1,102 +1,106 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useTelemetryRecorder, AnalysisDataPoint } from "../../context/TelemetryRecorderContext";
 import { useSettings } from "../../context/SettingsContext";
-import { useCustomRoutes } from "./useCustomRoutes";
 import { useAnalysisSessionData } from "./useAnalysisSessionData";
-import { useTelemetry } from "../../hooks/useTelemetry";
 import AnalysisSessionToolbar from "./AnalysisSessionToolbar";
 import AnalysisSessionVisuals from "./AnalysisSessionVisuals";
-import ManualRecordingToolbar from "./ManualRecordingToolbar";
-import AnalysisRouteSection from "./AnalysisRouteSection";
 import SessionTrimSummaryCard from "./SessionTrimSummaryCard";
 import MotecFieldMappingModal from "./MotecFieldMappingModal";
 import { useSessionsState } from "../sessions/SessionsStateProvider";
+import { LapCheckpoints } from "./LapCheckpoints";
+import { FullRunTimeline } from "./FullRunTimeline";
+import { finite, matchLapCheckpoints, pointsWithinTime, recordingTimeBounds, type SampleWindow, type TimeWindow } from "./analysisWindows";
+import { calculateFrontendDebrief } from "./sessionDebriefMath";
+import type { AnalysisSelection } from "../sessions/sessionSelection";
 import { createSessionsIo } from "../sessions/sessionsIo";
-import { selectedRouteForMode } from "./routeTriggerMath";
 
-const AnalysisView: React.FC<{ onLatestAnalysis: () => void }> = ({ onLatestAnalysis }) => {
+const AnalysisView: React.FC = () => {
   const {
-    isRecording, recordingCount, manualMode, recordingMode, armed, armedRouteId,
-    currentSessionId, currentSession, loadedSession, savedSessions,
+    isRecording,
+    currentSessionId, loadedSession, savedSessions,
     fetchSavedSessionsList, loadSessionLaps, exportMoTecCsv, isExporting,
-    openInMoTec, downloadMoTecTemplate, fetchSessionDebrief,
-    startManualRecording, stopManualRecording, armRoute, disarmRoute,
-    clearCurrentSession, saveCurrentSessionToBackend,
+    openInMoTec, downloadMoTecTemplate,
   } = useTelemetryRecorder();
   const {
     state: sessionsState, selectedFilename, selectedSessionId, isSavedSelection,
-    selectCurrent, selectSaved, setPrimaryLap, setCompareLap, setMetric,
-    beginSelectionOperation, setImportedSession, loadPrimaryLap, cancelPrimaryLoad, refreshCurrent,
+    clearSelection, selectSaved, setPrimaryLap, setCompareLap, setMetric,
+    beginSelectionOperation, setImportedSession, loadSelectedSession, cancelSessionLoad,
   } = useSessionsState();
-  const { data: liveTelemetry } = useTelemetry();
   const { settings, t } = useSettings();
-  const {
-    routes, selectedRouteId, setSelectedRouteId,
-    saveRoute, deleteRoute, importRoutes, exportRoute,
-  } = useCustomRoutes();
-
-  const [activeMode, setActiveMode] = useState<"circuit" | "time_trial" | "roaming">("circuit");
   const [showRawData, setShowRawData] = useState(false);
   const [exportRawData, setExportRawData] = useState(false);
   const [isChannelMappingOpen, setIsChannelMappingOpen] = useState(false);
   const [motecActionMsg, setMotecActionMsg] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const { selection, primaryLap, compareLap, metric: selectedMetric, isLoading } = sessionsState;
-  const selectedRoute = selectedRouteForMode(routes, selectedRouteId, activeMode);
+  useEffect(() => {
+    if (!motecActionMsg) return;
+    const timer = window.setTimeout(() => setMotecActionMsg(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [motecActionMsg]);
+  const { selection, panel, primaryLap, compareLap, metric: selectedMetric, isLoading } = sessionsState;
+  const lapOnly = panel === "lap";
+  const [timeRange, setTimeRange] = useState<{ selection: AnalysisSelection; bounds: TimeWindow } | null>(null);
+  const [checkpoint, setCheckpoint] = useState<{ selection: AnalysisSelection; lap: number; bounds: SampleWindow } | null>(null);
+  const library = useMemo(() => savedSessions.filter(session =>
+    session.session_id !== currentSessionId
+      && (!lapOnly || (session.recording_mode !== "roaming" && (session.total_laps ?? 0) > 0)),
+  ), [savedSessions, currentSessionId, lapOnly]);
+  const eligible = selection.kind === "local" || library.some(session => session.filename === selectedFilename);
 
   useEffect(() => {
-    if (selectedRouteId && !selectedRoute) setSelectedRouteId(null);
-  }, [selectedRouteId, selectedRoute, setSelectedRouteId]);
+    if (eligible && selection.kind !== "local") void loadSelectedSession();
+    return cancelSessionLoad;
+  }, [cancelSessionLoad, eligible, loadSelectedSession, selection]);
 
   useEffect(() => {
-    if (recordingMode === "circuit" || recordingMode === "time_trial" || recordingMode === "roaming") {
-      setActiveMode(recordingMode);
-    }
-  }, [recordingMode]);
+    if (!isRecording) void fetchSavedSessionsList();
+  }, [fetchSavedSessionsList, isRecording]);
 
-  useEffect(() => {
-    if (selection.kind !== "local") void loadPrimaryLap();
-    return cancelPrimaryLoad;
-  }, [cancelPrimaryLoad, loadPrimaryLap, primaryLap, selection]);
+  const { sessionPoints, lapsList, sessionMetadata } = useAnalysisSessionData(
+    selection, eligible ? selectedSessionId : null, eligible ? loadedSession : null, !lapOnly || showRawData, loadSessionLaps,
+  );
+  const selectableLaps = useMemo(() => lapOnly
+    ? lapsList.filter(lap => lap.complete === true || Number(lap.complete) === 1) : [],
+  [lapOnly, lapsList]);
+  const primary = selectableLaps.find(lap => lap.lap_number === primaryLap)?.lap_number
+    ?? selectableLaps[0]?.lap_number ?? 0;
+  const comparison = compareLap !== primary && selectableLaps.some(lap => lap.lap_number === compareLap)
+    ? compareLap : -1;
+  const timeline = useMemo(() => lapOnly ? null : recordingTimeBounds(sessionPoints), [lapOnly, sessionPoints]);
+  const selectedTime = !lapOnly && timeRange?.selection === selection ? timeRange.bounds : null;
 
-  const {
-    activeSession, lapsList, compareSessionData, fullSessionTrackData,
-    sessionMetadata, fallbackDebrief,
-  } = useAnalysisSessionData({
-    selection, selectedSessionId, loadedSession, currentSession,
-    primaryLap, compareLap, showRawData, isRecording, currentSessionId,
-    loadSessionLaps, fetchSessionDebrief, refreshCurrent,
-  });
-
-  const handleDropdownChange = (f: string) => { if (f === "current") selectCurrent(); else selectSaved(f); };
+  const primaryPoints = useMemo(() => {
+    if (lapOnly && (!eligible || !selectableLaps.length)) return [];
+    return lapOnly ? sessionPoints.filter(point => point.LapNumber === primary) : sessionPoints;
+  }, [eligible, lapOnly, primary, selectableLaps.length, sessionPoints]);
+  const comparePoints = useMemo(() => comparison >= 0
+    ? sessionPoints.filter(point => point.LapNumber === comparison) : [], [comparison, sessionPoints]);
+  const bounds: SampleWindow = lapOnly && checkpoint?.selection === selection && checkpoint.lap === primary
+    && checkpoint.bounds[1] < primaryPoints.length ? checkpoint.bounds : [0, primaryPoints.length - 1];
+  const [start, end] = bounds;
+  const restricted = start > 0 || end < primaryPoints.length - 1;
+  const match = useMemo(() => restricted ? matchLapCheckpoints(primaryPoints, comparePoints, [start, end]) : null,
+    [restricted, primaryPoints, comparePoints, start, end]);
+  const activeSession = useMemo(() => {
+    if (!lapOnly) return pointsWithinTime(primaryPoints, selectedTime);
+    return restricted ? primaryPoints.slice(start, end + 1) : primaryPoints;
+  }, [lapOnly, restricted, primaryPoints, selectedTime, start, end]);
+  const compareSessionData = useMemo(() => !restricted ? comparePoints
+    : match ? comparePoints.slice(match.bounds[0], match.bounds[1] + 1) : [],
+  [comparePoints, match, restricted]);
+  const fallbackDebrief = useMemo(() => calculateFrontendDebrief(activeSession), [activeSession]);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       const op = beginSelectionOperation();
       const res = await createSessionsIo().importMoTeCCsv(file);
-      if (res && res.data && res.data.length > 0 && setImportedSession(res.data, op)) {
-        // loadedSession is updated via setImportedSession
-      }
+      if (res?.data.length) setImportedSession(res.data, op);
     }
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
-  const handleStartManual = async () => {
-    if (activeMode !== "circuit") {
-      if (selectedRoute) await armRoute(selectedRoute.route_id, activeMode);
-      return;
-    }
-    const car = liveTelemetry ? {
-      ordinal: liveTelemetry.CarOrdinal,
-      carClass: liveTelemetry.CarClass,
-      pi: liveTelemetry.CarPerformanceIndex,
-    } : undefined;
-    await startManualRecording(car, activeMode, selectedRoute?.route_id);
-  };
-
   const formatTrackCanvasData = useCallback((points: AnalysisDataPoint[]) => {
-    const finite = (v: number | null | undefined): v is number => typeof v === "number" && Number.isFinite(v);
     const candidates = points.flatMap((p) => {
       if (!finite(p.time) || !finite(p.PositionX) || !finite(p.PositionZ) || !finite(p.SpeedMetersPerSecond)) return [];
       let val: number | null = p.SpeedMetersPerSecond;
@@ -114,76 +118,41 @@ const AnalysisView: React.FC<{ onLatestAnalysis: () => void }> = ({ onLatestAnal
   }, [selectedMetric]);
 
   const activeCanvasData = useMemo(() => formatTrackCanvasData(activeSession), [activeSession, formatTrackCanvasData]);
-  const baseCanvasData = useMemo(() => formatTrackCanvasData(fullSessionTrackData), [fullSessionTrackData, formatTrackCanvasData]);
+  const baseCanvasData = useMemo(() => lapOnly ? formatTrackCanvasData(primaryPoints) : undefined, [lapOnly, primaryPoints, formatTrackCanvasData]);
 
   return (
     <div className="analysis-view">
-      <ManualRecordingToolbar
-        mode={activeMode}
-        onModeChange={setActiveMode}
-        isRecording={isRecording}
-        recordingCount={recordingCount}
-        manualMode={manualMode}
-        armed={armed}
-        onStartManual={handleStartManual}
-        canStart={activeMode === "circuit" || Boolean(selectedRoute)}
-        onStopManual={() => void stopManualRecording()}
-        onClear={() => void clearCurrentSession()}
-        onSave={() => void saveCurrentSessionToBackend()}
-        t={t}
-      />
-      <AnalysisRouteSection
-        activeMode={activeMode}
-        routes={routes}
-        selectedRouteId={selectedRouteId}
-        isArmed={armed}
-        isRecording={isRecording}
-        armedRouteId={armedRouteId}
-        liveTelemetry={liveTelemetry ?? null}
-        onSelectRoute={setSelectedRouteId}
-        onSaveRoute={saveRoute}
-        onDeleteRoute={deleteRoute}
-        onArmRoute={armRoute}
-        onDisarmRoute={disarmRoute}
-        onImportRoutes={importRoutes}
-        onExportRoute={exportRoute}
-        t={t}
-      />
-      <SessionTrimSummaryCard
+      {lapOnly && <SessionTrimSummaryCard
         metadata={sessionMetadata}
         showRawData={showRawData}
         onToggleRawData={setShowRawData}
         exportRawData={exportRawData}
         onToggleExportRawData={setExportRawData}
         t={t}
-      />
+      />}
       <AnalysisSessionToolbar
+        lapOnly={lapOnly}
         nativeMotecEnabled={settings?.motec_native_enabled}
-        onLatestAnalysis={onLatestAnalysis}
         t={t}
-        isRecording={isRecording}
-        recordingCount={recordingCount}
         activeSessionLength={activeSession.length}
-        selectedFilename={selectedFilename}
-        savedSessions={savedSessions}
-        lapsList={lapsList}
-        primaryLap={primaryLap}
-        compareLap={compareLap}
-        isSavedSelection={isSavedSelection}
+        selectedFilename={eligible ? selectedFilename : ""}
+        savedSessions={library}
+        lapsList={selectableLaps}
+        primaryLap={primary}
+        compareLap={comparison}
+        isSavedSelection={eligible && isSavedSelection}
         motecActionMsg={motecActionMsg}
         isExporting={isExporting}
         fileInputRef={fileInputRef}
-        onSelectSession={handleDropdownChange}
+        onSelectSession={selectSaved}
         onSelectPrimaryLap={setPrimaryLap}
         onSelectCompareLap={setCompareLap}
         onOpenInMoTec={async (format = "ld") => {
-          if (selection.kind === "local") return;
-          const sid = selectedSessionId === "current" ? (currentSessionId || (savedSessions[0]?.session_id ?? "current")) : (selectedSessionId || "current");
-          const res = await openInMoTec(sid, format);
+          if (!eligible || !selectedSessionId) return;
+          const res = await openInMoTec(selectedSessionId, format);
           setMotecActionMsg(res.message);
-          setTimeout(() => setMotecActionMsg(null), 4000);
         }}
-        onExportMoTec={(format = "ld") => { if (selection.kind !== "local") exportMoTecCsv(selectedFilename, exportRawData, format); }}
+        onExportMoTec={(format = "ld") => { if (eligible && selectedSessionId) exportMoTecCsv(selectedSessionId, exportRawData, format); }}
         onImportFile={handleFileUpload}
         onOpenImport={() => fileInputRef.current?.click()}
         onDownloadTemplate={downloadMoTecTemplate}
@@ -192,22 +161,36 @@ const AnalysisView: React.FC<{ onLatestAnalysis: () => void }> = ({ onLatestAnal
           if (!isSavedSelection || !selectedSessionId) return false;
           const op = beginSelectionOperation();
           const ok = await createSessionsIo().deleteSavedSession(selectedSessionId);
-          if (ok) { await fetchSavedSessionsList(); if (op.isCurrent()) selectCurrent(); }
+          if (ok) { await fetchSavedSessionsList(); if (op.isCurrent()) clearSelection(); }
           return ok;
         }}
         onCloseMessage={() => setMotecActionMsg(null)}
+        fullRunExport={!lapOnly && eligible && isSavedSelection ? { raw: exportRawData, onChange: setExportRawData } : undefined}
       />
+      {lapOnly && primaryPoints.length > 1 && (
+        <LapCheckpoints t={t} points={primaryPoints} bounds={bounds} primary={activeSession}
+          comparison={compareSessionData} method={match?.method ?? null} comparing={comparison >= 0}
+          restricted={restricted}
+          onChange={value => setCheckpoint(value && { selection, lap: primary, bounds: value })} />
+      )}
+      {timeline && (
+        <FullRunTimeline t={t} timeline={timeline} selected={selectedTime}
+          onChange={value => setTimeRange(value && { selection, bounds: value })} />
+      )}
       <AnalysisSessionVisuals
+        lapOnly={lapOnly}
+        emptyMessage={lapOnly ? t("Select a recording with completed laps.")
+          : eligible ? t("No telemetry samples in this time range.") : t("Select a recording or import a MoTeC CSV.")}
         t={t}
-        isLoading={isLoading}
+        isLoading={eligible && isLoading}
         activeSession={activeSession}
         activeCanvasData={activeCanvasData}
         baseCanvasData={baseCanvasData}
         compareSessionData={compareSessionData}
         fallbackDebrief={fallbackDebrief}
         selectedMetric={selectedMetric}
-        primaryLap={primaryLap}
-        compareLap={compareLap}
+        primaryLap={primary}
+        compareLap={comparison}
         isRecording={isRecording}
         isSavedSession={selection.kind === "saved" || selection.kind === "latest"}
         onSelectMetric={setMetric}

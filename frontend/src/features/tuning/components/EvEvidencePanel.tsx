@@ -7,7 +7,7 @@ import { evPowertrainContext } from '../evSession';
 import { useTuneSession } from '../TuneSessionProvider';
 
 /** Capture metadata is displayed separately and never fills current configuration inputs. */
-export function EvEvidencePanel({ t }: { t: (text: string) => string }) {
+export function EvEvidencePanel({ t }: { t: (text: string, params?: Record<string, string | number>) => string }) {
   const session = useTuneSession();
   const m = session.evMeasurement;
   const { data, isConnected } = useTelemetry();
@@ -88,7 +88,7 @@ export function EvEvidencePanel({ t }: { t: (text: string) => string }) {
     <select id="ev-evidence-select" className="form-select" disabled={recording || busy} value={selected?.evidenceId ?? ''}
       onChange={e => void choose(e.target.value)}>
       <option value="">{t('Select saved EV evidence')}</option>
-      {list.map(item => <option key={item.evidenceId} value={item.evidenceId}>{item.carId} · PI {item.identity.performanceIndex} / Class {item.identity.carClass} · {item.evidenceId}</option>)}
+      {list.map(item => <option key={item.evidenceId} value={item.evidenceId}>{item.carId} · PI {item.identity.performanceIndex} / {t('Class')} {item.identity.carClass} · {item.evidenceId}</option>)}
     </select>
     <div className="d-flex gap-2 flex-wrap">
       <button type="button" className="btn btn-outline-secondary" disabled={busy || recording} onClick={() => void refresh()}>{t('Refresh EV evidence')}</button>
@@ -99,10 +99,10 @@ export function EvEvidencePanel({ t }: { t: (text: string) => string }) {
       </label>
     </div>
     {selected && <>
-      <p className="small mb-0">{t('Captured configuration')}: {selected.carId} · PI {selected.identity.performanceIndex} / Class {selected.identity.carClass} · FD {selected.setup.finalDrive ?? t('Unknown / not shown')} · {selected.setup.gearRatios.map(r => r ?? t('Unknown / not shown')).join(' / ')}</p>
+      <p className="small mb-0">{t('Captured configuration')}: {selected.carId} · PI {selected.identity.performanceIndex} / {t('Class')} {selected.identity.carClass} · FD {selected.setup.finalDrive ?? t('Unknown / not shown')} · {selected.setup.gearRatios.map(r => r ?? t('Unknown / not shown')).join(' / ')}</p>
       <p className="small mb-0">{t('Capture time, game version and installed-part provenance may be unavailable. An independent confirmation is a user assertion, not recorded provenance.')}</p>
       {!selected.powertrain && <p className="small mb-0">{t('Historical EV capture has no recorded powertrain profile. Confirm the original build independently; unknown provenance stays unknown.')}</p>}
-      {liveIdentity ? <p className="small mb-0">{t('Current live configuration')}: {carId} · PI {liveIdentity.performanceIndex} / Class {liveIdentity.carClass}</p> : <div className="row g-2">
+      {liveIdentity ? <p className="small mb-0">{t('Current live configuration')}: {carId} · PI {liveIdentity.performanceIndex} / {t('Class')} {liveIdentity.carClass}</p> : <div className="row g-2">
         <div className="col-sm-6"><label className="form-label" htmlFor="ev-current-pi">{t('Current PI')}</label><input id="ev-current-pi" className="form-control" type="number" value={pi} onChange={e => { setPi(e.target.value); setConfirmed(false); m.clearEvidence(); }} /></div>
         <div className="col-sm-6"><label className="form-label" htmlFor="ev-current-class">{t('Current Class')}</label><input id="ev-current-class" className="form-control" type="number" value={carClass} onChange={e => { setCarClass(e.target.value); setConfirmed(false); m.clearEvidence(); }} /></div>
       </div>}

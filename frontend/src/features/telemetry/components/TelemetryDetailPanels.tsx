@@ -95,7 +95,7 @@ export const TireDetailPanel: React.FC<SharedProps & {
             <h4 className="fs-6 text-primary mb-2">{corners[index]}</h4>
             <Metric label={t('Temperature')} value={convertedTemperature === null ? '--' : `${formatValue(convertedTemperature.value, 1)} ${convertedTemperature.label}`} />
             <Metric label={t('Slip Ratio')} value={formatValue(metrics.slipRatio[index])} />
-            <Metric label={t('Slip Angle')} value={formatDegrees(metrics.slipAngle[index])} />
+            <Metric label={t('Slip Angle')} value={formatValue(metrics.slipAngle[index])} />
             <Metric label={t('Combined Slip')} value={formatValue(metrics.combinedSlip[index])} />
           </div>
         );
