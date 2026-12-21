@@ -13,13 +13,13 @@ We actively provide security patches and updates for the following versions of *
 
 | Version         | Supported          | Status / Recommendation |
 | --------------- | ------------------ | ----------------------- |
-| `1.8.x`         | :white_check_mark: | Active security fixes. 1.8.8 is the LTS release. |
+| `1.8.x`         | :white_check_mark: | Active security fixes. 1.8.9 is the LTS release. |
 | `1.7.x`         | :warning:          | Maintenance phase; upgrade to `1.8.x` or higher recommended |
 | `< 1.7`         | :x:                | Unsupported |
 
 If you are using an older build or development branch, please upgrade to the latest stable release (`1.8.x` or later) before reporting a vulnerability.
 
-Release version mapping: v1.8.8 LTS → runtime `11.45.30` · v1.8.7 → runtime `11.45.29` · v1.8.6 → runtime `11.45.28`; v1.8.5 → runtime `11.45.27`; v1.8.4 → runtime `11.45.26`. Publishing a tag does not publish installers or update OTA channels; check GitHub Releases for downloadable assets and their validation status. Android debug-build success and CodeQL none-mode success do not establish production APK signing, full Kotlin coverage or device acceptance.
+Release version mapping: v1.8.9 LTS → runtime `11.45.31` · v1.8.8 LTS → runtime `11.45.30` · v1.8.7 → runtime `11.45.29` · v1.8.6 → runtime `11.45.28`; v1.8.5 → runtime `11.45.27`; v1.8.4 → runtime `11.45.26`. Publishing a tag does not publish installers or update OTA channels; check GitHub Releases for downloadable assets and their validation status. Android debug-build success and CodeQL none-mode success do not establish production APK signing, full Kotlin coverage or device acceptance.
 
 Platform scope for the expanded release pipeline:
 
@@ -93,13 +93,13 @@ FH6-HorizonTuner is designed as a local desktop companion app and overlay tool f
 
 | 版本            | 支援狀態           | 說明與建議 |
 | --------------- | ------------------ | ---------- |
-| `1.8.x`         | :white_check_mark: | 持續提供安全性修復，1.8.8 為長期支援版（LTS） |
+| `1.8.x`         | :white_check_mark: | 持續提供安全性修復，1.8.9 為長期支援版（LTS） |
 | `1.7.x`         | :warning:          | 維護過渡階段，建議升級至 `1.8.x` 以上版本 |
 | `< 1.7`         | :x:                | 早期版本，已停止安全性支援 |
 
 若您目前使用的是舊版本或未標籤的開發分支，請在回報前先升級至最新的正式釋出版本（`1.8.x` 或以上）。
 
-發行版本對應：v1.8.8 LTS → runtime `11.45.30` · v1.8.7 → runtime `11.45.29` · v1.8.6 → runtime `11.45.28`；v1.8.5 → runtime `11.45.27`；v1.8.4 → runtime `11.45.26`。發布 Tag 不會發布安裝檔或更新 OTA 通道；可下載資產及驗證狀態以 GitHub Releases 為準。Android debug build 與 CodeQL none-mode 成功不代表正式 APK 簽章、完整 Kotlin 覆蓋或裝置驗收。
+發行版本對應：v1.8.9 LTS → runtime `11.45.31` · v1.8.8 LTS → runtime `11.45.30` · v1.8.7 → runtime `11.45.29` · v1.8.6 → runtime `11.45.28`；v1.8.5 → runtime `11.45.27`；v1.8.4 → runtime `11.45.26`。發布 Tag 不會發布安裝檔或更新 OTA 通道；可下載資產及驗證狀態以 GitHub Releases 為準。Android debug build 與 CodeQL none-mode 成功不代表正式 APK 簽章、完整 Kotlin 覆蓋或裝置驗收。
 
 新增發行流程的平台支援邊界如下：
 

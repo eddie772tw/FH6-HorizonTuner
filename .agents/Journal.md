@@ -1,5 +1,11 @@
 # Agent 開發經驗日誌 (Journal) - FH6-HorizonTuner
 
+## 2026-12-21 / V1.8.9 LTS（Antigravity as Antigravity）
+
+- 採用 `github`、`portable-release-validation`。依作者要求將專案授權由 MIT 更新為 [the-shop/mitnc](https://github.com/the-shop/mitnc) 之 **MIT + NO CLAUDE License (`MITNC-1.0`, `LicenseRef-MITNC-1.0`)**，並於 `LICENSE`、`README.md`、`README.en.md` 與發行說明明確聲明（即便可能不具備法律溯及效力）此次授權變更溯及既往，表達本專案與作者對 NO CLAUDE 的聲援。
+- 合併 Dependabot PR #805（`frontend/src-tauri/Cargo.lock`）、#806（`.github/workflows/companion.yml`）與 #807（`frontend/package.json`、`pnpm-lock.yaml`）。
+- 更新 `backend-rust/Cargo.toml` 為 `license-file = "../LICENSE"`、根目錄 `package.json` 為 `"license": "SEE LICENSE IN LICENSE"`，並同步升級 runtime 版本至 `11.45.31`（`SECURITY.md`、`backend-rust/Cargo.*`、`frontend/src-tauri/Cargo.*`、`frontend/src-tauri/tauri.conf.json`）。
+
 ## 2026-12-15 / V1.8.8 LTS（Codex as Codex）
 
 - Windows 的 `cmd /C mklink /J` 會將混用分隔符的 `/linked_hud` 當作選項。以兩次 `Path::join` 組合目錄和子項，讓測試使用原生分隔符。

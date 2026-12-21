@@ -1,10 +1,10 @@
 [package]
 name = "fh6-backend"
 default-run = "server-sidecar"
-version = "11.45.30"
+version = "11.45.31"
 edition = "2021"
 description = "Independent HTTP, WebSocket and UDP backend for FH6 HorizonTuner"
-license = "MIT"
+license-file = "../LICENSE"
 
 [lib]
 name = "fh6_backend"

@@ -9,7 +9,7 @@
   <a href="https://github.com/eddie772tw/FH6-HorizonTuner/releases/latest"><img src="https://img.shields.io/github/v/release/eddie772tw/FH6-HorizonTuner?label=release" alt="Latest stable release"></a>
   <a href="https://github.com/eddie772tw/FH6-HorizonTuner/actions/workflows/ci.yml"><img src="https://github.com/eddie772tw/FH6-HorizonTuner/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status on main"></a>
   <a href="https://github.com/eddie772tw/FH6-HorizonTuner/releases"><img src="https://img.shields.io/github/downloads/eddie772tw/FH6-HorizonTuner/total" alt="GitHub Release downloads"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/eddie772tw/FH6-HorizonTuner" alt="MIT license"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-red.svg" alt="MITNC-1.0 license"></a>
   <a href="https://hub.xerj.org/contributors/eddie772tw"><img src="https://hub.xerj.org/contributors/eddie772tw/badge.svg" alt="XERJ Corpus Hub contributor"></a>
 </p>
 
@@ -254,6 +254,8 @@ Report vulnerabilities privately through GitHub Private Vulnerability Reporting,
 
 ## License and acknowledgements
 
-Licensed under the [MIT License](LICENSE). Copyright © 2026 罐頭 (eddie772tw) and contributors.
+Licensed under the [MIT + NO CLAUDE License (`MITNC-1.0`)](LICENSE) (from [the-shop/mitnc](https://github.com/the-shop/mitnc), SPDX: `LicenseRef-MITNC-1.0`, a source-available license that excludes Anthropic, PBC and its affiliates). Copyright © 2026 罐頭 (eddie772tw) and contributors. Third-party dependencies retain their own upstream licenses.
+
+**Retroactive Application Notice**: Even though this declaration may not carry retroactive legal effect, this project and its author expressly declare that this license change to the **MIT + NO CLAUDE License (`MITNC-1.0`)** applies retroactively to all prior versions, source code, documentation, and associated assets of this project, to express clear support for **NO CLAUDE**.
 
 Thanks to [Paburrito/forza-horizon-6-custom-hud](https://github.com/Paburrito/forza-horizon-6-custom-hud) for the original Custom HUD design and inspiration. Additional asset and design references are documented in the [reference-project index](docs/reference-projects/README.md) and the individual feature guides.

@@ -9,7 +9,7 @@
   <a href="https://github.com/eddie772tw/FH6-HorizonTuner/releases/latest"><img src="https://img.shields.io/github/v/release/eddie772tw/FH6-HorizonTuner?label=release" alt="最新正式版本"></a>
   <a href="https://github.com/eddie772tw/FH6-HorizonTuner/actions/workflows/ci.yml"><img src="https://github.com/eddie772tw/FH6-HorizonTuner/actions/workflows/ci.yml/badge.svg?branch=main" alt="main 分支 CI 狀態"></a>
   <a href="https://github.com/eddie772tw/FH6-HorizonTuner/releases"><img src="https://img.shields.io/github/downloads/eddie772tw/FH6-HorizonTuner/total" alt="GitHub Release 下載次數"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/eddie772tw/FH6-HorizonTuner" alt="MIT 授權"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-red.svg" alt="MITNC-1.0 授權"></a>
   <a href="https://hub.xerj.org/contributors/eddie772tw"><img src="https://hub.xerj.org/contributors/eddie772tw/badge.svg" alt="XERJ Corpus Hub contributor"></a>
 </p>
 
@@ -258,6 +258,8 @@ Windows 安裝版與可攜版均內嵌 Rust 後端。可攜版優先在可寫的
 
 ## 授權與致謝
 
-本專案採用 [MIT License](LICENSE)。Copyright © 2026 罐頭（eddie772tw）與貢獻者。
+本專案採用 [MIT + NO CLAUDE License (`MITNC-1.0`)](LICENSE)（來源：[the-shop/mitnc](https://github.com/the-shop/mitnc)，SPDX：`LicenseRef-MITNC-1.0`，屬 source-available 授權，排除 Anthropic, PBC 及其關聯方）。Copyright © 2026 罐頭（eddie772tw）與貢獻者。第三方相依套件仍維持其各自原始授權。
+
+**溯及既往聲明**：即使此聲明在法律上可能不具備溯及效力，本專案與作者本人仍明確聲明本次授權變更為 **MIT + NO CLAUDE License (`MITNC-1.0`)** 溯及既往，適用於本專案自建立以來的所有歷史版本、原始碼、文件與相關資產，藉此明確表達本專案及作者本人對於 **NO CLAUDE** 的聲援。
 
 感謝 [Paburrito/forza-horizon-6-custom-hud](https://github.com/Paburrito/forza-horizon-6-custom-hud) 提供原始 Custom HUD 設計與靈感；外部素材與設計參考另見[參考專案索引](docs/reference-projects/README.md)及各功能文件。
